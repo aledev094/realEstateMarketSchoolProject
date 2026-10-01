@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  mysql-server:
+    image: mysql:8.0
+    container_name: realestate-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./init-dbs.sql:/docker-entrypoint-initdb.d/init.sql
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: realestate-rabbitmq
+    ports:
+      - "5672:5672"   # Port kết nối cho Spring Boot
+      - "15672:15672" # Port giao diện web quản lý
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
