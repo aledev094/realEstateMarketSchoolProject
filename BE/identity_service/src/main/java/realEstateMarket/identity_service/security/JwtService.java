@@ -1,0 +1,37 @@
+package realEstateMarket.identity_service.security;
+
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.security.Keys;
+import org.springframework.stereotype.Service;
+
+import java.security.Key;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
+
+@Service
+public class JwtService {
+    // Khóa bí mật (phải đủ dài). Thực tế nên để trong file application.yml
+    private static final String SECRET = "DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan";
+    private static final long EXPIRATION_TIME = 86400000; // 1 ngày (tính bằng milliseconds)
+
+    private Key getSignKey() {
+        return Keys.hmacShaKeyFor(SECRET.getBytes());
+    }
+
+    public String generateToken(String phoneNumber, String email, String role, String accountId) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("role", role);
+        claims.put("accountId", accountId);
+        claims.put("phoneNumber", phoneNumber);
+
+        return Jwts.builder()
+                .setClaims(claims)
+                .setSubject(email)
+                .setIssuedAt(new Date(System.currentTimeMillis()))
+                .setExpiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
+                .signWith(getSignKey(), SignatureAlgorithm.HS256)
+                .compact();
+    }
+}
