@@ -21,6 +21,12 @@ public class SellerVerification {
     @Column(name = "id_card_back_url", nullable = false, length = 500)
     private String idCardBackUrl; // Ảnh CMND/CCCD mặt sau
 
+    @Column(name = "id_card_number", nullable = false, length = 20)
+    private String idCardNumber;
+
+    @Column(name = "selfie_url", nullable = false, length = 500)
+    private String selfieUrl;
+
     @Column(length = 20)
     private String status; // PENDING (Chờ duyệt), APPROVED (Đã duyệt), REJECTED (Từ chối)
 
@@ -30,9 +36,17 @@ public class SellerVerification {
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+
     @PrePersist
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
         if (this.status == null) this.status = "PENDING";
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
     }
 }
