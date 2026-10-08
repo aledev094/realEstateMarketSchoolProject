@@ -1,12 +1,16 @@
 package realEstateMarket.identity_service.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import realEstateMarket.identity_service.client.ProfileServiceClient;
 import realEstateMarket.identity_service.dto.AuthResponse;
 import realEstateMarket.identity_service.dto.ChangeEmailRequest;
 import realEstateMarket.identity_service.dto.LoginRequest;
 import realEstateMarket.identity_service.dto.RegisterRequest;
+import realEstateMarket.identity_service.dto.CreateProfileRequest;
 import realEstateMarket.identity_service.entity.Account;
 import realEstateMarket.identity_service.entity.RefreshToken;
 import realEstateMarket.identity_service.entity.VerificationToken;
@@ -14,13 +18,13 @@ import realEstateMarket.identity_service.repository.AccountRepository;
 import realEstateMarket.identity_service.repository.RefreshTokenRepository;
 import realEstateMarket.identity_service.repository.VerificationTokenRepository;
 import realEstateMarket.identity_service.security.JwtService;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j // Thêm Slf4j để ghi log lỗi nếu Feign Client gọi thất bại
 public class AuthService {
 
     private final AccountRepository accountRepository;
@@ -29,7 +33,9 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final VerificationTokenRepository verificationTokenRepository;
     private final EmailService emailService;
+    private final ProfileServiceClient profileServiceClient;
 
+    @Transactional // Thêm Transactional để đảm bảo lưu account và token đồng bộ
     public AuthResponse register(RegisterRequest request) {
         if (accountRepository.existsByPhoneNumber(request.getPhoneNumber())) {
             throw new RuntimeException("Số điện thoại đã tồn tại!");
@@ -49,6 +55,23 @@ public class AuthService {
                 .build();
 
         Account savedAccount = accountRepository.save(account);
+
+        // --- GỌI SANG PROFILE-SERVICE ĐỂ TẠO HỒ SƠ MẶC ĐỊNH ---
+        try {
+            CreateProfileRequest profileReq = CreateProfileRequest.builder()
+                    .accountId(savedAccount.getId())
+                    .email(savedAccount.getEmail())
+                    .phoneNumber(savedAccount.getPhoneNumber())
+                    .fullName("Người dùng mới")
+                    .build();
+
+            profileServiceClient.createProfile(profileReq);
+            log.info("Đã tạo tự động Profile cho account: {}", savedAccount.getId());
+        } catch (Exception e) {
+            // Dùng try-catch để nếu profile-service chưa chạy, tài khoản vẫn được tạo thành công
+            log.error("Không thể tự động tạo Profile qua Feign Client: {}", e.getMessage());
+        }
+        // --------------------------------------------------------
 
         String tokenCode = UUID.randomUUID().toString();
         VerificationToken vToken = VerificationToken.builder()
@@ -159,8 +182,6 @@ public class AuthService {
                 .orElseThrow(() -> new RuntimeException("Refresh token không hợp lệ!"));
     }
 
-    // 1. Hàm sinh mã Quên mật khẩu
-    // 2. Cập nhật hàm forgotPassword
     public AuthResponse forgotPassword(String email) {
         Account account = accountRepository.findByEmailOrPhoneNumber(email, email)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản với email này!"));
@@ -188,7 +209,6 @@ public class AuthService {
                 .build();
     }
 
-    // 2. Hàm đặt lại mật khẩu mới
     public AuthResponse resetPassword(String tokenCode, String newPassword) {
         // Tìm token theo đúng mã và đúng loại là RESET_PASSWORD
         VerificationToken verificationToken = verificationTokenRepository.findByTokenCodeAndType(tokenCode, "RESET_PASSWORD")
@@ -270,7 +290,7 @@ public class AuthService {
                 "Mã xác thực cho email mới của bạn là: " + tokenCode);
 
         // (Tùy chọn) Xóa Refresh Token hiện tại để ép người dùng phải đăng nhập lại sau khi đổi email
-         refreshTokenRepository.deleteByAccountId(account.getId());
+        refreshTokenRepository.deleteByAccountId(account.getId());
 
         return AuthResponse.builder()
                 .message("Đổi email thành công! Vui lòng kiểm tra hộp thư mới để kích hoạt lại tài khoản.")
