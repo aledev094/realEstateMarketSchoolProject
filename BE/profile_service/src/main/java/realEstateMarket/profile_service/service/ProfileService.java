@@ -24,7 +24,8 @@ public class ProfileService {
         Profile profile = Profile.builder()
                 .accountId(request.getAccountId())
                 .fullName(request.getFullName())
-                .phone(request.getPhone())
+                .phoneNumber(request.getPhoneNumber())
+                .email(request.getEmail())
                 .build();
 
         Profile savedProfile = profileRepository.save(profile);
@@ -49,7 +50,7 @@ public class ProfileService {
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy hồ sơ để cập nhật!"));
 
         if (request.getFullName() != null) profile.setFullName(request.getFullName());
-        if (request.getPhone() != null) profile.setPhone(request.getPhone());
+        if (request.getPhone() != null) profile.setPhoneNumber(request.getPhone());
         if (request.getAvatarUrl() != null) profile.setAvatarUrl(request.getAvatarUrl());
         if (request.getDateOfBirth() != null) profile.setDateOfBirth(request.getDateOfBirth());
         if (request.getBio() != null) profile.setBio(request.getBio());
@@ -63,7 +64,7 @@ public class ProfileService {
                 .id(profile.getId())
                 .accountId(profile.getAccountId())
                 .fullName(profile.getFullName())
-                .phone(profile.getPhone())
+                .phone(profile.getPhoneNumber())
                 .avatarUrl(profile.getAvatarUrl())
                 .dateOfBirth(profile.getDateOfBirth())
                 .bio(profile.getBio())

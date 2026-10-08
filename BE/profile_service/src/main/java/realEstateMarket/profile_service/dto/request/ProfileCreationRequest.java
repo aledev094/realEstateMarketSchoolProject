@@ -9,5 +9,6 @@ import lombok.*;
 public class ProfileCreationRequest {
     private String accountId;
     private String fullName;
-    private String phone;
+    private String phoneNumber;
+    private String email;
 }
