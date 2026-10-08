@@ -40,6 +40,9 @@ public class Profile {
     @Column(columnDefinition = "TEXT")
     private String bio;
 
+    @Column(name = "kyc_status", length = 20)
+    private String kycStatus;
+
     // Các trường phục vụ chức năng phân quyền / giới hạn đăng tin
     @Column(name = "account_tier", length = 20)
     private String accountTier;
@@ -63,6 +66,7 @@ public class Profile {
         if (this.accountTier == null) this.accountTier = "FREE";
         if (this.maxPostLimit == null) this.maxPostLimit = 3; // Mặc định tài khoản mới được đăng 3 bài
         if (this.postDurationDays == null) this.postDurationDays = 15; // Tin tồn tại 15 ngày
+        if (this.kycStatus == null) this.kycStatus = "UNVERIFIED";
     }
 
     @PreUpdate
