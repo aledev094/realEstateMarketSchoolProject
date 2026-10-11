@@ -8,6 +8,7 @@
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
         <module name="discovery_server" />
+        <module name="api-gateway" />
       </profile>
       <profile name="Annotation profile for property_service" enabled="true">
         <sourceOutputDir name="target/generated-sources/annotations" />
@@ -28,6 +29,7 @@
   </component>
   <component name="JavacSettings">
     <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="api-gateway" options="-parameters" />
       <module name="booking_service" options="-parameters" />
       <module name="demand_service" options="-parameters" />
       <module name="discovery_server" options="-parameters" />

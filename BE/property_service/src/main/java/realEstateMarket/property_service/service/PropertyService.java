@@ -1,0 +1,253 @@
+package realEstateMarket.property_service.service;
+
+import com.cloudinary.Cloudinary;
+import com.cloudinary.utils.ObjectUtils;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import realEstateMarket.property_service.client.ProfileClient;
+import realEstateMarket.property_service.dto.request.CommentRequest;
+import realEstateMarket.property_service.dto.request.CreatePropertyRequest;
+import realEstateMarket.property_service.dto.request.UpdatePropertyRequest;
+import realEstateMarket.property_service.dto.response.PropertyResponse;
+import realEstateMarket.property_service.dto.response.UserProfileResponse;
+import realEstateMarket.property_service.entity.Property;
+import realEstateMarket.property_service.entity.PropertyComment;
+import realEstateMarket.property_service.entity.PropertyImage;
+import realEstateMarket.property_service.repository.PropertyCommentRepository;
+import realEstateMarket.property_service.repository.PropertyImageRepository;
+import realEstateMarket.property_service.repository.PropertyRepository;
+import realEstateMarket.property_service.specification.PropertySpecification;
+
+import java.math.BigDecimal;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class PropertyService {
+
+    private final PropertyRepository propertyRepository;
+    private final PropertyImageRepository propertyImageRepository;
+    private final Cloudinary cloudinary;
+    private final ProfileClient profileClient;
+    private final PropertyCommentRepository propertyCommentRepository;
+
+    @Transactional
+    public PropertyResponse createProperty(CreatePropertyRequest request, List<MultipartFile> files, String accountId) {
+
+        UserProfileResponse userProfile = profileClient.getProfileByAccountId(accountId);
+        if (userProfile == null || userProfile.getId() == null) {
+            throw new RuntimeException("Không tìm thấy hồ sơ người dùng hợp lệ!");
+        }
+
+        if (!"VERIFIED".equals(userProfile.getKycStatus())) {
+            throw new RuntimeException("Tài khoản của bạn chưa được Admin phê duyệt. Không thể đăng tin!");
+        }
+
+        // 1. Lưu thông tin text vào bảng properties
+        Property property = Property.builder()
+                .profileId(userProfile.getId())
+                .title(request.getTitle())
+                .propertyType(request.getPropertyType())
+                .pricingMethod(request.getPricingMethod())
+                .price(request.getPrice())
+                .priceType(request.getPriceType())
+                .frontageWidth(request.getFrontageWidth())
+                .area(request.getArea())
+                .city(request.getCity())
+                .district(request.getDistrict())
+                .ward(request.getWard())
+                .street(request.getStreet())
+                .description(request.getDescription())
+                .build();
+
+        Property savedProperty = propertyRepository.save(property);
+
+        // 2. Xử lý upload ảnh lên Cloudinary và lưu vào bảng property_images
+        List<PropertyImage> savedImages = new ArrayList<>();
+        if (files != null && !files.isEmpty()) {
+            boolean isFirstImage = true;
+            for (MultipartFile file : files) {
+                if (!file.isEmpty()) {
+                    try {
+                        // Upload từng file lên Cloudinary
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> uploadResult = (Map<String, Object>) cloudinary.uploader().upload(file.getBytes(), ObjectUtils.emptyMap());
+                        String imageUrl = uploadResult.get("url").toString();
+
+                        // Tạo record ảnh, gán ảnh đầu tiên làm Thumbnail
+                        PropertyImage image = PropertyImage.builder()
+                                .propertyId(savedProperty.getId())
+                                .imageUrl(imageUrl)
+                                .isThumbnail(isFirstImage)
+                                .build();
+
+                        savedImages.add(propertyImageRepository.save(image));
+                        isFirstImage = false; // Các ảnh sau không còn là thumbnail
+                    } catch (IOException e) {
+                        throw new RuntimeException("Lỗi upload ảnh: " + e.getMessage());
+                    }
+                }
+            }
+        }
+
+        return mapToResponse(savedProperty, savedImages);
+    }
+
+    public PropertyResponse getPropertyDetail(String id) {
+        Property property = propertyRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy bất động sản với ID: " + id));
+
+        List<PropertyImage> images = propertyImageRepository.findByPropertyId(id);
+
+        return mapToResponse(property, images);
+    }
+
+    private PropertyResponse mapToResponse(Property property, List<PropertyImage> images) {
+        List<PropertyResponse.ImageResponse> imageResponses = images.stream()
+                .map(img -> PropertyResponse.ImageResponse.builder()
+                        .id(img.getId())
+                        .imageUrl(img.getImageUrl())
+                        .isThumbnail(img.isThumbnail())
+                        .build())
+                .collect(Collectors.toList());
+
+        return PropertyResponse.builder()
+                .id(property.getId())
+                .profileId(property.getProfileId())
+                .title(property.getTitle())
+                .propertyType(property.getPropertyType())
+                .pricingMethod(property.getPricingMethod())
+                .price(property.getPrice())
+                .priceType(property.getPriceType())
+                .frontageWidth(property.getFrontageWidth())
+                .area(property.getArea())
+                .city(property.getCity())
+                .district(property.getDistrict())
+                .ward(property.getWard())
+                .street(property.getStreet())
+                .description(property.getDescription())
+                .status(property.getStatus())
+                .createdAt(property.getCreatedAt())
+                .images(imageResponses)
+                .build();
+    }
+
+    // 1. Hàm cập nhật BĐS (Có kiểm tra quyền sở hữu)
+    @Transactional
+    public PropertyResponse updateProperty(String id, UpdatePropertyRequest request, String accountId) {
+        Property property = propertyRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy bất động sản với ID: " + id));
+
+        // Bảo mật: Kiểm tra người đang sửa có phải chủ bài đăng không
+        UserProfileResponse userProfile = profileClient.getProfileByAccountId(accountId);
+        if(userProfile == null || !property.getProfileId().equals(userProfile.getId())) {
+            throw new RuntimeException("Bạn không có quyền chỉnh sửa bài đăng này!");
+        }
+
+        // Cập nhật các trường được phép
+        if (request.getTitle() != null) property.setTitle(request.getTitle());
+        if (request.getPricingMethod() != null) property.setPricingMethod(request.getPricingMethod());
+        if (request.getPrice() != null) property.setPrice(request.getPrice());
+        if (request.getPriceType() != null) property.setPriceType(request.getPriceType());
+        if (request.getFrontageWidth() != null) property.setFrontageWidth(request.getFrontageWidth());
+        if (request.getArea() != null) property.setArea(request.getArea());
+        if (request.getStreet() != null) property.setStreet(request.getStreet());
+        if (request.getDescription() != null) property.setDescription(request.getDescription());
+        if (request.getStatus() != null) property.setStatus(request.getStatus());
+
+        Property updatedProperty = propertyRepository.save(property);
+        List<PropertyImage> images = propertyImageRepository.findByPropertyId(id);
+
+        return mapToResponse(updatedProperty, images);
+    }
+
+    // 2. Hàm lấy danh sách BĐS (Phân trang) cho trang chủ
+    public org.springframework.data.domain.Page<PropertyResponse> getAllProperties(org.springframework.data.domain.Pageable pageable) {
+        return propertyRepository.findAll(pageable).map(property -> {
+            List<PropertyImage> images = propertyImageRepository.findByPropertyId(property.getId());
+            return mapToResponse(property, images);
+        });
+    }
+
+    public org.springframework.data.domain.Page<PropertyResponse> filterProperties(
+            String city, String district, String ward, String propertyType,
+            BigDecimal minPrice, BigDecimal maxPrice, Double minArea, Double maxArea, String status,
+            org.springframework.data.domain.Pageable pageable) {
+
+        // 1. Khởi tạo bộ lọc
+        Specification<Property> spec = PropertySpecification.filterProperties(
+                city, district, ward, propertyType, minPrice, maxPrice, minArea, maxArea, status
+        );
+
+        // 2. Chạy truy vấn kèm phân trang
+        return propertyRepository.findAll(spec, pageable).map(property -> {
+            List<PropertyImage> images = propertyImageRepository.findByPropertyId(property.getId());
+            return mapToResponse(property, images);
+        });
+    }
+
+    // --- 1. HÀM CHO ADMIN: DUYỆT BÀI ĐĂNG ---
+    @Transactional
+    public PropertyResponse approveProperty(String id) {
+        Property property = propertyRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy bài đăng!"));
+
+        property.setStatus("AVAILABLE");
+        property.setIsVerifiedByAdmin(true);
+        Property saved = propertyRepository.save(property);
+
+        return mapToResponse(saved, propertyImageRepository.findByPropertyId(id));
+    }
+
+    // --- 2. HÀM CHO SELLER: THAY ĐỔI TRẠNG THÁI (SOLD / HIDDEN) ---
+    @Transactional
+    public PropertyResponse changePropertyStatus(String id, String newStatus, String accountId) {
+        Property property = propertyRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy bài đăng!"));
+
+        UserProfileResponse userProfile = profileClient.getProfileByAccountId(accountId);
+        if(userProfile == null || !property.getProfileId().equals(userProfile.getId())) {
+            throw new RuntimeException("Bạn không có quyền đổi trạng thái bài đăng này!");
+        }
+
+        property.setStatus(newStatus);
+        Property saved = propertyRepository.save(property);
+
+        return mapToResponse(saved, propertyImageRepository.findByPropertyId(id));
+    }
+
+    // --- 3. HÀM CHO BUYER: THÊM BÌNH LUẬN ---
+    @Transactional
+    public PropertyComment addComment(String propertyId, CommentRequest request, String accountId) {
+        // Kiểm tra xem bài đăng có tồn tại không
+        if (!propertyRepository.existsById(propertyId)) {
+            throw new RuntimeException("Bài đăng không tồn tại!");
+        }
+
+        // Lấy thông tin người đang bình luận
+        UserProfileResponse userProfile = profileClient.getProfileByAccountId(accountId);
+
+        PropertyComment comment = PropertyComment.builder()
+                .propertyId(propertyId)
+                .profileId(userProfile.getId())
+                .content(request.getContent())
+                .rating(request.getRating())
+                .likesCount(0)
+                .build();
+
+        return propertyCommentRepository.save(comment);
+    }
+
+    // --- 4. HÀM LẤY DANH SÁCH BÌNH LUẬN ---
+    public List<PropertyComment> getComments(String propertyId) {
+        return propertyCommentRepository.findByPropertyIdOrderByCreatedAtDesc(propertyId);
+    }
+}

@@ -19,23 +19,48 @@ public class Property {
     private String id;
 
     @Column(name = "profile_id", nullable = false, length = 36)
-    private String profileId; // Liên kết với người đăng bài (bên Profile Service)
+    private String profileId;
 
     @Column(nullable = false, length = 255)
-    private String title;
+    private String title; // Tiêu đề tin đăng *
+
+    @Column(name = "property_type", nullable = false, length = 50, updatable = false)
+    private String propertyType; // Loại BĐS * # (Không thể sửa)
+
+    // --- BẮT ĐẦU: CÁC TRƯỜNG MỚI THEO UI ---
+    @Column(name = "pricing_method", nullable = false, length = 20)
+    private String pricingMethod; // Cách nhập giá *: TOTAL (Tổng giá) hoặc PER_SQM (Giá/m2)
+
+    @Column(nullable = false)
+    private BigDecimal price; // Mức giá *
+
+    @Column(name = "price_type", nullable = false, length = 20)
+    private String priceType; // Hình thức giá *: FIXED (Cố định) hoặc NEGOTIABLE (Thương lượng)
+
+    @Column(name = "frontage_width", nullable = false)
+    private Double frontageWidth; // Chiều rộng mặt tiền *
+
+    @Column(nullable = false)
+    private Double area; // Tổng diện tích *
+    // --- KẾT THÚC: CÁC TRƯỜNG MỚI THEO UI ---
+
+    // VỊ TRÍ (Đánh dấu updatable = false để khóa sửa đổi theo UI #)
+    @Column(name = "city", nullable = false, length = 100, updatable = false)
+    private String city;
+
+    @Column(name = "district", nullable = false, length = 100, updatable = false)
+    private String district;
+
+    @Column(name = "ward", nullable = false, length = 100, updatable = false)
+    private String ward;
+
+    @Column(name = "street", nullable = false, length = 255)
+    private String street; // Địa chỉ cụ thể *
 
     @Column(columnDefinition = "TEXT")
-    private String description;
+    private String description; // Mô tả chi tiết (Tùy chọn)
 
-    @Column(nullable = false)
-    private BigDecimal price;
-
-    @Column(nullable = false)
-    private Double area; // Diện tích (m2)
-
-    @Column(name = "property_type", length = 50)
-    private String propertyType; // APARTMENT, HOUSE, LAND...
-
+    // CÁC TRƯỜNG TÙY CHỌN KHÁC (Giữ lại cho tương lai)
     @Column(name = "bedrooms")
     private Integer bedrooms;
 
@@ -43,40 +68,25 @@ public class Property {
     private Integer bathrooms;
 
     @Column(name = "direction", length = 20)
-    private String direction; // Đông, Tây, Nam, Bắc...
+    private String direction;
 
     @Column(name = "legal_status", length = 100)
-    private String legalStatus; // Sổ đỏ, Sổ hồng, Hợp đồng...
+    private String legalStatus;
 
     @Column(name = "is_furnished")
     private Boolean isFurnished;
 
-    @Column(name = "city", length = 100)
-    private String city;
-
-    @Column(name = "district", length = 100)
-    private String district;
-
-    @Column(name = "ward", length = 100)
-    private String ward;
-
-    @Column(name = "street", length = 255)
-    private String street;
-
     @Column(name = "latitude")
-    private Double latitude; // Tọa độ Google Maps
+    private Double latitude;
 
     @Column(name = "longitude")
     private Double longitude;
 
     @Column(length = 20)
     private String status; // PENDING, AVAILABLE, SOLD, HIDDEN
-    // Thêm trường "Tóm tắt mô tả"
-    @Column(name = "summary_description", length = 500)
-    private String summaryDescription;
 
     @Column(name = "is_verified_by_admin")
-    private Boolean isVerifiedByAdmin; // true/false
+    private Boolean isVerifiedByAdmin;
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
@@ -88,7 +98,8 @@ public class Property {
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
-        if (this.status == null) this.status = "PENDING";
+        if (this.status == null) this.status = "PENDING"; // Đợi duyệt
+        if (this.isVerifiedByAdmin == null) this.isVerifiedByAdmin = false;
     }
 
     @PreUpdate

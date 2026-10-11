@@ -28,4 +28,4 @@ eureka:
     fetch-registry: true
 
 cloudinary:
-  url: cloudinary:// (api:secret@name)
+  url: cloudinary://(api:sec@name)
