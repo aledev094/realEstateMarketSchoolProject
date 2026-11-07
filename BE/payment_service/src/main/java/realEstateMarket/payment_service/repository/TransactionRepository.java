@@ -1,0 +1,20 @@
+package realEstateMarket.payment_service.repository;
+
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import realEstateMarket.payment_service.entity.Transaction;
+import java.util.Optional;
+
+public interface TransactionRepository extends JpaRepository<Transaction,String> {
+    Page<Transaction> findByAccountIdOrderByCreatedAtDesc(String accountId, Pageable pageable);
+    Optional<Transaction> findByIdAndAccountId(String id, String accountId);
+    Optional<Transaction> findByTransactionReference(String reference);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Transaction t where t.id = :id")
+    Optional<Transaction> lockById(@Param("id") String id);
+}

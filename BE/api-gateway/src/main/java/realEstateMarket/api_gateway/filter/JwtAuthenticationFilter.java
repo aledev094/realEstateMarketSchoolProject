@@ -22,6 +22,7 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
         String path = request.getURI().getPath();
+        if ("OPTIONS".equals(request.getMethod().name())) return chain.filter(exchange);
 
         // 1. Cho phép đi qua tự do đối với API Đăng nhập/Đăng ký hoặc API xem danh sách chung
         if (path.contains("/api/auth") || (path.contains("/api/properties") && request.getMethod().name().equals("GET"))) {
@@ -51,8 +52,12 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
 
                 // 5. TUYỆT CHIÊU: Gắn Role và AccountId vào Header rồi mới cho đi tiếp vào các Service con
                 ServerHttpRequest modifiedRequest = exchange.getRequest().mutate()
-                        .header("X-Account-Id", accountId)
-                        .header("X-Account-Role", role)
+                        .headers(headers -> {
+                            headers.remove("X-Account-Id");
+                            headers.remove("X-Account-Role");
+                            headers.set("X-Account-Id", accountId);
+                            headers.set("X-Account-Role", role);
+                        })
                         .build();
 
                 return chain.filter(exchange.mutate().request(modifiedRequest).build());

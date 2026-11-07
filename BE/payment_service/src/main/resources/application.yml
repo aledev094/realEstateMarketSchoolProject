@@ -1,20 +1,31 @@
 server:
   port: 8086
-
 spring:
   application:
     name: payment-service
   datasource:
-    url: jdbc:mysql://localhost:3306/realestate_payment?useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
-    username: root
-    password: root
+    url: ${PAYMENT_DB_URL:jdbc:mysql://localhost:3306/realestate_payment?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
-
+    show-sql: false
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka/
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+app:
+  jwt-secret: ${JWT_SECRET:DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan}
+  internal-key: ${INTERNAL_API_KEY:}
+  notification:
+    url: ${NOTIFICATION_URL:http://localhost:8087}
+  demo:
+    enabled: ${PAYMENT_DEMO_ENABLED:false}
+    key: ${PAYMENT_DEMO_KEY:}
+  qr:
+    expires-minutes: ${PAYMENT_QR_EXPIRY_MINUTES:30}
+  vip:
+    price: ${VIP_PRICE:99000} # Student-project demo proposal: 99,000 VND per 30 days.
+    duration-days: ${VIP_DURATION_DAYS:30}
