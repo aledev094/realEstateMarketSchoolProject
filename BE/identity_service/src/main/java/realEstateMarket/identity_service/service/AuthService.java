@@ -27,6 +27,8 @@ import java.util.UUID;
 @Slf4j // Thêm Slf4j để ghi log lỗi nếu Feign Client gọi thất bại
 public class AuthService {
 
+    @org.springframework.beans.factory.annotation.Value("${app.registration.require-email-verification:true}")
+    private boolean requireEmailVerification = true;
     private final AccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
@@ -37,6 +39,9 @@ public class AuthService {
 
     @Transactional // Thêm Transactional để đảm bảo lưu account và token đồng bộ
     public AuthResponse register(RegisterRequest request) {
+        if (request.getEmail() == null || !request.getEmail().matches("[^@\\s]+@[^@\\s]+[.][^@\\s]+") || request.getPhoneNumber() == null || !request.getPhoneNumber().matches("[0-9]{10}") || request.getPassword() == null || request.getPassword().length() < 6)
+            throw new IllegalArgumentException("Email, số điện thoại hoặc mật khẩu không hợp lệ.");
+        request.setEmail(request.getEmail().trim().toLowerCase(java.util.Locale.ROOT));
         if (accountRepository.existsByPhoneNumber(request.getPhoneNumber())) {
             throw new RuntimeException("Số điện thoại đã tồn tại!");
         }
@@ -44,13 +49,13 @@ public class AuthService {
             throw new RuntimeException("Email đã được sử dụng!");
         }
 
-        String status = "UNVERIFIED";
+        String status = requireEmailVerification ? "UNVERIFIED" : "ACTIVE";
 
         Account account = Account.builder()
                 .email(request.getEmail())
                 .phoneNumber(request.getPhoneNumber())
                 .passwordHash(passwordEncoder.encode(request.getPassword())) // Mã hóa mật khẩu
-                .role(request.getRole())
+                .role("BUYER")
                 .status(status)
                 .build();
 
@@ -62,14 +67,14 @@ public class AuthService {
                     .accountId(savedAccount.getId())
                     .email(savedAccount.getEmail())
                     .phoneNumber(savedAccount.getPhoneNumber())
-                    .fullName("Người dùng mới")
+                    .fullName(request.getFullName() == null ? "Người dùng mới" : request.getFullName())
                     .build();
 
             profileServiceClient.createProfile(profileReq);
             log.info("Đã tạo tự động Profile cho account: {}", savedAccount.getId());
         } catch (Exception e) {
             // Dùng try-catch để nếu profile-service chưa chạy, tài khoản vẫn được tạo thành công
-            log.error("Không thể tự động tạo Profile qua Feign Client: {}", e.getMessage());
+            throw new RuntimeException("Không tạo được hồ sơ tài khoản. Vui lòng thử lại.", e);
         }
         // --------------------------------------------------------
 
@@ -84,7 +89,7 @@ public class AuthService {
 
         // Gửi email
         String content = "Chào mừng bạn đến với sàn giao dịch Bất động sản!\nMã kích hoạt tài khoản của bạn là: " + tokenCode;
-        emailService.sendEmail(account.getEmail(), "Kích hoạt tài khoản", content);
+        if (requireEmailVerification) emailService.sendEmail(account.getEmail(), "Kích hoạt tài khoản", content);
 
         // Sinh token ngay sau khi đăng ký thành công
         String token = jwtService.generateToken(savedAccount.getPhoneNumber(),savedAccount.getEmail(), savedAccount.getRole(), savedAccount.getId());
@@ -93,7 +98,7 @@ public class AuthService {
         return AuthResponse.builder()
                 .token(token)
                 .refreshToken(refreshToken.getToken())
-                .message("Đăng ký thành công! Vui lòng kiểm tra email để kích hoạt tài khoản trước khi đăng nhập.")
+                .message(requireEmailVerification ? "Đăng ký thành công! Vui lòng kiểm tra email để kích hoạt tài khoản trước khi đăng nhập." : "Đăng ký thành công!")
                 .build();
     }
 

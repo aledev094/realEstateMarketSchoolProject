@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 public class ProfileResponse {
     private String id;
     private String accountId;
+    private String email;
     private String fullName;
     private String phone;
     private String avatarUrl;

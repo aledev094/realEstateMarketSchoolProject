@@ -27,12 +27,13 @@ public class PropertyController {
     public ResponseEntity<?> createProperty(
             @ModelAttribute CreatePropertyRequest request,
             @RequestParam(value = "images", required = false) List<MultipartFile> images,
+            @RequestParam(value = "documents", required = false) List<MultipartFile> documents,
             // Hứng accountId từ Gateway (hoặc trích xuất từ JWT)
             @RequestHeader("X-Account-Id") String accountId) {
         try {
             // Truyền accountId vào Service
             return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(propertyService.createProperty(request, images, accountId));
+                    .body(propertyService.createProperty(request, images, documents, accountId));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
@@ -60,6 +61,18 @@ public class PropertyController {
         }
     }
 
+    @GetMapping("/seller/{profileId}")
+    public java.util.List<realEstateMarket.property_service.dto.response.PropertyResponse> sellerProperties(@PathVariable String profileId) {
+        return propertyService.publicSellerProperties(profileId);
+    }
+
+    @GetMapping("/my-listings")
+    public java.util.List<realEstateMarket.property_service.dto.response.PropertyResponse> myListings(@RequestHeader("Authorization") String token) {
+        java.util.Map account;
+        try { account = org.springframework.web.client.RestClient.create("http://localhost:8081").get().uri("/api/auth/session").header("Authorization", token).retrieve().body(java.util.Map.class); }
+        catch (Exception e) { throw new org.springframework.web.server.ResponseStatusException(HttpStatus.UNAUTHORIZED); }
+        return propertyService.ownProperties(account.get("id").toString());
+    }
     // Cập nhật BĐS
     @PutMapping("/{id}")
     public ResponseEntity<?> updateProperty(
@@ -110,6 +123,12 @@ public class PropertyController {
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
+    }
+
+    @PatchMapping("/{id}/moderation")
+    public ResponseEntity<?> moderateProperty(@PathVariable String id, @RequestParam String status) {
+        try { return ResponseEntity.ok(propertyService.moderateProperty(id, status)); }
+        catch (IllegalArgumentException | IllegalStateException e) { return ResponseEntity.badRequest().body(e.getMessage()); }
     }
 
     // 2. Dành cho Seller đổi trạng thái bài (VD: truyền chuỗi "SOLD" vào param)

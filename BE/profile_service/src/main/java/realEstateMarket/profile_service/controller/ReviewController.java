@@ -10,6 +10,7 @@ import realEstateMarket.profile_service.service.ReviewService;
 
 import java.util.List;
 
+@CrossOrigin(originPatterns = "*")
 @RestController
 @RequestMapping("/api/reviews")
 @RequiredArgsConstructor

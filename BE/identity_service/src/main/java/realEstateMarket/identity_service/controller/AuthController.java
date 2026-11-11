@@ -6,12 +6,33 @@ import org.springframework.web.bind.annotation.*;
 import realEstateMarket.identity_service.dto.*;
 import realEstateMarket.identity_service.service.AuthService;
 
+@CrossOrigin(originPatterns = "*")
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
 public class AuthController {
 
     private final AuthService authService;
+    private final realEstateMarket.identity_service.security.JwtService jwtService;
+    private final realEstateMarket.identity_service.repository.AccountRepository accounts;
+
+    private realEstateMarket.identity_service.entity.Account current(String authorization) {
+        return accounts.findById(jwtService.accountId(authorization)).filter(a -> !"LOCKED".equals(a.getStatus()))
+            .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED));
+    }
+    private java.util.Map<String,Object> publicAccount(realEstateMarket.identity_service.entity.Account a) {
+        var result = new java.util.HashMap<String,Object>();
+        result.put("id",a.getId()); result.put("email",a.getEmail()); result.put("phone",a.getPhoneNumber());
+        result.put("role",a.getRole()); result.put("status",a.getStatus()); result.put("createdAt",a.getCreatedAt());
+        return result;
+    }
+    @GetMapping("/session")
+    public java.util.Map<String,Object> session(@RequestHeader("Authorization") String authorization) { return publicAccount(current(authorization)); }
+    @GetMapping("/accounts")
+    public java.util.List<java.util.Map<String,Object>> accounts(@RequestHeader("Authorization") String authorization) {
+        if (!"ADMIN".equals(current(authorization).getRole())) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        return accounts.findAll(org.springframework.data.domain.Sort.by("createdAt").descending()).stream().map(this::publicAccount).toList();
+    }
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest request) {

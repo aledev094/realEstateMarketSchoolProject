@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chi tiết hồ sơ đăng ký người bán — LandVista Quản trị</title>
+  
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="../../static/pictures/logo/logo.svg">
+  
+  <!-- Google Fonts: Be Vietnam Pro + Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- CSS Files -->
+  <link rel="stylesheet" href="../../static/css/admin.css">
+  <link rel="stylesheet" href="../../static/css/modals.css">
+  <style>
+    .kyc-detail-container {
+      max-width: 980px;
+    }
+    .btn-back-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--secondary-text);
+      font-size: 13.5px;
+      font-weight: 500;
+      text-decoration: none;
+      margin-bottom: 20px;
+      transition: color 0.2s;
+    }
+    .btn-back-nav:hover {
+      color: var(--primary-teal-dark);
+    }
+    .kyc-user-card {
+      background: #ffffff;
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 28px;
+    }
+    .kyc-user-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .kyc-big-avatar {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      color: #1e293b;
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .kyc-meta-grid {
+      display: flex;
+      align-items: center;
+      gap: 32px;
+    }
+    .meta-item-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .meta-item-value {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--primary-text);
+    }
+    .cccd-cards-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+    .cccd-preview-box {
+      background: #ffffff;
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .cccd-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .cccd-header-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--primary-text);
+    }
+    .cccd-sample-badge {
+      font-size: 11px;
+      background: #f1f5f9;
+      color: #64748b;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+    .cccd-visual-card {
+      height: 200px;
+      background: linear-gradient(135deg, #f0fdf4 0%, #e2e8f0 100%);
+      border: 1px dashed #94a3b8;
+      border-radius: 8px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow: hidden;
+    }
+    .cccd-watermark {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-15deg);
+      font-size: 13px;
+      font-weight: 700;
+      color: rgba(100, 116, 139, 0.35);
+      letter-spacing: 0.05em;
+      text-align: center;
+      pointer-events: none;
+      width: 90%;
+    }
+    .cccd-mock-photo {
+      width: 50px;
+      height: 65px;
+      background: #cbd5e1;
+      border-radius: 4px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #64748b;
+    }
+    .cccd-mock-line {
+      height: 8px;
+      background: #cbd5e1;
+      border-radius: 4px;
+      margin-bottom: 6px;
+    }
+    .cccd-footer-action {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 12px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+    .btn-zoom {
+      background: none;
+      border: none;
+      color: var(--primary-teal-dark);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-zoom:hover {
+      text-decoration: underline;
+    }
+    .decision-panel {
+      background: #ffffff;
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 24px;
+    }
+    .btn-reject {
+      padding: 11px 24px;
+      background: #ffffff;
+      border: 1px solid #ef4444;
+      color: #ef4444;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-reject:hover {
+      background: #fef2f2;
+    }
+    .btn-approve {
+      padding: 11px 28px;
+      background: var(--primary-teal);
+      border: none;
+      color: #ffffff;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background-color 0.2s;
+    }
+    .btn-approve:hover {
+      background-color: var(--primary-teal-dark);
+    }
+  </style>
+</head>
+<body class="admin-body">
+
+  <div class="admin-layout">
+    <!-- Sidebar -->
+    <aside class="admin-sidebar">
+      <div class="admin-sidebar-brand">
+        <div class="brand-icon-wrapper">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+        </div>
+        <span class="brand-name">LandVista</span>
+      </div>
+
+      <div class="admin-nav-section">
+        <span class="admin-nav-heading">KHÔNG GIAN QUẢN TRỊ</span>
+        <nav class="admin-nav-list">
+          <a href="admin.html" class="admin-nav-item">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+            <span>Tổng quan</span>
+          </a>
+          <a href="admin.html#usersSection" class="admin-nav-item">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+            <span>Người dùng</span>
+            <span class="nav-counter">1.284</span>
+          </a>
+          <a href="admin.html#kycSection" class="admin-nav-item active">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>
+            <span>Cấp quyền người bán</span>
+            <span class="nav-counter highlight">3</span>
+          </a>
+          <a href="admin-history.html" class="admin-nav-item">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
+            <span>Lịch sử xét duyệt</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="admin-sidebar-footer">
+        <a href="index.html" class="admin-sublink">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+          Về trang LandVista
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="admin-content-area">
+      <!-- Topbar -->
+      <header class="admin-topbar">
+        <div class="admin-breadcrumbs">
+          <a href="admin.html" style="color: var(--text-muted); text-decoration: none;">Quản trị</a>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          <a href="admin.html#kycSection" style="color: var(--text-muted); text-decoration: none;">Cấp quyền người bán</a>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          <span class="current">Chi tiết hồ sơ XN-0106</span>
+        </div>
+
+        <div class="admin-user-profile">
+          <div class="admin-role-badge">Quản trị viên</div>
+          <div class="admin-divider-v"></div>
+          <div class="admin-avatar-initials">QT</div>
+          <div class="admin-user-text">
+            <span class="admin-user-name">Quản trị LandVista</span>
+            <span class="admin-user-email">admin@landvista.vn</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Page Body -->
+      <main class="admin-main-container">
+        <div class="kyc-detail-container">
+          <!-- Back Link -->
+          <a href="admin.html#kycSection" class="btn-back-nav">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            Quay lại quản lý cấp quyền
+          </a>
+
+          <!-- Page Header -->
+          <div class="dashboard-header-row">
+            <div>
+              <h1 class="dashboard-title">Chi tiết hồ sơ đăng ký người bán</h1>
+              <p class="dashboard-subtitle">Xem minh chứng người dùng đã nộp trước khi quyết định cấp quyền.</p>
+            </div>
+            <div class="status-pill warning" style="padding: 6px 14px; font-size: 13px;">
+              <span class="dot yellow"></span> Chờ duyệt
+            </div>
+          </div>
+
+          <!-- Applicant Card -->
+          <div class="kyc-user-card">
+            <div class="kyc-user-left">
+              <div class="kyc-big-avatar">HN</div>
+              <div>
+                <h3 style="margin: 0 0 4px; font-size: 17px; font-weight: 600;">Võ Hoàng Nam</h3>
+                <span style="font-size: 13px; color: var(--text-muted);">hoangnam@example.com</span>
+              </div>
+            </div>
+
+            <div class="admin-divider-v" style="height: 48px;"></div>
+
+            <div class="kyc-meta-grid">
+              <div>
+                <div class="meta-item-label">Mã yêu cầu</div>
+                <div class="meta-item-value mono-code">XN-0106</div>
+              </div>
+              <div>
+                <div class="meta-item-label">Thời gian gửi</div>
+                <div class="meta-item-value">15/10/2026 · 15:40</div>
+              </div>
+              <div>
+                <div class="meta-item-label">Vai trò hiện tại</div>
+                <div class="meta-item-value"><span class="role-badge buyer">Người dùng</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CCCD Proofs -->
+          <div class="cccd-cards-grid">
+            <!-- Front Card -->
+            <div class="cccd-preview-box">
+              <div class="cccd-header-row">
+                <span class="cccd-header-title">Mặt trước CCCD</span>
+                <span class="cccd-sample-badge">Ảnh minh họa</span>
+              </div>
+              <div class="cccd-visual-card">
+                <div class="cccd-watermark">ẢNH MINH HỌA · KHÔNG PHẢI GIẤY TỜ THẬT</div>
+                <div style="display: flex; gap: 16px; width: 100%; align-items: center; z-index: 1;">
+                  <div class="cccd-mock-photo">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                  </div>
+                  <div style="flex: 1;">
+                    <div class="cccd-mock-line" style="width: 80%;"></div>
+                    <div class="cccd-mock-line" style="width: 60%;"></div>
+                    <div class="cccd-mock-line" style="width: 70%;"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="cccd-footer-action">
+                <span>Minh họa mặt có ảnh chân dung</span>
+                <button type="button" class="btn-zoom" onclick="alert('Đang mở ảnh kích thước lớn')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+                  Xem ảnh lớn
+                </button>
+              </div>
+            </div>
+
+            <!-- Back Card -->
+            <div class="cccd-preview-box">
+              <div class="cccd-header-row">
+                <span class="cccd-header-title">Mặt sau CCCD</span>
+                <span class="cccd-sample-badge">Ảnh minh họa</span>
+              </div>
+              <div class="cccd-visual-card">
+                <div class="cccd-watermark">ẢNH MINH HỌA · KHÔNG PHẢI GIẤY TỜ THẬT</div>
+                <div style="width: 100%; z-index: 1;">
+                  <div class="cccd-mock-line" style="width: 90%; height: 16px; margin-bottom: 12px;"></div>
+                  <div class="cccd-mock-line" style="width: 75%;"></div>
+                  <div class="cccd-mock-line" style="width: 85%;"></div>
+                </div>
+              </div>
+              <div class="cccd-footer-action">
+                <span>Minh họa mặt còn lại của CCCD</span>
+                <button type="button" class="btn-zoom" onclick="alert('Đang mở ảnh kích thước lớn')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+                  Xem ảnh lớn
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- CCCD Number Box -->
+          <div style="background: #fff; border: 1px solid var(--border-light); border-radius: 12px; padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px;">
+            <div>
+              <div style="font-size: 14px; font-weight: 600; color: var(--primary-text); margin-bottom: 2px;">Số CCCD do người dùng nộp</div>
+              <div style="font-size: 12.5px; color: var(--text-muted);">Giá trị đã nộp trong hồ sơ · Chỉ xem đối chiếu</div>
+            </div>
+            <div style="font-family: monospace; font-size: 20px; font-weight: 600; letter-spacing: 0.15em; color: var(--primary-text);" id="cccdDisplay">
+              0480 9801 ••••
+            </div>
+          </div>
+
+          <!-- Decision Action Box (#770:775) -->
+          <div class="decision-panel">
+            <div>
+              <h3 style="margin: 0 0 4px; font-size: 16px; font-weight: 600;">Quyết định xét duyệt</h3>
+              <p style="margin: 0; font-size: 13px; color: var(--text-muted);">Chấp thuận sẽ chuyển vai trò người dùng thành <strong>Người bán</strong> và mở khóa tính năng đăng bài bán đất.</p>
+            </div>
+            <div style="display: flex; gap: 14px;">
+              <button type="button" class="btn-reject" onclick="handleKycDecision(false)">Từ chối</button>
+              <button type="button" class="btn-approve" onclick="handleKycDecision(true)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                Chấp thuận
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Admin Footer -->
+      <footer class="admin-footer-bar">
+        <span>&copy; 2026 LandVista · Không gian dành riêng cho quản trị viên</span>
+        <span>Múi giờ: Việt Nam (GMT+7)</span>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    function handleKycDecision(isApproved) {
+      if (isApproved) {
+        alert('Đã phê duyệt cấp quyền Người bán cho người dùng Võ Hoàng Nam!');
+        window.location.href = 'admin.html#kycSection';
+      } else {
+        const reason = prompt('Vui lòng nhập lý do từ chối hồ sơ:', 'Ảnh CCCD chưa đủ độ sắc nét');
+        if (reason) {
+          alert('Đã từ chối hồ sơ và gửi thông báo phản hồi tới người dùng.');
+          window.location.href = 'admin.html#kycSection';
+        }
+      }
+    }
+  </script>
+</body>
+</html>

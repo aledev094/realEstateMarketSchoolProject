@@ -28,6 +28,17 @@ public class PropertyResponse {
 
     // Danh sách ảnh đi kèm bài đăng
     private List<ImageResponse> images;
+    private List<DocumentResponse> documents;
+
+    @Data
+    @Builder
+    public static class DocumentResponse {
+        private String id;
+        private String name;
+        private String documentUrl;
+        private String contentType;
+        private long size;
+    }
 
     @Data
     @Builder

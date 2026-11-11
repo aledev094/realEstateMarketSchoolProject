@@ -9,12 +9,16 @@ import realEstateMarket.profile_service.dto.request.ProfileUpdateRequest;
 import realEstateMarket.profile_service.dto.response.ProfileResponse;
 import realEstateMarket.profile_service.service.ProfileService;
 
+@CrossOrigin(originPatterns = "*")
 @RestController
 @RequestMapping("/api/profiles")
 @RequiredArgsConstructor
 public class ProfileController {
 
     private final ProfileService profileService;
+    private final realEstateMarket.profile_service.service.WorkflowSession sessions;
+    @GetMapping
+    public java.util.List<ProfileResponse> all(@RequestHeader("Authorization") String token) { sessions.admin(token); return profileService.all(); }
 
     @PostMapping
     public ResponseEntity<ProfileResponse> createProfile(@RequestBody ProfileCreationRequest request) {

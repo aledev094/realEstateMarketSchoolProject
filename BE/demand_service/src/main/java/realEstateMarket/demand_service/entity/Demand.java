@@ -21,6 +21,12 @@ public class Demand {
     @Column(name = "profile_id", nullable = false, length = 36)
     private String profileId;
 
+    @Column(name = "title", length = 255)
+    private String title;
+
+    @Column(name = "description", columnDefinition = "TEXT")
+    private String description;
+
     @Column(name = "min_price")
     private BigDecimal minPrice;
 
@@ -28,7 +34,7 @@ public class Demand {
     private BigDecimal maxPrice;
 
     @Column(name = "desired_property_type", length = 50)
-    private String desiredPropertyType;
+    private String desiredPropertyType; // ĐẤT THỔ CƯ, NHÀ PHỐ, BIỆT THỰ, CĂN HỘ...
 
     @Column(name = "desired_city", length = 100)
     private String desiredCity; // Tỉnh/Thành phố kỳ vọng
@@ -37,7 +43,7 @@ public class Demand {
     private String desiredDistrict; // Quận/Huyện kỳ vọng
 
     @Column(name = "desired_ward", length = 100)
-    private String desiredWard; // Phường/Xã kỳ vọng (nếu người dùng muốn lọc hẹp hơn)
+    private String desiredWard; // Phường/Xã kỳ vọng
 
     @Column(name = "min_area")
     private Double minArea;
@@ -47,6 +53,9 @@ public class Demand {
 
     @Column(name = "desired_bedrooms")
     private Integer desiredBedrooms;
+
+    @Column(name = "desired_bathrooms")
+    private Integer desiredBathrooms;
 
     @Column(length = 20)
     private String status; // ACTIVE, MATCHED, CLOSED

@@ -10,6 +10,7 @@ import realEstateMarket.profile_service.service.SavedPropertyService;
 
 import java.util.List;
 
+@CrossOrigin(originPatterns = "*")
 @RestController
 @RequestMapping("/api/saved-properties")
 @RequiredArgsConstructor

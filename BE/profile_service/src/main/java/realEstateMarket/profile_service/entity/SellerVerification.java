@@ -42,6 +42,7 @@ public class SellerVerification {
     @PrePersist
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
+        this.updatedAt = this.createdAt;
         if (this.status == null) this.status = "PENDING";
     }
 

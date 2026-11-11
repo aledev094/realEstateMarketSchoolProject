@@ -1,0 +1,7 @@
+# Local school-project development: persist real accounts without an SMTP dependency.
+app:
+  registration:
+    require-email-verification: false
+eureka:
+  client:
+    enabled: false

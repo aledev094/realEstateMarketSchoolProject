@@ -1,0 +1,417 @@
+/* ===================================================
+   LANDVISTA - SEARCH & FILTERS (TÌM KIẾM BẤT ĐỘNG SẢN)
+   Matches Figma #723:133
+   Strictly Be Vietnam Pro font
+   =================================================== */
+
+:root {
+  --primary-teal: #10b981;
+  --primary-teal-dark: #059669;
+  --primary-teal-light: #ecfdf5;
+  --primary-text: #0f172a;
+  --secondary-text: #475569;
+  --text-muted: #64748b;
+  --card-bg: #ffffff;
+  --body-bg: #f8fafc;
+  --border-light: #e2e8f0;
+  --border-color: #cbd5e1;
+}
+
+body {
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--body-bg);
+  color: var(--primary-text);
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+.search-page-main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 24px 64px;
+}
+
+/* Breadcrumbs */
+.breadcrumbs-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 20px;
+}
+
+.breadcrumbs-bar a {
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.breadcrumbs-bar a:hover {
+  color: var(--primary-teal);
+}
+
+.breadcrumbs-bar .sep {
+  color: #94a3b8;
+}
+
+.breadcrumbs-bar .current {
+  color: var(--primary-text);
+  font-weight: 500;
+}
+
+/* Search Box Card (#723:133) */
+.search-box-card {
+  background: #ffffff;
+  border: 1px solid var(--border-light);
+  border-radius: 16px;
+  box-shadow: 0 16px 48px 0 rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+  margin-bottom: 40px;
+}
+
+.search-box-header {
+  padding: 28px 32px 20px;
+}
+
+.search-box-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.mini-brand-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mini-brand-text {
+  font-family: 'Outfit', 'Be Vietnam Pro', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--primary-teal-dark);
+}
+
+.search-box-title {
+  font-family: 'Outfit', 'Be Vietnam Pro', sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--primary-text);
+  margin: 0 0 6px;
+}
+
+.search-box-sub {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.search-box-divider {
+  height: 1px;
+  background-color: var(--border-light);
+  width: 100%;
+}
+
+/* Form Filter Controls */
+.filter-controls-body {
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.filter-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--primary-text);
+}
+
+.filter-input-text {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--primary-text);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.filter-input-text:focus {
+  border-color: var(--primary-teal);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+}
+
+/* Type Pills Grid */
+.type-pill-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.type-pill-checkbox {
+  cursor: pointer;
+  user-select: none;
+}
+
+.type-pill-checkbox input {
+  display: none;
+}
+
+.type-pill-checkbox span {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  background-color: #f1f5f9;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--secondary-text);
+  transition: all 0.2s ease;
+}
+
+.type-pill-checkbox input:checked + span {
+  background-color: var(--primary-teal-light);
+  border-color: var(--primary-teal);
+  color: var(--primary-teal-dark);
+  font-weight: 600;
+}
+
+.type-pill-checkbox:hover span {
+  background-color: #e2e8f0;
+}
+
+/* Two Columns */
+.filter-row-cols-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+@media (max-width: 768px) {
+  .filter-row-cols-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.filter-select-wrapper {
+  position: relative;
+}
+
+.filter-select-wrapper select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--primary-text);
+  background: #ffffff;
+  outline: none;
+  cursor: pointer;
+}
+
+.filter-select-wrapper select:focus {
+  border-color: var(--primary-teal);
+}
+
+/* Range Inputs */
+.range-inputs-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.range-input {
+  flex: 1;
+  padding: 11px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+}
+
+.range-input:focus {
+  border-color: var(--primary-teal);
+}
+
+.range-sep {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+/* Number Radios (Bedrooms) */
+.pill-number-select {
+  display: flex;
+  gap: 8px;
+}
+
+.pill-number-select label {
+  cursor: pointer;
+}
+
+.pill-number-select input {
+  display: none;
+}
+
+.pill-number-select span {
+  display: inline-block;
+  padding: 9px 18px;
+  background-color: #f1f5f9;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--secondary-text);
+  transition: all 0.2s;
+}
+
+.pill-number-select input:checked + span {
+  background-color: var(--primary-teal);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* Actions Bar */
+.filter-actions-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-light);
+  margin-top: 6px;
+}
+
+.btn-filter-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 20px;
+  background: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  color: var(--secondary-text);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-filter-reset:hover {
+  background: #f1f5f9;
+  color: var(--primary-text);
+}
+
+.btn-filter-submit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 24px;
+  background-color: var(--primary-teal);
+  border: none;
+  border-radius: 8px;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.btn-filter-submit:hover {
+  background-color: var(--primary-teal-dark);
+}
+
+/* Results Section */
+.search-results-section {
+  margin-top: 24px;
+}
+
+.results-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.results-count-text {
+  font-size: 15px;
+  color: var(--secondary-text);
+}
+
+.results-count-text strong {
+  color: var(--primary-text);
+}
+
+.results-sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--secondary-text);
+}
+
+.results-sort select {
+  padding: 6px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 13px;
+  background: #ffffff;
+}
+
+.results-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+@media (max-width: 900px) {
+  .results-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .results-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* Global Avatar & Header containment fix */
+.user-avatar-btn {
+  width: 42px !important;
+  height: 42px !important;
+  border-radius: 50% !important;
+  overflow: hidden !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.user-avatar-btn img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 50% !important;
+  display: block !important;
+}

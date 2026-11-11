@@ -20,6 +20,12 @@ public class JwtService {
         return Keys.hmacShaKeyFor(SECRET.getBytes());
     }
 
+    public String accountId(String authorization) {
+        try {
+            return Jwts.parserBuilder().setSigningKey(getSignKey()).build()
+                .parseClaimsJws(authorization.substring(7)).getBody().get("accountId", String.class);
+        } catch (Exception e) { throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED, "Phiên đăng nhập không hợp lệ"); }
+    }
     public String generateToken(String phoneNumber, String email, String role, String accountId) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("role", role);

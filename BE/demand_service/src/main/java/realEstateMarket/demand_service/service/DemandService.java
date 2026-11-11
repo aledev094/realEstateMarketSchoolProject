@@ -1,0 +1,403 @@
+package realEstateMarket.demand_service.service;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import realEstateMarket.demand_service.client.ProfileClient;
+import realEstateMarket.demand_service.dto.request.CreateDemandRequest;
+import realEstateMarket.demand_service.dto.request.CreateProposalRequest;
+import realEstateMarket.demand_service.dto.request.UpdateDemandRequest;
+import realEstateMarket.demand_service.dto.response.DemandProposalResponse;
+import realEstateMarket.demand_service.dto.response.DemandResponse;
+import realEstateMarket.demand_service.dto.response.UserProfileResponse;
+import realEstateMarket.demand_service.entity.Demand;
+import realEstateMarket.demand_service.entity.DemandProposal;
+import realEstateMarket.demand_service.repository.DemandProposalRepository;
+import realEstateMarket.demand_service.repository.DemandRepository;
+import realEstateMarket.demand_service.specification.DemandSpecification;
+
+import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class DemandService {
+
+    private final DemandRepository demandRepository;
+    private final DemandProposalRepository demandProposalRepository;
+    private final ProfileClient profileClient;
+
+    /**
+     * Tạo bài đăng tìm mua bất động sản mới.
+     * Mọi người dùng đã đăng ký đều có quyền đăng tin tìm mua.
+     */
+    @Transactional
+    public DemandResponse createDemand(CreateDemandRequest request, String accountId, String directProfileId) {
+        String profileId = resolveProfileId(accountId, directProfileId);
+
+        Demand demand = Demand.builder()
+                .profileId(profileId)
+                .title(request.getTitle())
+                .description(request.getDescription())
+                .minPrice(request.getMinPrice())
+                .maxPrice(request.getMaxPrice())
+                .desiredPropertyType(request.getDesiredPropertyType())
+                .desiredCity(request.getDesiredCity())
+                .desiredDistrict(request.getDesiredDistrict())
+                .desiredWard(request.getDesiredWard())
+                .minArea(request.getMinArea())
+                .maxArea(request.getMaxArea())
+                .desiredBedrooms(request.getDesiredBedrooms())
+                .desiredBathrooms(request.getDesiredBathrooms())
+                .expiresAt(request.getExpiresAt())
+                .status("ACTIVE")
+                .build();
+
+        Demand saved = demandRepository.save(demand);
+        return mapToDemandResponse(saved);
+    }
+
+    /**
+     * Lấy chi tiết bài đăng tìm mua theo ID
+     */
+    @Transactional(readOnly = true)
+    public DemandResponse getDemandById(String id) {
+        Demand demand = demandRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy bài đăng tìm mua với ID: " + id));
+        return mapToDemandResponse(demand);
+    }
+
+    /**
+     * Tìm kiếm và lọc danh sách bài đăng tìm mua có phân trang
+     */
+    @Transactional(readOnly = true)
+    public Page<DemandResponse> filterDemands(
+            String keyword,
+            String city,
+            String district,
+            String ward,
+            String propertyType,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Double minArea,
+            Double maxArea,
+            String status,
+            Pageable pageable) {
+
+        Specification<Demand> spec = DemandSpecification.filterDemands(
+                keyword, city, district, ward, propertyType, minPrice, maxPrice, minArea, maxArea, status
+        );
+
+        Page<Demand> demandPage = demandRepository.findAll(spec, pageable);
+        List<DemandResponse> responseList = demandPage.getContent().stream()
+                .map(this::mapToDemandResponse)
+                .collect(Collectors.toList());
+
+        return new PageImpl<>(responseList, pageable, demandPage.getTotalElements());
+    }
+
+    /**
+     * Lấy danh sách các bài đăng tìm mua của tài khoản hiện tại
+     */
+    @Transactional(readOnly = true)
+    public Page<DemandResponse> getMyDemands(String accountId, String directProfileId, Pageable pageable) {
+        String profileId = resolveProfileId(accountId, directProfileId);
+        Page<Demand> demandPage = demandRepository.findByProfileIdOrderByCreatedAtDesc(profileId, pageable);
+
+        List<DemandResponse> responseList = demandPage.getContent().stream()
+                .map(this::mapToDemandResponse)
+                .collect(Collectors.toList());
+
+        return new PageImpl<>(responseList, pageable, demandPage.getTotalElements());
+    }
+
+    /**
+     * Cập nhật bài đăng tìm mua
+     */
+    @Transactional
+    public DemandResponse updateDemand(String id, UpdateDemandRequest request, String accountId, String directProfileId) {
+        Demand demand = demandRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy bài đăng tìm mua với ID: " + id));
+
+        String profileId = resolveProfileId(accountId, directProfileId);
+        if (!demand.getProfileId().equals(profileId)) {
+            throw new RuntimeException("Bạn không có quyền chỉnh sửa bài đăng này!");
+        }
+
+        if (request.getTitle() != null && !request.getTitle().isBlank()) {
+            demand.setTitle(request.getTitle());
+        }
+        if (request.getDescription() != null) {
+            demand.setDescription(request.getDescription());
+        }
+        if (request.getMinPrice() != null) {
+            demand.setMinPrice(request.getMinPrice());
+        }
+        if (request.getMaxPrice() != null) {
+            demand.setMaxPrice(request.getMaxPrice());
+        }
+        if (request.getDesiredPropertyType() != null) {
+            demand.setDesiredPropertyType(request.getDesiredPropertyType());
+        }
+        if (request.getDesiredCity() != null) {
+            demand.setDesiredCity(request.getDesiredCity());
+        }
+        if (request.getDesiredDistrict() != null) {
+            demand.setDesiredDistrict(request.getDesiredDistrict());
+        }
+        if (request.getDesiredWard() != null) {
+            demand.setDesiredWard(request.getDesiredWard());
+        }
+        if (request.getMinArea() != null) {
+            demand.setMinArea(request.getMinArea());
+        }
+        if (request.getMaxArea() != null) {
+            demand.setMaxArea(request.getMaxArea());
+        }
+        if (request.getDesiredBedrooms() != null) {
+            demand.setDesiredBedrooms(request.getDesiredBedrooms());
+        }
+        if (request.getDesiredBathrooms() != null) {
+            demand.setDesiredBathrooms(request.getDesiredBathrooms());
+        }
+        if (request.getStatus() != null) {
+            demand.setStatus(request.getStatus().toUpperCase());
+        }
+        if (request.getExpiresAt() != null) {
+            demand.setExpiresAt(request.getExpiresAt());
+        }
+
+        Demand updated = demandRepository.save(demand);
+        return mapToDemandResponse(updated);
+    }
+
+    /**
+     * Đóng bài đăng tìm kiếm
+     */
+    @Transactional
+    public DemandResponse closeDemand(String id, String accountId, String directProfileId) {
+        Demand demand = demandRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy bài đăng tìm mua với ID: " + id));
+
+        String profileId = resolveProfileId(accountId, directProfileId);
+        if (!demand.getProfileId().equals(profileId)) {
+            throw new RuntimeException("Bạn không có quyền đóng bài đăng này!");
+        }
+
+        demand.setStatus("CLOSED");
+        Demand updated = demandRepository.save(demand);
+        return mapToDemandResponse(updated);
+    }
+
+    /**
+     * Người bán gửi đề xuất BĐS phù hợp cho bài tìm mua
+     */
+    @Transactional
+    public DemandProposalResponse createProposal(String demandId, CreateProposalRequest request, String accountId, String directProfileId) {
+        Demand demand = demandRepository.findById(demandId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy bài đăng tìm mua với ID: " + demandId));
+
+        if (!"ACTIVE".equalsIgnoreCase(demand.getStatus())) {
+            throw new RuntimeException("Bài đăng tìm mua này hiện không nhận thêm đề xuất!");
+        }
+
+        String sellerProfileId = resolveProfileId(accountId, directProfileId);
+
+        if (demand.getProfileId().equals(sellerProfileId)) {
+            throw new RuntimeException("Bạn không thể tự gửi đề xuất cho bài đăng của chính mình!");
+        }
+
+        if (demandProposalRepository.existsByDemandIdAndPropertyId(demandId, request.getPropertyId())) {
+            throw new RuntimeException("Bất động sản này đã được gửi đề xuất cho bài đăng này trước đó!");
+        }
+
+        DemandProposal proposal = DemandProposal.builder()
+                .demandId(demandId)
+                .sellerProfileId(sellerProfileId)
+                .propertyId(request.getPropertyId())
+                .note(request.getNote())
+                .status("PENDING")
+                .build();
+
+        DemandProposal saved = demandProposalRepository.save(proposal);
+        return mapToProposalResponse(saved);
+    }
+
+    /**
+     * Lấy danh sách các đề xuất của một bài tìm mua
+     */
+    @Transactional(readOnly = true)
+    public List<DemandProposalResponse> getProposalsByDemandId(String demandId, String accountId, String directProfileId) {
+        Demand demand = demandRepository.findById(demandId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy bài đăng tìm mua với ID: " + demandId));
+
+        String profileId = resolveProfileId(accountId, directProfileId);
+        if (!demand.getProfileId().equals(profileId)) {
+            throw new RuntimeException("Chỉ chủ bài đăng mới có quyền xem danh sách đề xuất!");
+        }
+
+        List<DemandProposal> proposals = demandProposalRepository.findByDemandIdOrderByCreatedAtDesc(demandId);
+        return proposals.stream().map(this::mapToProposalResponse).collect(Collectors.toList());
+    }
+
+    /**
+     * Chủ bài đăng chấp nhận hoặc từ chối đề xuất
+     */
+    @Transactional
+    public DemandProposalResponse updateProposalStatus(String proposalId, String status, String accountId, String directProfileId) {
+        DemandProposal proposal = demandProposalRepository.findById(proposalId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đề xuất với ID: " + proposalId));
+
+        Demand demand = demandRepository.findById(proposal.getDemandId())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy bài đăng tương ứng!"));
+
+        String profileId = resolveProfileId(accountId, directProfileId);
+        if (!demand.getProfileId().equals(profileId)) {
+            throw new RuntimeException("Chỉ chủ bài đăng mới có quyền phản hồi đề xuất!");
+        }
+
+        String upperStatus = status.trim().toUpperCase();
+        if (!"ACCEPTED".equals(upperStatus) && !"REJECTED".equals(upperStatus)) {
+            throw new RuntimeException("Trạng thái không hợp lệ! Chỉ chấp nhận: ACCEPTED hoặc REJECTED.");
+        }
+
+        proposal.setStatus(upperStatus);
+        DemandProposal updated = demandProposalRepository.save(proposal);
+
+        if ("ACCEPTED".equals(upperStatus)) {
+            demand.setStatus("MATCHED");
+            demandRepository.save(demand);
+        }
+
+        return mapToProposalResponse(updated);
+    }
+
+    // --- Helper Methods ---
+
+    private String resolveProfileId(String accountId, String directProfileId) {
+        if (accountId != null && !accountId.isBlank()) {
+            try {
+                UserProfileResponse profile = profileClient.getProfileByAccountId(accountId);
+                if (profile != null && profile.getId() != null) {
+                    return profile.getId();
+                }
+            } catch (Exception e) {
+                log.warn("Không thể lấy profile qua ProfileClient cho accountId: {}", accountId);
+            }
+            return accountId;
+        }
+        if (directProfileId != null && !directProfileId.isBlank()) {
+            return directProfileId;
+        }
+        throw new RuntimeException("Không xác định được thông tin người dùng (thiếu X-Account-Id hoặc profileId)!");
+    }
+
+    private DemandResponse mapToDemandResponse(Demand demand) {
+        Long proposalsCount = 0L;
+        try {
+            proposalsCount = demandProposalRepository.countByDemandId(demand.getId());
+        } catch (Exception ignored) {}
+
+        String posterName = null;
+        String posterAvatar = null;
+        try {
+            UserProfileResponse profile = profileClient.getProfileById(demand.getProfileId());
+            if (profile != null) {
+                posterName = profile.getFullName();
+                posterAvatar = profile.getAvatarUrl();
+            }
+        } catch (Exception ignored) {}
+
+        return DemandResponse.builder()
+                .id(demand.getId())
+                .profileId(demand.getProfileId())
+                .posterName(posterName)
+                .posterAvatar(posterAvatar)
+                .title(demand.getTitle())
+                .description(demand.getDescription())
+                .minPrice(demand.getMinPrice())
+                .maxPrice(demand.getMaxPrice())
+                .formattedPrice(formatFinancialBudget(demand.getMinPrice(), demand.getMaxPrice()))
+                .desiredPropertyType(demand.getDesiredPropertyType())
+                .desiredCity(demand.getDesiredCity())
+                .desiredDistrict(demand.getDesiredDistrict())
+                .desiredWard(demand.getDesiredWard())
+                .fullLocation(buildFullLocation(demand.getDesiredWard(), demand.getDesiredDistrict(), demand.getDesiredCity()))
+                .minArea(demand.getMinArea())
+                .maxArea(demand.getMaxArea())
+                .desiredBedrooms(demand.getDesiredBedrooms())
+                .desiredBathrooms(demand.getDesiredBathrooms())
+                .status(demand.getStatus())
+                .createdAt(demand.getCreatedAt())
+                .expiresAt(demand.getExpiresAt())
+                .proposalsCount(proposalsCount)
+                .build();
+    }
+
+    private DemandProposalResponse mapToProposalResponse(DemandProposal proposal) {
+        String sellerName = null;
+        String sellerPhoneNumber = null;
+        try {
+            UserProfileResponse profile = profileClient.getProfileById(proposal.getSellerProfileId());
+            if (profile != null) {
+                sellerName = profile.getFullName();
+                // Chỉ hiển thị số điện thoại nếu đề xuất đã được chấp nhận (ACCEPTED)
+                if ("ACCEPTED".equalsIgnoreCase(proposal.getStatus())) {
+                    sellerPhoneNumber = profile.getPhoneNumber();
+                } else if (profile.getPhoneNumber() != null && profile.getPhoneNumber().length() >= 7) {
+                    // Ẩn 3 số giữa
+                    String p = profile.getPhoneNumber();
+                    sellerPhoneNumber = p.substring(0, 4) + "***" + p.substring(p.length() - 3);
+                }
+            }
+        } catch (Exception ignored) {}
+
+        return DemandProposalResponse.builder()
+                .id(proposal.getId())
+                .demandId(proposal.getDemandId())
+                .sellerProfileId(proposal.getSellerProfileId())
+                .sellerName(sellerName)
+                .sellerPhoneNumber(sellerPhoneNumber)
+                .propertyId(proposal.getPropertyId())
+                .note(proposal.getNote())
+                .status(proposal.getStatus())
+                .createdAt(proposal.getCreatedAt())
+                .build();
+    }
+
+    private String formatFinancialBudget(BigDecimal minPrice, BigDecimal maxPrice) {
+        if (minPrice == null && maxPrice == null) {
+            return "Thương lượng";
+        }
+        DecimalFormat df = new DecimalFormat("#,###");
+        if (minPrice == null || minPrice.compareTo(BigDecimal.ZERO) == 0) {
+            return "Tài chính: Dưới " + df.format(maxPrice) + " VND";
+        }
+        if (maxPrice == null) {
+            return "Tài chính: Từ " + df.format(minPrice) + " VND";
+        }
+        return "Tài chính: " + df.format(minPrice) + " - " + df.format(maxPrice) + " VND";
+    }
+
+    private String buildFullLocation(String ward, String district, String city) {
+        StringBuilder sb = new StringBuilder();
+        if (ward != null && !ward.isBlank()) sb.append(ward.trim());
+        if (district != null && !district.isBlank()) {
+            if (!sb.isEmpty()) sb.append(", ");
+            sb.append(district.trim());
+        }
+        if (city != null && !city.isBlank()) {
+            if (!sb.isEmpty()) sb.append(", ");
+            sb.append(city.trim());
+        }
+        return sb.toString();
+    }
+}

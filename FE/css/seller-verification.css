@@ -1,0 +1,573 @@
+/* ========================================================
+   LANDVISTA - SELLER VERIFICATION STYLESHEET
+   Accurately crafted from Figma Frame #747:265
+   ======================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=Outfit:wght@400;500;600;700;800;900&display=swap');
+
+:root {
+  --primary-color: #059669;
+  --primary-hover: #047857;
+  --primary-dark: #065F46;
+  --primary-light: #F0FDF4;
+  --primary-soft: #DCFCE7;
+  --primary-border: #BBF7D0;
+
+  --text-main: #0F172A;
+  --text-muted: #64748B;
+  --text-light: #94A3B8;
+  --text-body: #475569;
+
+  --bg-page: #F8FAFC;
+  --bg-card: #FFFFFF;
+  --border-color: #E2E8F0;
+  --border-light: #F1F5F9;
+
+  --font-heading: 'Outfit', sans-serif;
+  --font-body: 'Be Vietnam Pro', sans-serif;
+  --shadow-card: 0px 12px 40px rgba(15, 23, 42, 0.03);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-body);
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  line-height: 1.5;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+/* ================= HEADER ================= */
+.auth-header {
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-color);
+  height: 80px;
+  padding: 0 80px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-icon {
+  width: 40px;
+  height: 40px;
+  background: var(--primary-color);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+
+.brand-text {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--text-main);
+}
+
+.btn-back-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--text-body);
+  transition: color 0.2s;
+}
+
+.btn-back-home:hover {
+  color: var(--primary-color);
+}
+
+/* ================= VERIFICATION MAIN CONTAINER ================= */
+.verify-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 160px 56px;
+}
+
+.verify-card {
+  width: 100%;
+  max-width: 1040px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* Header section */
+.verify-header-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.verify-badge {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--primary-hover);
+}
+
+.verify-title {
+  font-family: var(--font-heading);
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: -0.5px;
+}
+
+.verify-desc {
+  font-size: 14px;
+  color: var(--text-body);
+  line-height: 1.6;
+}
+
+/* Basic Info Inputs Row (Face photo & CCCD number) */
+.user-identity-inputs-row {
+  display: flex;
+  gap: 24px;
+  align-items: stretch;
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 20px;
+}
+
+/* Face photo column */
+.face-photo-box {
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed #CBD5E1;
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  background: #fff;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+
+.face-photo-box:hover {
+  border-color: var(--primary-color);
+  background: var(--primary-light);
+}
+
+.face-photo-preview {
+  width: 100%;
+  height: 100px;
+  object-fit: cover;
+  border-radius: 6px;
+  display: none;
+}
+
+.btn-upload-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary-color);
+}
+
+/* CCCD Input Column */
+.cccd-input-box {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.cccd-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.cccd-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  background: #fff;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-family: var(--font-body);
+  color: var(--text-main);
+  outline: none;
+  transition: all 0.2s;
+}
+
+.cccd-input:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12);
+}
+
+/* ================= PHOTO GUIDELINES BOX ================= */
+.photo-guidelines-box {
+  background: var(--primary-light);
+  border: 1px solid var(--primary-border);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.guidelines-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.guidelines-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.guideline-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--primary-border);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-body);
+}
+
+.guideline-item svg {
+  color: var(--primary-color);
+  flex-shrink: 0;
+}
+
+/* ================= 2 SIDES CCCD UPLOAD SECTION ================= */
+.cccd-upload-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.upload-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.upload-section-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.upload-progress-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.cccd-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 24px;
+}
+
+.cccd-upload-card {
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  transition: all 0.2s;
+}
+
+.cccd-upload-card:hover {
+  border-color: var(--primary-border);
+}
+
+.card-label-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-label-box h4 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.card-label-box h4 .required {
+  color: #EF4444;
+}
+
+.card-label-box p {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Dropzone Frame */
+.cccd-dropzone {
+  height: 190px;
+  border: 2px dashed #CBD5E1;
+  border-radius: var(--radius-sm);
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.2s;
+}
+
+.cccd-dropzone:hover {
+  border-color: var(--primary-color);
+  background: var(--primary-light);
+}
+
+.cccd-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: none;
+  background: #F1F5F9;
+}
+
+.dropzone-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 16px;
+}
+
+.dropzone-placeholder svg {
+  color: var(--primary-color);
+}
+
+.dropzone-placeholder span {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Action buttons below dropzone */
+.dropzone-actions-row {
+  display: flex;
+  gap: 12px;
+}
+
+.btn-upload-action {
+  flex: 1;
+  height: 40px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-body);
+  transition: all 0.2s;
+}
+
+.btn-upload-action:hover {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  background: var(--primary-light);
+}
+
+/* Hidden file inputs */
+input[type="file"].hidden-file-input {
+  display: none;
+}
+
+/* ================= FOOTER / SUBMIT ACTION BAR ================= */
+.verify-footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 24px;
+  border-top: 1px solid var(--border-color);
+  gap: 16px;
+}
+
+.btn-action-back {
+  height: 48px;
+  padding: 0 24px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-body);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s;
+}
+
+.btn-action-back:hover {
+  border-color: var(--text-main);
+  color: var(--text-main);
+}
+
+.submit-condition-group {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.condition-hint-text {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.btn-submit-verify {
+  height: 48px;
+  padding: 0 28px;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: all 0.2s;
+}
+
+/* Disabled state */
+.btn-submit-verify:disabled {
+  background: var(--border-color);
+  color: var(--text-light);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Active state */
+.btn-submit-verify.ready {
+  background: var(--primary-color);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(5, 150, 105, 0.25);
+}
+
+.btn-submit-verify.ready:hover {
+  background: var(--primary-hover);
+}
+
+/* ================= FOOTER LEGAL ================= */
+.auth-footer {
+  height: 72px;
+  padding: 0 80px;
+  border-top: 1px solid var(--border-color);
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.footer-legal-links {
+  display: flex;
+  gap: 24px;
+}
+
+.footer-legal-links a:hover {
+  color: var(--primary-color);
+}
+
+/* Responsive */
+@media (max-width: 960px) {
+  .verify-main {
+    padding: 32px 20px;
+  }
+
+  .auth-header,
+  .auth-footer {
+    padding: 0 20px;
+  }
+
+  .user-identity-inputs-row {
+    flex-direction: column;
+  }
+
+  .face-photo-box {
+    width: 100%;
+  }
+
+  .guidelines-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .cccd-cards-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .verify-footer-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .submit-condition-group {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .btn-submit-verify {
+    justify-content: center;
+  }
+}

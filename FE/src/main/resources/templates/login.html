@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng nhập - LandVista</title>
+  <link rel="stylesheet" href="css/auth.css">
+  <link rel="icon" type="image/svg+xml" href="pictures/logo/logo.svg">
+</head>
+<body>
+
+  <!-- ================= HEADER ================= -->
+  <header class="auth-header">
+    <a href="index.html" class="brand-logo" title="Trang chủ LandVista">
+      <div class="brand-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <polyline points="9 22 9 12 15 12 15 22"/>
+        </svg>
+      </div>
+      <span class="brand-text">LandVista</span>
+    </a>
+
+    <a href="index.html" class="btn-back-home">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m12 19-7-7 7-7"/>
+        <path d="M19 12H5"/>
+      </svg>
+      Về trang chủ
+    </a>
+  </header>
+
+  <!-- ================= MAIN ================= -->
+  <main class="auth-main">
+    <div class="auth-card">
+      <!-- Cột Trái: Giới thiệu & Điểm nổi bật -->
+      <div class="auth-banner-left">
+        <div class="banner-content-top">
+          <span class="banner-badge">Chào mừng đến LandVista</span>
+          <h1 class="banner-title">Nền tảng kết nối bất động sản minh bạch & an toàn</h1>
+          <p class="banner-desc">Tìm kiếm mảnh đất ưng ý hoặc kết nối trực tiếp với người mua tiềm năng một cách nhanh chóng, bảo mật.</p>
+
+          <div class="banner-features-list">
+            <div class="feature-item">
+              <div class="feature-icon-circle">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              </div>
+              <div class="feature-text-box">
+                <h5>Hồ sơ xác minh uy tín</h5>
+                <p>Mọi tài khoản môi giới và người bán đều được kiểm định kỹ lưỡng.</p>
+              </div>
+            </div>
+
+            <div class="feature-item">
+              <div class="feature-icon-circle">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              </div>
+              <div class="feature-text-box">
+                <h5>Lọc thông minh theo nhu cầu</h5>
+                <p>Tìm kiếm theo khu vực, mức tài chính và loại hình đất chuẩn xác.</p>
+              </div>
+            </div>
+
+            <div class="feature-item">
+              <div class="feature-icon-circle">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              </div>
+              <div class="feature-text-box">
+                <h5>Đặt lịch & trao đổi an toàn</h5>
+                <p>Lên lịch hẹn xem đất trực tiếp hoặc trực tuyến, giữ kín thông tin cá nhân.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="banner-footer-quote">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+          <span class="banner-quote-text">Hơn 10.000+ người dùng tin cậy giao dịch tại LandVista</span>
+        </div>
+      </div>
+
+      <!-- Cột Phải: Form Đăng nhập -->
+      <div class="auth-form-right">
+        <div class="form-header">
+          <h2>Đăng nhập</h2>
+          <p>Chào mừng bạn quay trở lại với LandVista.</p>
+        </div>
+
+        <!-- Google Login -->
+        <button type="button" class="btn-social-google">
+          <svg width="20" height="20" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.65v3.03h3.88c2.27-2.09 3.665-5.17 3.665-9.12z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.03c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.26v3.13C3.25 21.35 7.33 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.29c-.25-.72-.38-1.49-.38-2.29s.13-1.57.38-2.29V6.57H1.26A11.95 11.95 0 0 0 0 12c0 1.92.45 3.74 1.26 5.43l4.02-3.14z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.25 2.65 1.26 6.57l4.02 3.14c.95-2.83 3.6-4.96 6.72-4.96z"/>
+          </svg>
+          Đăng nhập bằng Gmail
+        </button>
+
+        <div class="divider-row">
+          <span>hoặc tiếp tục với email</span>
+        </div>
+
+        <!-- Form Login -->
+        <form id="loginForm" class="auth-form">
+          <div class="form-group">
+            <label for="loginEmail" class="form-label">Email / Tên đăng nhập</label>
+            <div class="input-with-icon">
+              <span class="input-icon-left">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="20" height="16" x="2" y="4" rx="2"/>
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                </svg>
+              </span>
+              <input type="text" id="loginEmail" class="auth-input no-right-icon" placeholder="VD: minh.nguyen@gmail.com" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="loginPassword" class="form-label">Mật khẩu</label>
+            <div class="input-with-icon">
+              <span class="input-icon-left">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+              </span>
+              <input type="password" id="loginPassword" class="auth-input" placeholder="••••••••" required>
+              <button type="button" class="btn-toggle-pwd" data-target="loginPassword" title="Hiện mật khẩu">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/>
+                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>
+                  <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>
+                  <line x1="2" x2="22" y1="2" y2="22"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-submit-auth">
+            <span>Đăng nhập</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14"/>
+              <path d="m12 5 7 7-7 7"/>
+            </svg>
+          </button>
+
+          <div style="text-align: center;">
+            <a href="#forgot" style="font-size: 13px; color: var(--text-muted); transition: color 0.2s;" onmouseover="this.style.color='var(--primary-color)'" onmouseout="this.style.color='var(--text-muted)'">Quên mật khẩu?</a>
+          </div>
+
+          <!-- Quick Accounts Selector for Testing Roles -->
+          <div style="margin: 16px 0; padding: 14px 16px; background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 10px;">
+            <div style="font-size: 13px; font-weight: 700; color: #0f172a; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;">
+              <span style="display:flex; align-items:center; gap:6px;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                Tài khoản mẫu (Đăng nhập 1 chạm):
+              </span>
+              <span style="font-size: 11px; font-weight: 500; color: #64748b;">Pass: 123456</span>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+              <button type="button" onclick="quickLogin('admin@landvista.com', '123456')" style="padding: 8px 10px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; font-size: 12px; font-weight: 600; color: #065f46; cursor: pointer; text-align: left; transition: all 0.15s;">
+                👑 <strong>Admin</strong>
+                <div style="font-size: 11px; color: #047857; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">admin@landvista.com</div>
+              </button>
+              <button type="button" onclick="quickLogin('minhanh.nguyen@gmail.com', '123456')" style="padding: 8px 10px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; font-size: 12px; font-weight: 600; color: #1e40af; cursor: pointer; text-align: left; transition: all 0.15s;">
+                ✅ <strong>Người bán (Đã duyệt)</strong>
+                <div style="font-size: 11px; color: #2563eb; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">minhanh.nguyen@gmail.com</div>
+              </button>
+              <button type="button" onclick="quickLogin('tranthib@gmail.com', '123456')" style="padding: 8px 10px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; font-size: 12px; font-weight: 600; color: #92400e; cursor: pointer; text-align: left; transition: all 0.15s;">
+                ⏳ <strong>Người bán (Chờ duyệt)</strong>
+                <div style="font-size: 11px; color: #d97706; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">tranthib@gmail.com</div>
+              </button>
+              <button type="button" onclick="quickLogin('lequanc@gmail.com', '123456')" style="padding: 8px 10px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px; font-weight: 600; color: #334155; cursor: pointer; text-align: left; transition: all 0.15s;">
+                👤 <strong>Người mua (Tìm đất)</strong>
+                <div style="font-size: 11px; color: #64748b; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">lequanc@gmail.com</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="switch-auth-link">
+            Chưa có tài khoản? <a href="register.html">Đăng ký ngay</a>
+          </div>
+        </form>
+
+        <div class="security-commitment-row">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+          <span>Thông tin của bạn được bảo mật.</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="auth-footer">
+    <span>© 2026 LandVista. Kết nối bất động sản, mở lối tương lai.</span>
+    <div class="footer-legal-links">
+      <a href="#">Chính sách bảo mật</a>
+      <a href="#">Điều khoản sử dụng</a>
+    </div>
+  </footer>
+
+  <script src="js/api.js"></script>
+  <script src="js/auth.js?v=20261111-real-stats-6"></script>
+</body>
+</html>

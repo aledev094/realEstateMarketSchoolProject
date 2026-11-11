@@ -6,7 +6,7 @@ spring:
     name: identity-service
 
   datasource:
-    url: jdbc:mysql://localhost:3306/realestate_identity?useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://localhost:3307/realestate_identity?useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
     username: root
     password: root
     driver-class-name: com.mysql.cj.jdbc.Driver

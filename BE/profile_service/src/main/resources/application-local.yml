@@ -1,0 +1,6 @@
+eureka:
+  client:
+    enabled: false
+# KYC files are stored locally; Cloudinary is unused in this profile.
+cloudinary:
+  url: cloudinary://unused:unused@unused

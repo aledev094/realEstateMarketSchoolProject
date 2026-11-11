@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bài đăng đã thích — LandVista</title>
+  
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="pictures/logo/logo.svg">
+  
+  <!-- Google Fonts: Be Vietnam Pro + Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- CSS Files -->
+  <link rel="stylesheet" href="css/style.css?v=20261111-shared">
+  <link rel="stylesheet" href="css/saved-properties.css">
+  <link rel="stylesheet" href="css/modals.css?v=20261111-shared">
+  <link rel="stylesheet" href="css/header.css?v=20261111-shared">
+</head>
+<body>
+
+    <!-- ================= HEADER ================= -->
+  <header class="header site-header">
+    <div class="header-container">
+      <!-- Logo LandVista -->
+      <a href="index.html" class="logo-group">
+        <div class="logo-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            <polyline points="9 22 9 12 15 12 15 22"/>
+          </svg>
+        </div>
+        <span class="brand-text">Land<span>Vista</span></span>
+      </a>
+
+      <!-- Search Bar -->
+      <div class="search-bar-wrapper" onclick="window.location.href='search.html'">
+        <svg class="search-icon-inside" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" class="search-bar" placeholder="Tìm theo vị trí, loại bất động sản..." readonly style="cursor: pointer;">
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="header-actions">
+        <a href="post-property.html" class="btn-seller verified" style="text-decoration:none;">Đăng bài bán đất</a>
+        <a href="post-demand.html" class="btn-demand" style="text-decoration:none;">Đăng yêu cầu</a>
+
+        <!-- Notification Bell -->
+        <button type="button" class="btn-header-icon" title="Thông báo" onclick="toggleNotificationPopup(event)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+          </svg>
+        </button>
+
+        <!-- User Avatar with Chevron Dropdown (Figma Style) -->
+        <button type="button" class="header-user-btn" onclick="toggleUserMenu(event)" title="Tài khoản">
+          <img width="40" height="40" src="pictures/profile/default-avatar.png" alt="Avatar" class="header-user-avatar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m6 9 6 6 6-6"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= MAIN CONTENT ================= -->
+  <main class="saved-page-main">
+    <!-- Breadcrumbs -->
+    <nav class="breadcrumbs-bar">
+      <a href="index.html">Trang chủ</a>
+      <span class="sep">/</span>
+      <a href="profile.html">Hồ sơ của tôi</a>
+      <span class="sep">/</span>
+      <span class="current">Bài đăng đã thích</span>
+    </nav>
+
+    <!-- Collection Header -->
+    <section class="collection-header">
+      <div class="collection-header-left">
+        <span class="collection-eyebrow">BỘ SƯU TẬP CỦA BẠN</span>
+        <div class="collection-title-wrap">
+          <h1 class="collection-title">Bài đăng đã thích</h1>
+          <span class="badge-count" id="savedCountBadge">12 bài</span>
+        </div>
+        <p class="collection-desc">Lưu lại những bất động sản phù hợp để so sánh và liên hệ khi sẵn sàng.</p>
+      </div>
+      <div class="collection-header-right">
+        <a href="profile.html" class="btn-back-profile">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+          Trở về hồ sơ
+        </a>
+      </div>
+    </section>
+
+    <!-- List Info & Sort Bar -->
+    <div class="list-toolbar">
+      <div class="list-info-text" id="savedStatusText">Hiển thị 1–12 trong 12 bài đăng đã thích</div>
+      <div class="sort-control-group">
+        <label for="sortSavedSelect">Sắp xếp:</label>
+        <div class="sort-select-wrapper">
+          <select id="sortSavedSelect" onchange="handleSortChange(this.value)">
+            <option value="recent" selected>Mới thích gần đây</option>
+            <option value="price-asc">Giá thấp đến cao</option>
+            <option value="price-desc">Giá cao đến thấp</option>
+            <option value="area-desc">Diện tích lớn nhất</option>
+          </select>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Property Cards Grid -->
+    <div class="saved-cards-grid" id="savedCardsGrid">
+      <!-- Populated dynamically via saved-properties.js -->
+    </div>
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="main-footer">
+    <div class="footer-inner">
+      <div class="footer-top">
+        <div class="footer-brand-col">
+          <div class="brand-logo">
+            <div class="brand-icon-wrapper">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                <polyline points="9 22 9 12 15 12 15 22"></polyline>
+              </svg>
+            </div>
+            <span class="brand-name">LandVista</span>
+          </div>
+          <p class="footer-desc">Nền tảng giao dịch bất động sản thế hệ mới, minh bạch và kết nối trực tiếp chủ nhà - người mua.</p>
+        </div>
+        <div class="footer-nav-col">
+          <h4 class="footer-heading">Khám phá</h4>
+          <ul class="footer-links">
+            <li><a href="search.html">Mua bất động sản</a></li>
+            <li><a href="post-property.html">Đăng tin bán đất</a></li>
+            <li><a href="post-demand.html">Đăng tìm đất</a></li>
+            <li><a href="saved-properties.html">Bài đăng đã thích</a></li>
+          </ul>
+        </div>
+        <div class="footer-nav-col">
+          <h4 class="footer-heading">Tài khoản</h4>
+          <ul class="footer-links">
+            <li><a href="profile.html">Hồ sơ cá nhân</a></li>
+            <li><a href="seller-verification.html">Xác thực người bán</a></li>
+            <li><a href="admin.html">Trang quản trị</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom-bar">
+        <p>&copy; 2026 LandVista. Đã đăng ký bản quyền. Xây dựng cho trải nghiệm tìm kiếm bất động sản hiện đại.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Reusable Modals Included -->
+  <div id="modalContainer"></div>
+
+  <!-- Scripts -->
+  <script src="js/api.js"></script>
+  <script src="js/auth.js?v=20261111-real-stats-6"></script>
+  <script src="js/modals.js?v=20261111-avatar-4"></script>
+  <script src="js/saved-properties.js"></script>
+</body>
+</html>

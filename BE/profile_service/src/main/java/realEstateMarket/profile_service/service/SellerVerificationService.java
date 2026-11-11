@@ -24,6 +24,8 @@ public class SellerVerificationService {
 
     @Transactional
     public VerificationResponse submitVerification(VerificationRequest request) {
+        if (request.getIdCardNumber() == null || !request.getIdCardNumber().matches("[0-9]{12}") || request.getIdCardFrontUrl() == null || request.getIdCardBackUrl() == null) throw new IllegalArgumentException("Cần số CCCD 12 chữ số và ảnh hai mặt.");
+        Profile owner = profileRepository.findById(request.getProfileId()).orElseThrow();
         // 1. Kiểm tra xem user này đã có đơn nào đang chờ hoặc đã duyệt chưa
         Optional<SellerVerification> existingRequest = verificationRepository.findByProfileId(request.getProfileId());
         if (existingRequest.isPresent()) {
@@ -53,6 +55,8 @@ public class SellerVerificationService {
         verification.setStatus("PENDING");
         verification.setAdminFeedback(null); // Xóa feedback cũ nếu đây là đơn nộp lại do từng bị từ chối
 
+        owner.setKycStatus("PENDING");
+        profileRepository.save(owner);
         return mapToResponse(verificationRepository.save(verification));
     }
 
@@ -67,6 +71,12 @@ public class SellerVerificationService {
         SellerVerification verification = verificationRepository.findById(verificationId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn xác thực!"));
 
+        if (!List.of("APPROVED", "REJECTED").contains(request.getStatus())) throw new IllegalArgumentException("Quyết định không hợp lệ");
+        if (!"PENDING".equals(verification.getStatus())) {
+            if (request.getStatus().equals(verification.getStatus())) return mapToResponse(verification);
+            throw new IllegalStateException("Hồ sơ đã được xử lý");
+        }
+        if ("REJECTED".equals(request.getStatus()) && (request.getAdminFeedback() == null || request.getAdminFeedback().isBlank())) throw new IllegalArgumentException("Cần lý do từ chối");
         verification.setStatus(request.getStatus());
         verification.setAdminFeedback(request.getAdminFeedback());
         SellerVerification savedVerification = verificationRepository.save(verification);
@@ -87,6 +97,8 @@ public class SellerVerificationService {
         return mapToResponse(savedVerification);
     }
 
+    public List<VerificationResponse> all() { return verificationRepository.findAll(org.springframework.data.domain.Sort.by("createdAt").descending()).stream().map(this::mapToResponse).toList(); }
+    public VerificationResponse detail(String id) { return mapToResponse(verificationRepository.findById(id).orElseThrow()); }
     private VerificationResponse mapToResponse(SellerVerification verification) {
         return VerificationResponse.builder()
                 .id(verification.getId())

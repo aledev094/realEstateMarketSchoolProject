@@ -59,10 +59,13 @@ public class ProfileService {
         return mapToResponse(updatedProfile);
     }
 
+    public java.util.List<ProfileResponse> all() { return profileRepository.findAll().stream().map(this::mapToResponse).toList(); }
+
     private ProfileResponse mapToResponse(Profile profile) {
         return ProfileResponse.builder()
                 .id(profile.getId())
                 .accountId(profile.getAccountId())
+                .email(profile.getEmail())
                 .fullName(profile.getFullName())
                 .phone(profile.getPhoneNumber())
                 .avatarUrl(profile.getAvatarUrl())

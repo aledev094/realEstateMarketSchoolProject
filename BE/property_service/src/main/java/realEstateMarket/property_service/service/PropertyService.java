@@ -1,7 +1,7 @@
 package realEstateMarket.property_service.service;
 
-import com.cloudinary.Cloudinary;
-import com.cloudinary.utils.ObjectUtils;
+
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -16,6 +16,8 @@ import realEstateMarket.property_service.dto.response.UserProfileResponse;
 import realEstateMarket.property_service.entity.Property;
 import realEstateMarket.property_service.entity.PropertyComment;
 import realEstateMarket.property_service.entity.PropertyImage;
+import realEstateMarket.property_service.entity.PropertyDocument;
+import realEstateMarket.property_service.repository.PropertyDocumentRepository;
 import realEstateMarket.property_service.repository.PropertyCommentRepository;
 import realEstateMarket.property_service.repository.PropertyImageRepository;
 import realEstateMarket.property_service.repository.PropertyRepository;
@@ -35,12 +37,13 @@ public class PropertyService {
 
     private final PropertyRepository propertyRepository;
     private final PropertyImageRepository propertyImageRepository;
-    private final Cloudinary cloudinary;
+    private final PropertyUploadService uploadService;
+    private final PropertyDocumentRepository documentRepository;
     private final ProfileClient profileClient;
     private final PropertyCommentRepository propertyCommentRepository;
 
     @Transactional
-    public PropertyResponse createProperty(CreatePropertyRequest request, List<MultipartFile> files, String accountId) {
+    public PropertyResponse createProperty(CreatePropertyRequest request, List<MultipartFile> files, List<MultipartFile> documents, String accountId) {
 
         UserProfileResponse userProfile = profileClient.getProfileByAccountId(accountId);
         if (userProfile == null || userProfile.getId() == null) {
@@ -50,6 +53,10 @@ public class PropertyService {
         if (!"VERIFIED".equals(userProfile.getKycStatus())) {
             throw new RuntimeException("Tài khoản của bạn chưa được Admin phê duyệt. Không thể đăng tin!");
         }
+
+        if (files == null || files.isEmpty()) throw new IllegalArgumentException("Vui lòng tải lên ít nhất 1 ảnh bất động sản.");
+        uploadService.validate(files, false);
+        uploadService.validate(documents, true);
 
         // 1. Lưu thông tin text vào bảng properties
         Property property = Property.builder()
@@ -70,32 +77,18 @@ public class PropertyService {
 
         Property savedProperty = propertyRepository.save(property);
 
-        // 2. Xử lý upload ảnh lên Cloudinary và lưu vào bảng property_images
         List<PropertyImage> savedImages = new ArrayList<>();
-        if (files != null && !files.isEmpty()) {
-            boolean isFirstImage = true;
-            for (MultipartFile file : files) {
-                if (!file.isEmpty()) {
-                    try {
-                        // Upload từng file lên Cloudinary
-                        @SuppressWarnings("unchecked")
-                        Map<String, Object> uploadResult = (Map<String, Object>) cloudinary.uploader().upload(file.getBytes(), ObjectUtils.emptyMap());
-                        String imageUrl = uploadResult.get("url").toString();
-
-                        // Tạo record ảnh, gán ảnh đầu tiên làm Thumbnail
-                        PropertyImage image = PropertyImage.builder()
-                                .propertyId(savedProperty.getId())
-                                .imageUrl(imageUrl)
-                                .isThumbnail(isFirstImage)
-                                .build();
-
-                        savedImages.add(propertyImageRepository.save(image));
-                        isFirstImage = false; // Các ảnh sau không còn là thumbnail
-                    } catch (IOException e) {
-                        throw new RuntimeException("Lỗi upload ảnh: " + e.getMessage());
-                    }
-                }
-            }
+        for (int index = 0; index < files.size(); index++) {
+            String url = uploadService.upload(files.get(index), false);
+            savedImages.add(propertyImageRepository.save(PropertyImage.builder()
+                    .propertyId(savedProperty.getId()).imageUrl(url).isThumbnail(index == 0).build()));
+        }
+        if (documents != null) for (int index = 0; index < documents.size(); index++) {
+            MultipartFile file = documents.get(index);
+            documentRepository.save(PropertyDocument.builder()
+                    .propertyId(savedProperty.getId()).name(PropertyUploadService.filename(file))
+                    .documentUrl(uploadService.upload(file, true)).contentType(file.getContentType())
+                    .size(file.getSize()).position(index).build());
         }
 
         return mapToResponse(savedProperty, savedImages);
@@ -110,6 +103,19 @@ public class PropertyService {
         return mapToResponse(property, images);
     }
 
+    @Transactional(readOnly = true)
+    public List<PropertyResponse> publicSellerProperties(String profileId) {
+        return propertyRepository.findByProfileIdAndStatusInOrderByCreatedAtDesc(profileId, List.of("AVAILABLE", "APPROVED", "SOLD")).stream()
+            .map(p -> mapToResponse(p, propertyImageRepository.findByPropertyId(p.getId()))).collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<PropertyResponse> ownProperties(String accountId) {
+        var owner = profileClient.getProfileByAccountId(accountId);
+        if (owner == null) throw new IllegalArgumentException("Không tìm thấy hồ sơ");
+        return propertyRepository.findByProfileIdOrderByCreatedAtDesc(owner.getId()).stream()
+            .map(p -> mapToResponse(p, propertyImageRepository.findByPropertyId(p.getId()))).collect(Collectors.toList());
+    }
     private PropertyResponse mapToResponse(Property property, List<PropertyImage> images) {
         List<PropertyResponse.ImageResponse> imageResponses = images.stream()
                 .map(img -> PropertyResponse.ImageResponse.builder()
@@ -136,6 +142,11 @@ public class PropertyService {
                 .description(property.getDescription())
                 .status(property.getStatus())
                 .createdAt(property.getCreatedAt())
+                .documents(documentRepository.findByPropertyIdOrderByPositionAsc(property.getId()).stream()
+                        .map(doc -> PropertyResponse.DocumentResponse.builder()
+                                .id(doc.getId()).name(doc.getName()).documentUrl(doc.getDocumentUrl())
+                                .contentType(doc.getContentType()).size(doc.getSize()).build())
+                        .collect(Collectors.toList()))
                 .images(imageResponses)
                 .build();
     }
@@ -205,6 +216,27 @@ public class PropertyService {
         Property saved = propertyRepository.save(property);
 
         return mapToResponse(saved, propertyImageRepository.findByPropertyId(id));
+    }
+
+    @Transactional
+    public PropertyResponse moderateProperty(String id, String status) {
+        Property property = propertyRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy bài đăng!"));
+        String previous = property.getStatus();
+        if (!java.util.Set.of("AVAILABLE", "REJECTED", "HIDDEN").contains(status))
+            throw new IllegalArgumentException("Trạng thái kiểm duyệt không hợp lệ.");
+        if (!status.equals(previous)) {
+            boolean allowed = switch (status) {
+                case "REJECTED" -> "PENDING".equals(previous);
+                case "HIDDEN" -> "AVAILABLE".equals(previous);
+                default -> "PENDING".equals(previous) || "HIDDEN".equals(previous);
+            };
+            if (!allowed) throw new IllegalStateException("Bài đăng đã được xử lý. Hãy tải lại trang.");
+            property.setStatus(status);
+            property.setIsVerifiedByAdmin("AVAILABLE".equals(status));
+            propertyRepository.save(property);
+        }
+        return mapToResponse(property, propertyImageRepository.findByPropertyId(id));
     }
 
     // --- 2. HÀM CHO SELLER: THAY ĐỔI TRẠNG THÁI (SOLD / HIDDEN) ---
