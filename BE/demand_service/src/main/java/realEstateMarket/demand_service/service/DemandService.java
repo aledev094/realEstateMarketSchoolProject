@@ -43,10 +43,18 @@ public class DemandService {
     public DemandResponse createDemand(CreateDemandRequest request, String accountId, String directProfileId) {
         String profileId = resolveProfileId(accountId, directProfileId);
 
+        validateBounds(request.getMinPrice(), request.getMaxPrice(), request.getMinArea(), request.getMaxArea(), request.getMinFrontage());
         Demand demand = Demand.builder()
                 .profileId(profileId)
                 .title(request.getTitle())
                 .description(request.getDescription())
+                .purchasePurpose(request.getPurchasePurpose())
+                .purchaseTimeframe(request.getPurchaseTimeframe())
+                .legalRequirement(request.getLegalRequirement())
+                .minFrontage(request.getMinFrontage())
+                .roadAccess(request.getRoadAccess())
+                .locationNote(request.getLocationNote())
+                .priorityCriteria(request.getPriorityCriteria())
                 .minPrice(request.getMinPrice())
                 .maxPrice(request.getMaxPrice())
                 .desiredPropertyType(request.getDesiredPropertyType())
@@ -175,6 +183,14 @@ public class DemandService {
             demand.setExpiresAt(request.getExpiresAt());
         }
 
+        if (request.getPurchasePurpose() != null) demand.setPurchasePurpose(request.getPurchasePurpose());
+        if (request.getPurchaseTimeframe() != null) demand.setPurchaseTimeframe(request.getPurchaseTimeframe());
+        if (request.getLegalRequirement() != null) demand.setLegalRequirement(request.getLegalRequirement());
+        if (request.getMinFrontage() != null) demand.setMinFrontage(request.getMinFrontage());
+        if (request.getRoadAccess() != null) demand.setRoadAccess(request.getRoadAccess());
+        if (request.getLocationNote() != null) demand.setLocationNote(request.getLocationNote());
+        if (request.getPriorityCriteria() != null) demand.setPriorityCriteria(request.getPriorityCriteria());
+        validateBounds(demand.getMinPrice(), demand.getMaxPrice(), demand.getMinArea(), demand.getMaxArea(), demand.getMinFrontage());
         Demand updated = demandRepository.save(demand);
         return mapToDemandResponse(updated);
     }
@@ -300,17 +316,26 @@ public class DemandService {
         throw new RuntimeException("Không xác định được thông tin người dùng (thiếu X-Account-Id hoặc profileId)!");
     }
 
+    private void validateBounds(BigDecimal minPrice, BigDecimal maxPrice, Double minArea, Double maxArea, Double frontage) {
+        if (maxPrice != null && maxPrice.signum() <= 0 || minPrice != null && minPrice.signum() < 0 || minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0)
+            throw new IllegalArgumentException("Khoảng tài chính không hợp lệ.");
+        for (Double value : new Double[]{minArea, maxArea, frontage}) if (value != null && (!Double.isFinite(value) || value <= 0)) throw new IllegalArgumentException("Diện tích và mặt tiền phải lớn hơn 0.");
+        if (minArea != null && maxArea != null && minArea > maxArea) throw new IllegalArgumentException("Diện tích tối đa phải lớn hơn hoặc bằng diện tích tối thiểu.");
+    }
+
     private DemandResponse mapToDemandResponse(Demand demand) {
         Long proposalsCount = 0L;
         try {
             proposalsCount = demandProposalRepository.countByDemandId(demand.getId());
         } catch (Exception ignored) {}
 
+        String posterAccountId = null;
         String posterName = null;
         String posterAvatar = null;
         try {
             UserProfileResponse profile = profileClient.getProfileById(demand.getProfileId());
             if (profile != null) {
+                posterAccountId = profile.getAccountId();
                 posterName = profile.getFullName();
                 posterAvatar = profile.getAvatarUrl();
             }
@@ -319,10 +344,19 @@ public class DemandService {
         return DemandResponse.builder()
                 .id(demand.getId())
                 .profileId(demand.getProfileId())
+                .posterAccountId(posterAccountId)
+                .updatedAt(demand.getUpdatedAt())
                 .posterName(posterName)
                 .posterAvatar(posterAvatar)
                 .title(demand.getTitle())
                 .description(demand.getDescription())
+                .purchasePurpose(demand.getPurchasePurpose())
+                .purchaseTimeframe(demand.getPurchaseTimeframe())
+                .legalRequirement(demand.getLegalRequirement())
+                .minFrontage(demand.getMinFrontage())
+                .roadAccess(demand.getRoadAccess())
+                .locationNote(demand.getLocationNote())
+                .priorityCriteria(demand.getPriorityCriteria())
                 .minPrice(demand.getMinPrice())
                 .maxPrice(demand.getMaxPrice())
                 .formattedPrice(formatFinancialBudget(demand.getMinPrice(), demand.getMaxPrice()))

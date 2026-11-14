@@ -154,3 +154,6 @@
   .site-header .btn-seller { grid-column: 1 / -1; white-space: nowrap; }
   .site-header .btn-demand { grid-column: 1 / 3; }
 }
+
+/* Shared across standalone page stylesheets: hidden UI must stay hidden. */
+[hidden]{display:none!important}

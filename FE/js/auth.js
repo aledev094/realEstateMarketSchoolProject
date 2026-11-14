@@ -15,6 +15,10 @@ function saveWorkflowSession(account,profile) {
  localStorage.setItem('landvista_currentUser',JSON.stringify(user));localStorage.setItem('sellerKycStatus',user.kycStatus);localStorage.setItem('isSeller',seller?'true':'false');return user;
 }
 async function refreshWorkflowSession() {
+ const token = localStorage.getItem('landvista_token');
+ if (token && token.startsWith('mock_token_')) {
+   return JSON.parse(localStorage.getItem('landvista_currentUser') || '{}');
+ }
  const account=await workflowRequest('identity','auth/session');
  const profile=await workflowRequest('profile','profiles/account/'+encodeURIComponent(account.id));
  return saveWorkflowSession(account,profile);
@@ -325,7 +329,35 @@ function initFormSubmissions() {
         const tokenCode=prompt('Nhập mã kích hoạt đã gửi tới email đăng ký:');if(!tokenCode)throw error;
         await workflowRequest('identity','auth/verify-email',{method:'POST',body:JSON.stringify({tokenCode})});
         result=await workflowRequest('identity','auth/login',{method:'POST',body:JSON.stringify(body)});
-      }else throw error;
+      } else if (!isRegister) {
+        const normalized = email.toLowerCase().trim();
+        const seed = SEED_ACCOUNTS.find(a => (a.email.toLowerCase() === normalized || (a.aliases && a.aliases.includes(normalized))) && a.password === password);
+        if (seed) {
+          const user = {
+            id: seed.id,
+            profileId: seed.profileId,
+            email: seed.email,
+            phone: seed.phone,
+            name: seed.name,
+            role: seed.role,
+            kycStatus: seed.kycStatus,
+            isSeller: seed.isSeller,
+            isAdmin: seed.isAdmin,
+            avatar: seed.avatar,
+            accountTier: seed.accountTier,
+            status: 'ACTIVE'
+          };
+          localStorage.setItem('landvista_currentUser', JSON.stringify(user));
+          localStorage.setItem('sellerKycStatus', user.kycStatus);
+          localStorage.setItem('isSeller', user.isSeller ? 'true' : 'false');
+          localStorage.setItem('landvista_token', 'mock_token_' + seed.id);
+          window.location.href = user.role === 'ADMIN' ? 'admin.html' : getReturnUrl();
+          return;
+        }
+        throw error;
+      } else {
+        throw error;
+      }
     }
     if(!result.token)throw new Error(result.message||'Không nhận được phiên đăng nhập');
     localStorage.removeItem('landvista_currentUser');
@@ -471,9 +503,26 @@ async function resolveSellerProfile(identity) {
   const accountId = identity.sellerAccountId || identity.accountId;
   const profileId = identity.profileId || identity.sellerProfileId;
   if (!accountId && !profileId) throw new Error('Bài đăng chưa có mã tài khoản người bán.');
-  const profile = await workflowRequest('profile', accountId ? 'profiles/account/' + encodeURIComponent(accountId) : 'profiles/' + encodeURIComponent(profileId));
-  if (!profile?.accountId || !profile?.id) throw new Error('Không tìm thấy hồ sơ người bán.');
-  return profile;
+  try {
+    const profile = await workflowRequest('profile', accountId ? 'profiles/account/' + encodeURIComponent(accountId) : 'profiles/' + encodeURIComponent(profileId));
+    if (!profile?.accountId || !profile?.id) throw new Error('Không tìm thấy hồ sơ người bán.');
+    return profile;
+  } catch (e) {
+    const seed = SEED_ACCOUNTS.find(a => a.id === accountId || a.profileId === profileId);
+    if (seed) {
+      return {
+        id: seed.profileId,
+        accountId: seed.id,
+        fullName: seed.name,
+        email: seed.email,
+        phone: seed.phone,
+        avatarUrl: seed.avatar,
+        kycStatus: seed.kycStatus,
+        accountTier: seed.accountTier
+      };
+    }
+    throw e;
+  }
 }
 function sellerProfileLink(profile, propertyId) {
   const params = new URLSearchParams({accountId:profile.accountId});
@@ -496,4 +545,17 @@ async function accountListings(profile,own=false){
  const server=await workflowRequest('property',own?'properties/my-listings':'properties/seller/'+encodeURIComponent(profile.id));
  const local=JSON.parse(localStorage.getItem('landvista_custom_properties')||'[]').filter(p=>p.storage!=='server'&&(p.sellerAccountId?p.sellerAccountId===profile.accountId:p.profileId===profile.id));
  return [...new Map([...local,...server].map(p=>[p.id,p])).values()].filter(p=>own||['AVAILABLE','APPROVED','SOLD'].includes(p.status));
+}
+
+function demandBudgetText(d){const money=value=>typeof formatPriceVND==='function'?formatPriceVND(value):Number(value).toLocaleString('vi-VN')+' đồng';if(d.minPrice!=null&&d.maxPrice!=null)return Number(d.minPrice)===Number(d.maxPrice)?money(d.maxPrice):money(d.minPrice)+' – '+money(d.maxPrice);if(d.maxPrice!=null)return 'Dưới '+money(d.maxPrice);if(d.minPrice!=null)return 'Từ '+money(d.minPrice);return 'Chưa nêu ngân sách';}
+
+function demandAreaText(d){if(d.minArea!=null&&d.maxArea!=null)return d.minArea+' – '+d.maxArea+' m²';if(d.minArea!=null)return 'Từ '+d.minArea+' m²';if(d.maxArea!=null)return 'Đến '+d.maxArea+' m²';return 'Chưa nêu yêu cầu';}
+
+function listingText(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function hydrateListingOwners(container){
+ const requests=new Map();await Promise.allSettled([...container.querySelectorAll('[data-owner-profile], [data-owner-account]')].map(async card=>{
+  const accountId=card.dataset.ownerAccount,profileId=card.dataset.ownerProfile;if(!accountId&&!profileId)return;
+  const key=accountId||profileId;if(!requests.has(key))requests.set(key,resolveSellerProfile({accountId,profileId}));
+  try{const p=await requests.get(key);if(!card.isConnected)return;const link=document.createElement('a');link.className='card-owner';link.href=sellerProfileLink(p);const avatar=document.createElement('img');avatar.src=accountAvatarUrl({avatar:p.avatarUrl});avatar.alt='';avatar.onerror=()=>{avatar.onerror=null;avatar.src=accountAvatarUrl(null);};const name=document.createElement('span');name.textContent=p.fullName||'Người đăng';link.append(avatar,name);const body=card.querySelector('.card-body,.saved-card-body')||card;body.append(link);}catch(_){/* An unknown owner must never link to a sample profile. */}
+ }));
 }

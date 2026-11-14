@@ -96,7 +96,7 @@ function renderOwnDemands(items){
   const budget=d.formattedPrice||[d.minPrice,d.maxPrice].filter(v=>v!=null).map(profileMoney).join(' – ');
   card.querySelector('.demand-budget').textContent=budget?'Tài chính: '+budget:'Giá thỏa thuận';
   const params=new URLSearchParams();if(d.desiredPropertyType)params.set('propertyType',d.desiredPropertyType);if(d.desiredCity)params.set('city',d.desiredCity);if(d.minPrice!=null)params.set('minPrice',d.minPrice);if(d.maxPrice!=null)params.set('maxPrice',d.maxPrice);
-  card.querySelector('a').href='search.html?'+params;list.append(card);
+  card.querySelector('a').href='search.html?'+params;const detail=document.createElement('a');detail.className='action-link';detail.textContent='Xem chi tiết';detail.href='demand-detail.html?id='+encodeURIComponent(d.id);card.querySelector('.item-actions').prepend(detail);list.append(card);
  }
  if(!items.length)list.textContent='Bạn chưa có yêu cầu tìm mua.';applyProfileFilter('demand');
 }

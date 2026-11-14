@@ -153,182 +153,19 @@ document.addEventListener('DOMContentLoaded', function () {
 // ========================================================
 // 9. Load Real Properties & Demands from Database & Storage
 // ========================================================
-async function loadRealPropertiesFromBackend() {
-  const grid = document.querySelector('.properties-grid');
-  if (!grid) return;
-
-  try {
-    let saleProps = [];
-    let demandProps = [];
-
-    // 1. Tải danh sách BĐS bán từ API hoặc seed data
-    let apiData = null;
-    if (typeof apiGetProperties === 'function') {
-      try {
-        apiData = await apiGetProperties(0, 20);
-      } catch (e) {
-        apiData = null;
-      }
-    }
-
-    if (apiData && apiData.content && apiData.content.length > 0) {
-      saleProps = apiData.content;
-    } else {
-      // Fallback danh sách BĐS thật từ Database MySQL
-      saleProps = [
-        {
-          id: 'prop-01',
-          title: 'Đất nền 150 m² tại Hòa Xuân, Cẩm Lệ, Đà Nẵng',
-          price: 3450000000,
-          area: 150,
-          frontageWidth: 10.0,
-          propertyType: 'ĐẤT THỔ CƯ',
-          street: 'Đường Nguyễn Phước Lan',
-          ward: 'Hòa Xuân',
-          district: 'Cẩm Lệ',
-          city: 'Đà Nẵng',
-          status: 'AVAILABLE',
-          images: [{ imageUrl: 'pictures/properties/property-1.png' }]
-        },
-        {
-          id: 'prop-02',
-          title: 'Lô đất góc 2 mặt tiền khu sinh thái Cẩm Lệ',
-          price: 4200000000,
-          area: 180,
-          frontageWidth: 12.0,
-          propertyType: 'ĐẤT THỔ CƯ',
-          street: 'KĐT Sinh Thái Cẩm Lệ',
-          ward: 'Hòa Xuân',
-          district: 'Cẩm Lệ',
-          city: 'Đà Nẵng',
-          status: 'AVAILABLE',
-          images: [{ imageUrl: 'pictures/properties/property-2.png' }]
-        },
-        {
-          id: 'prop-03',
-          title: 'Đất thổ cư Hòa Xuân gần sông Cẩm Lệ (100 m²)',
-          price: 2150000000,
-          area: 100,
-          frontageWidth: 5.0,
-          propertyType: 'ĐẤT THỔ CƯ',
-          street: 'Đường Nguyễn Phước Lan',
-          ward: 'Hòa Xuân',
-          district: 'Cẩm Lệ',
-          city: 'Đà Nẵng',
-          status: 'SOLD',
-          images: [{ imageUrl: 'pictures/properties/property-3.png' }]
-        }
-      ];
-    }
-
-    // Nạp thêm các bài đăng mới do người dùng tạo đã được Admin duyệt
-    let customProps = [];
-    try {
-      customProps = JSON.parse(localStorage.getItem('landvista_custom_properties') || '[]');
-    } catch (e) {
-      customProps = [];
-    }
-    const approvedCustomProps = customProps.filter(p => p.status === 'AVAILABLE' || p.status === 'APPROVED');
-    // Đưa bài mới duyệt lên đầu danh sách bán
-    saleProps = [...approvedCustomProps, ...saleProps];
-
-    // 2. Tải danh sách bài đăng tìm mua (Demands - CẦN MUA)
-    let demandsData = null;
-    if (typeof apiGetDemands === 'function') {
-      try {
-        demandsData = await apiGetDemands(0, 10);
-      } catch (e) {
-        demandsData = null;
-      }
-    }
-
-    if (demandsData && demandsData.content && demandsData.content.length > 0) {
-      demandProps = demandsData.content;
-    } else {
-      demandProps = [
-        {
-          id: 'demand-02',
-          title: 'Cần tìm mua đất thổ cư tại Đà Nẵng tài chính dưới 2 tỷ',
-          desiredPropertyType: 'ĐẤT THỔ CƯ',
-          minPrice: 1500000000,
-          maxPrice: 2000000000,
-          minArea: 80,
-          maxArea: 120,
-          desiredCity: 'Đà Nẵng',
-          desiredDistrict: 'Cẩm Lệ',
-          buyerName: 'Lê Quan Cường'
-        },
-        {
-          id: 'demand-01',
-          title: 'Cần mua đất thổ cư tầm giá 3 - 3.5 tỷ tại Quận 9 cũ hoặc Thủ Đức',
-          desiredPropertyType: 'ĐẤT THỔ CƯ',
-          minPrice: 3000000000,
-          maxPrice: 3500000000,
-          minArea: 70,
-          maxArea: 100,
-          desiredCity: 'Hồ Chí Minh',
-          desiredDistrict: 'Thành phố Thủ Đức',
-          buyerName: 'Lê Quan Cường'
-        }
-      ];
-    }
-
-    // Nạp thêm yêu cầu tìm kiếm người dùng vừa đăng
-    let customDemands = [];
-    try {
-      customDemands = JSON.parse(localStorage.getItem('landvista_custom_demands') || '[]');
-    } catch (e) {
-      customDemands = [];
-    }
-    demandProps = [...customDemands, ...demandProps];
-
-    // 3. Render HTML kết hợp thẻ bán và thẻ tìm mua
-    let html = '';
-
-    // Thẻ Bán 1 & 2
-    if (saleProps[0]) html += renderSaleCardHtml(saleProps[0]);
-    if (saleProps[1]) html += renderSaleCardHtml(saleProps[1]);
-
-    // Thẻ Tìm Mua (CẦN MUA)
-    if (demandProps[0]) html += renderDemandCardHtml(demandProps[0]);
-
-    // Thẻ Bán thứ 3 trở đi
-    for (let i = 2; i < saleProps.length; i++) {
-      html += renderSaleCardHtml(saleProps[i]);
-    }
-
-    // Các thẻ tìm mua còn lại
-    for (let j = 1; j < demandProps.length; j++) {
-      html += renderDemandCardHtml(demandProps[j]);
-    }
-
-    grid.innerHTML = html;
-
-    // Gắn sự kiện yêu thích (Favorite)
-    grid.querySelectorAll('.card-fav-btn').forEach(btn => {
-      btn.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        this.classList.toggle('active');
-        const icon = this.querySelector('svg');
-        if (this.classList.contains('active')) {
-          icon.setAttribute('fill', '#ef4444');
-          icon.setAttribute('stroke', '#ef4444');
-        } else {
-          icon.setAttribute('fill', 'none');
-          icon.setAttribute('stroke', 'currentColor');
-        }
-      });
-    });
-
-    // Kích hoạt lại bộ lọc danh mục bài đăng
-    const catSelect = document.getElementById('propertyCategorySelect');
-    if (catSelect) {
-      catSelect.dispatchEvent(new Event('change'));
-    }
-  } catch (err) {
-    console.warn('Error loading real properties:', err);
-  }
+async function loadRealPropertiesFromBackend(){
+ const grid=document.querySelector('.properties-grid');if(!grid)return;grid.textContent='Đang tải bài đăng…';
+ const results=await Promise.allSettled([workflowRequest('property','properties/filter?status=AVAILABLE&page=0&size=30'),workflowRequest('demand','demands?status=ACTIVE&page=0&size=30')]);
+ const serverSales=results[0].status==='fulfilled'?results[0].value.content||[]:[];
+ const demands=results[1].status==='fulfilled'?results[1].value.content||[]:[];
+ let local=[];try{local=JSON.parse(localStorage.getItem('landvista_custom_properties')||'[]').filter(p=>p.storage!=='server'&&['AVAILABLE','APPROVED'].includes(p.status));}catch(_){}
+ const sales=[...new Map([...local,...serverSales].map(p=>[p.id,p])).values()];
+ const blocks=[];for(let index=0;index<Math.max(sales.length,demands.length);index++){if(sales[index])blocks.push(renderSaleCardHtml(sales[index]));if(demands[index])blocks.push(renderDemandCardHtml(demands[index]));}
+ grid.innerHTML=blocks.join('');if(!blocks.length)grid.textContent=results.some(r=>r.status==='rejected')?'Không tải được bài đăng. Vui lòng thử lại.':'Chưa có bài đăng.';
+ let notice=document.getElementById('feedLoadNotice');if(!notice){notice=document.createElement('p');notice.id='feedLoadNotice';notice.setAttribute('role','status');grid.before(notice);}notice.textContent=results.some(r=>r.status==='rejected')?'Một phần bài đăng chưa tải được. Hãy thử tải lại trang.':'';
+ hydrateListingOwners(grid);
+ grid.querySelectorAll('.card-fav-btn').forEach(button=>button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();if(typeof requireAuth==='function'&&!requireAuth(location.href))return;button.classList.toggle('active');}));
+ const select=document.getElementById('propertyCategorySelect');if(select){const category=new URLSearchParams(location.search).get('category');if(['all','sale','demand'].includes(category))select.value=category;select.dispatchEvent(new Event('change'));}
 }
 
 function formatPropertyTypeBadge(type) {
@@ -349,7 +186,7 @@ function renderSaleCardHtml(p) {
   const locationStr = [p.street, p.ward, p.district, p.city].filter(Boolean).join(', ');
 
   return `
-    <article class="property-card" data-category="sale" data-id="${p.id}">
+    <article class="property-card" data-category="sale" data-id="${listingText(p.id)}" data-owner-profile="${listingText(p.profileId)}" data-owner-account="${listingText(p.sellerAccountId)}">
       <div class="card-image-box">
         <img src="${thumb}" alt="${p.title}" loading="lazy" onerror="this.src='pictures/properties/property-1.png'">
         <span class="card-badge">${formatPropertyTypeBadge(p.propertyType)}</span>
@@ -396,54 +233,7 @@ function renderSaleCardHtml(p) {
   `;
 }
 
-function renderDemandCardHtml(d) {
-  const maxPriceText = typeof formatPriceVND === 'function' ? formatPriceVND(d.maxPrice) : d.maxPrice;
-  const priceDisplay = d.minPrice ? `${typeof formatPriceVND === 'function' ? formatPriceVND(d.minPrice) : d.minPrice} – ${maxPriceText}` : `Dưới ${maxPriceText}`;
-
-  return `
-    <article class="property-card" data-category="demand" data-id="${d.id}">
-      <div class="card-image-box demand-header-box">
-        <span class="card-badge demand">CẦN MUA</span>
-        <div class="card-badge-center">${d.desiredPropertyType || 'ĐẤT THỔ CƯ'}</div>
-        <button class="card-fav-btn" aria-label="Add to favorites">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-          </svg>
-        </button>
-      </div>
-      <div class="card-body">
-        <div class="card-price" style="font-size: 17px; line-height: 1.3;">Tài chính: ${priceDisplay}</div>
-        <h3 class="card-title">${d.title}</h3>
-        <div class="card-location">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-            <circle cx="12" cy="10" r="3"></circle>
-          </svg>
-          ${[d.desiredDistrict, d.desiredCity].filter(Boolean).join(', ')}
-        </div>
-        <div class="card-specs">
-          <div class="spec-item">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.3 15.3l-6.6-6.6a2 2 0 0 0-2.8 0L2.7 17.9a2 2 0 0 0 0 2.8l1.4 1.4a2 2 0 0 0 2.8 0l9.2-9.2"/></svg>
-            ${d.minArea && d.maxArea ? `${d.minArea} – ${d.maxArea} m²` : (d.minArea || 80) + ' m²'}
-          </div>
-          <div class="spec-item">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            ${d.buyerName || 'Người mua'}
-          </div>
-          <div class="spec-item">
-            <span style="font-weight: 600; color: #f59e0b;">Đang tìm mua</span>
-          </div>
-        </div>
-        <div class="card-footer">
-          <a href="search.html" class="btn-view-details">
-            Xem chi tiết
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-              <polyline points="12 5 19 12 12 19"></polyline>
-            </svg>
-          </a>
-        </div>
-      </div>
-    </article>
-  `;
+function renderDemandCardHtml(d){
+ const href='demand-detail.html?id='+encodeURIComponent(d.id);
+ return '<article class="property-card" data-category="demand" data-id="'+listingText(d.id)+'" data-owner-profile="'+listingText(d.profileId)+'" data-owner-account="'+listingText(d.posterAccountId)+'"><a class="card-image-box demand-header-box" href="'+href+'"><span class="card-badge demand">CẦN MUA</span><div class="card-badge-center">'+listingText(d.desiredPropertyType||'Bất động sản')+'</div></a><div class="card-body"><div class="card-price" style="font-size:17px">Tài chính: '+listingText(demandBudgetText(d))+'</div><h3 class="card-title"><a href="'+href+'">'+listingText(d.title)+'</a></h3><div class="card-location">'+listingText([d.desiredWard,d.desiredDistrict,d.desiredCity].filter(Boolean).join(', '))+'</div><div class="card-specs"><div class="spec-item">'+listingText(demandAreaText(d))+'</div><div class="spec-item">Đang tìm mua</div></div><div class="card-footer"><a class="btn-view-details" href="'+href+'">Xem chi tiết →</a></div></div></article>';
 }

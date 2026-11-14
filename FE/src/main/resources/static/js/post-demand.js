@@ -1,69 +1,31 @@
-/**
- * LANDVISTA - POST DEMAND INTERACTION SCRIPT
- * Handles publishing property search requests (CẦN MUA)
- */
-
-document.addEventListener('DOMContentLoaded', () => {
-  const form = document.getElementById('postDemandForm');
-  if (!form) return;
-
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const title = document.getElementById('demandTitle')?.value.trim();
-    const typeEl = document.querySelector('input[name="demandPropertyType"]:checked');
-    const propertyType = typeEl?.nextElementSibling?.textContent.trim() || 'Đất thổ cư';
-    const budgetRaw = parseFloat(document.getElementById('demandBudget')?.value) || 0;
-    const budgetUnit = document.querySelector('#demandBudget + select')?.value || 'billion';
-    const maxPrice = budgetUnit === 'billion' ? budgetRaw * 1000000000 : budgetRaw * 1000000;
-    const minPrice = maxPrice * 0.7;
-
-    const areaInputs = document.querySelectorAll('.form-section-block:nth-child(2) input[type="number"]');
-    const minArea = parseFloat(areaInputs[1]?.value) || 70;
-    const maxArea = parseFloat(areaInputs[2]?.value) || 120;
-
-    const city = document.getElementById('demandCity')?.selectedOptions[0]?.text || 'Đà Nẵng';
-    const district = document.getElementById('demandDistrict')?.selectedOptions[0]?.text || 'Quận Cẩm Lệ';
-    const description = document.getElementById('demandDescription')?.value.trim() || '';
-
-    let user = {};
-    try {
-      user = (typeof getAuthUser === 'function' ? getAuthUser() : null) || JSON.parse(localStorage.getItem('landvista_currentUser') || '{}');
-    } catch (err) {}
-
-    const newDemand = {
-      id: 'demand-custom-' + Date.now(),
-      title: title,
-      desiredPropertyType: propertyType,
-      minPrice: minPrice,
-      maxPrice: maxPrice,
-      minArea: minArea,
-      maxArea: maxArea,
-      desiredCity: city,
-      desiredDistrict: district,
-      description: description,
-      status: 'ACTIVE',
-      buyerName: user.name || 'Người dùng',
-      buyerEmail: user.email || 'user@landvista.com',
-      createdAt: new Date().toISOString()
-    };
-
-    let customDemands = [];
-    try {
-      customDemands = JSON.parse(localStorage.getItem('landvista_custom_demands') || '[]');
-    } catch (err) {
-      customDemands = [];
-    }
-    customDemands.unshift(newDemand);
-    localStorage.setItem('landvista_custom_demands', JSON.stringify(customDemands));
-
-    const priceText = typeof formatPriceVND === 'function' ? formatPriceVND(maxPrice) : (budgetRaw + ' ' + (budgetUnit === 'billion' ? 'tỷ' : 'triệu'));
-    alert(
-      '🎉 ĐĂNG BÀI TÌM MUA ĐẤT THÀNH CÔNG!\n\n' +
-      `• Tiêu đề: ${title}\n` +
-      `• Tài chính: ${priceText}\n` +
-      `• Khu vực: ${district}, ${city}\n\n` +
-      'Yêu cầu tìm kiếm của bạn đã được xuất bản và hiển thị ngay trên Trang chủ mục "Bài đăng tìm mua" (CẦN MUA)!'
-    );
-    window.location.href = 'index.html';
-  });
+document.addEventListener('DOMContentLoaded',()=>{
+ const form=document.getElementById('postDemandForm');if(!form)return;
+ if(typeof setupLocationCascader==='function')setupLocationCascader('demandCity','demandDistrict','demandWard','','','',true);
+ for(const [id,text] of [['demandCity','Chọn tỉnh/thành phố'],['demandDistrict','Chọn quận/huyện'],['demandWard','Chọn phường/xã']]){const option=document.getElementById(id).options[0];if(option)option.textContent=text;}
+ document.getElementById('demandBudget').addEventListener('input',event=>{const digits=event.target.value.replace(/[^0-9]/g,'');event.target.value=digits?Number(digits).toLocaleString('vi-VN'):'';});
+ form.addEventListener('submit',submitDemandForm);
 });
+function readDemandForm(){
+ const text=id=>document.getElementById(id).value.trim();
+ const optionalNumber=id=>text(id)===''?null:Number(text(id));
+ const location=id=>document.getElementById(id).value?document.getElementById(id).selectedOptions[0].textContent.trim():null;
+ return {title:text('demandTitle'),desiredPropertyType:document.querySelector('input[name="demandPropertyType"]:checked')?.value,purchasePurpose:text('demandPurpose'),purchaseTimeframe:text('demandTimeframe'),maxPrice:Number(text('demandBudget').replace(/[^0-9]/g,'')),minArea:optionalNumber('demandMinArea'),maxArea:optionalNumber('demandMaxArea'),legalRequirement:text('demandLegal')||null,minFrontage:optionalNumber('demandFrontage'),roadAccess:text('demandRoad')||null,desiredCity:location('demandCity'),desiredDistrict:location('demandDistrict'),desiredWard:location('demandWard'),locationNote:text('demandLocationNote')||null,description:text('demandDescription'),priorityCriteria:text('demandCriteria').split(/\r?\n/).map(line=>line.trim()).filter(Boolean).join('\n')||null};
+}
+async function submitDemandForm(event){
+ event.preventDefault();const form=event.currentTarget;if(form.dataset.busy||form.dataset.saved)return;
+ const error=document.getElementById('demandFormError'),button=document.getElementById('submitDemand');error.hidden=true;
+ try{
+  if(!form.reportValidity())return;
+  const payload=readDemandForm();
+  if(!payload.title||!payload.description||!payload.purchasePurpose||!payload.purchaseTimeframe||!payload.desiredCity)throw new Error('Vui lòng điền đầy đủ các trường bắt buộc.');
+  if(!Number.isSafeInteger(payload.maxPrice)||payload.maxPrice<=0)throw new Error('Vui lòng nhập tài chính tối đa hợp lệ bằng VNĐ.');
+  if(payload.minArea!=null&&payload.maxArea!=null&&payload.minArea>payload.maxArea)throw new Error('Diện tích tối đa phải lớn hơn hoặc bằng diện tích tối thiểu.');
+  form.dataset.busy='true';button.disabled=true;button.textContent='Đang đăng yêu cầu…';
+  await refreshWorkflowSession();
+  const saved=await workflowRequest('demand','demands',{method:'POST',body:JSON.stringify(payload)});
+  if(!saved?.id)throw new Error('Máy chủ chưa xác nhận bài đăng đã được lưu.');
+  form.dataset.saved='true';
+  window.location.href='demand-detail.html?id='+encodeURIComponent(saved.id);
+ }catch(cause){error.textContent=cause.message.includes('Không kết nối')?'Chưa nhận được xác nhận từ máy chủ. Hãy kiểm tra hồ sơ của bạn trước khi gửi lại để tránh đăng trùng.':cause.message;error.hidden=false;error.focus();}
+ finally{delete form.dataset.busy;button.disabled=!!form.dataset.saved;button.textContent=form.dataset.saved?'Đã lưu yêu cầu':'Đăng yêu cầu →';}
+}

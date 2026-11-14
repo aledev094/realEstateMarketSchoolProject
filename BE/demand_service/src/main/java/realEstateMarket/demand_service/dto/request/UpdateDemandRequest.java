@@ -18,6 +18,22 @@ public class UpdateDemandRequest {
 
     private String description;
 
+    private String purchasePurpose;
+
+    private String purchaseTimeframe;
+
+    private String legalRequirement;
+
+    private Double minFrontage;
+
+    private String roadAccess;
+
+    private String locationNote;
+
+    private String priorityCriteria;
+
+
+
     private BigDecimal minPrice;
 
     private BigDecimal maxPrice;

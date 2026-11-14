@@ -476,7 +476,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Cho trang Đăng tin tìm đất (#demandCity, #demandDistrict)
-  if (document.getElementById('demandCity') && document.getElementById('demandDistrict')) {
+  if (document.getElementById('demandCity') && document.getElementById('demandDistrict') && !document.getElementById('demandWard')) {
     setupLocationCascader('demandCity', 'demandDistrict', null, 'danang', '', '', true);
   }
 

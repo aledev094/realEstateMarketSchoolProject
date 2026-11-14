@@ -1438,3 +1438,8 @@ button {
     text-align: center;
   }
 }
+
+.card-owner{display:flex;align-items:center;gap:7px;color:#64748b;font-size:11px;text-decoration:none;margin-top:10px}.card-owner img{width:24px;height:24px;border-radius:50%;object-fit:cover}.card-owner:hover{color:#009b75}
+
+/* Honor the HTML hidden state, including flex badges for unverified accounts. */
+[hidden]{display:none!important}

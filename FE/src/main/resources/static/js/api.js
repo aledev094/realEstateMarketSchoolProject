@@ -255,17 +255,11 @@ async function apiDeleteSavedProperty(propertyId) {
 /**
  * API: Demand Service Operations
  */
-async function apiGetDemands(params = {}) {
-  const query = new URLSearchParams(params).toString();
-  return await apiFetch('demands', `/filter?${query}`);
+async function apiGetDemands(params = {}, size = 10) {
+ const options=typeof params==='number'?{page:params,size}:params;
+ return workflowRequest('demand','demands?'+new URLSearchParams(options));
 }
-
-async function apiCreateDemand(demandData) {
-  return await apiFetch('demands', '', {
-    method: 'POST',
-    body: JSON.stringify(demandData)
-  });
-}
+async function apiCreateDemand(data) { return workflowRequest('demand','demands',{method:'POST',body:JSON.stringify(data)}); }
 
 async function apiSubmitProposal(demandId, proposalData) {
   return await apiFetch('demands', `/${demandId}/proposals`, {

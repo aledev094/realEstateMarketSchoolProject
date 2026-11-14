@@ -27,6 +27,29 @@ public class Demand {
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
+    @Column(name = "purchase_purpose", length = 100)
+    private String purchasePurpose;
+
+    @Column(name = "purchase_timeframe", length = 100)
+    private String purchaseTimeframe;
+
+    @Column(name = "legal_requirement", length = 150)
+    private String legalRequirement;
+
+    @Column(name = "min_frontage")
+    private Double minFrontage;
+
+    @Column(name = "road_access", length = 150)
+    private String roadAccess;
+
+    @Column(name = "location_note", columnDefinition = "TEXT")
+    private String locationNote;
+
+    @Column(name = "priority_criteria", columnDefinition = "TEXT")
+    private String priorityCriteria;
+
+
+
     @Column(name = "min_price")
     private BigDecimal minPrice;
 
@@ -66,9 +89,16 @@ public class Demand {
     @Column(name = "expires_at")
     private LocalDateTime expiresAt; // Hệ thống sẽ check trường này để tự đóng bài
 
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+
+    @PreUpdate
+    protected void onUpdate() { this.updatedAt = LocalDateTime.now(); }
+
     @PrePersist
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
+        this.updatedAt = this.createdAt;
         if (this.status == null) this.status = "ACTIVE";
     }
 }

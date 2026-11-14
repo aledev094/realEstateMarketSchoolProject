@@ -21,6 +21,20 @@ import java.math.BigDecimal;
 public class DemandController {
 
     private final DemandService demandService;
+    private final realEstateMarket.demand_service.service.DemandSaveService demandSaves;
+    private String authenticatedAccount(String token) {
+        try {
+            var account = org.springframework.web.client.RestClient.create("http://localhost:8081").get().uri("/api/auth/session").header("Authorization", token).retrieve().body(java.util.Map.class);
+            return account.get("id").toString();
+        } catch (Exception error) { throw new org.springframework.web.server.ResponseStatusException(HttpStatus.UNAUTHORIZED, "Cần đăng nhập lại"); }
+    }
+
+    @GetMapping("/{id}/saved")
+    public java.util.Map<String,Boolean> saved(@PathVariable String id,@RequestHeader("Authorization") String token){return java.util.Map.of("saved",demandSaves.saved(authenticatedAccount(token),id));}
+    @PostMapping("/{id}/save")
+    public java.util.Map<String,Boolean> save(@PathVariable String id,@RequestHeader("Authorization") String token){demandSaves.save(authenticatedAccount(token),id);return java.util.Map.of("saved",true);}
+    @DeleteMapping("/{id}/save")
+    public java.util.Map<String,Boolean> unsave(@PathVariable String id,@RequestHeader("Authorization") String token){demandSaves.remove(authenticatedAccount(token),id);return java.util.Map.of("saved",false);}
 
     /**
      * 1. Đăng bài tìm mua / nhu cầu bất động sản
@@ -29,11 +43,13 @@ public class DemandController {
     @PostMapping
     public ResponseEntity<?> createDemand(
             @Valid @RequestBody CreateDemandRequest request,
+            @RequestHeader("Authorization") String token,
             @RequestHeader(value = "X-Account-Id", required = false) String accountId,
             @RequestParam(value = "profileId", required = false) String profileId) {
+        String authenticatedId = authenticatedAccount(token);
         try {
             return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(demandService.createDemand(request, accountId, profileId));
+                    .body(demandService.createDemand(request, authenticatedId, null));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }

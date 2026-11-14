@@ -197,6 +197,7 @@ async function loadViewedSeller() {
   if(contacts[0])contacts[0].textContent=viewedSeller.email||'Chưa cập nhật email';
   if(contacts[2])contacts[2].textContent=viewedSeller.createdAt?'Tham gia từ '+new Date(viewedSeller.createdAt).toLocaleDateString('vi-VN'):'Chưa cập nhật ngày tham gia';
   const verified=['VERIFIED','APPROVED'].includes(viewedSeller.kycStatus);
+  document.querySelector('.profile-user-role').textContent=viewedSeller.bio||(verified?'Hồ sơ người bán':viewedSeller.kycStatus==='PENDING'?'Đang chờ xác minh người bán':'Hồ sơ người dùng');
   const badge=document.querySelector('.profile-verified-badge-icon');if(badge)badge.hidden=!verified;
   const ribbon=document.querySelector('.ribbon-status-tag');if(ribbon){ribbon.hidden=!verified;}
   const ribbonTitle=document.querySelector('.ribbon-badge-tag');if(ribbonTitle)ribbonTitle.textContent=verified?'Người bán đã xác minh':'Hồ sơ người dùng';

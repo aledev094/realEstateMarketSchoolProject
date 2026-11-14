@@ -3,64 +3,7 @@
  * Handles filtering property listings dynamically
  */
 
-const propertyListingsData = [
-  {
-    id: 'prop-01',
-    title: 'Bán nhà phố 3 tầng mặt tiền đường Đỗ Xuân Hợp, Thủ Đức',
-    type: 'nha',
-    city: 'hcm',
-    district: 'thuduc',
-    price: '8,5 tỷ đồng',
-    priceNum: 8.5,
-    area: 110,
-    bedrooms: 4,
-    direction: 'southeast',
-    thumb: 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?w=800',
-    badge: 'Nhà phố'
-  },
-  {
-    id: 'prop-02',
-    title: 'Lô đất thổ cư vuông vức gần KCN Cao, tiện xây trọ',
-    type: 'dat-tho-cu',
-    city: 'hcm',
-    district: 'thuduc',
-    price: '3,2 tỷ đồng',
-    priceNum: 3.2,
-    area: 85,
-    bedrooms: 0,
-    direction: 'east',
-    thumb: 'https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800',
-    badge: 'Đất thổ cư'
-  },
-  {
-    id: 'prop-03',
-    title: 'Biệt thự sân vườn view sông Thảo Điền cực đẳng cấp',
-    type: 'villa',
-    city: 'hcm',
-    district: 'thuduc',
-    price: '45 tỷ đồng',
-    priceNum: 45.0,
-    area: 420,
-    bedrooms: 5,
-    direction: 'south',
-    thumb: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=800',
-    badge: 'Biệt thự'
-  },
-  {
-    id: 'prop-04',
-    title: 'Nhà cấp 4 có gác lửng giá rẻ đường Nguyễn Duy Trinh',
-    type: 'nha',
-    city: 'hcm',
-    district: 'thuduc',
-    price: '2,65 tỷ đồng',
-    priceNum: 2.65,
-    area: 60,
-    bedrooms: 2,
-    direction: 'north',
-    thumb: 'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?w=800',
-    badge: 'Đã bán'
-  }
-];
+const propertyListingsData = [];
 
 function renderSearchResults(items) {
   const grid = document.getElementById('searchResultsGrid');
@@ -83,7 +26,7 @@ function renderSearchResults(items) {
   }
 
   grid.innerHTML = items.map(item => `
-    <div class="saved-card">
+    <div class="saved-card" data-owner-profile="${listingText(item.profileId)}" data-owner-account="${listingText(item.sellerAccountId)}">
       <div class="saved-card-thumb-wrap">
         <img src="${item.thumb}" alt="${item.title}" class="saved-card-thumb" onerror="this.src='pictures/properties/property-1.png'">
         <span class="saved-card-badge">${item.badge}</span>
@@ -107,6 +50,7 @@ function renderSearchResults(items) {
       </div>
     </div>
   `).join('');
+  hydrateListingOwners(grid);
 }
 
 let allSearchListings = [...propertyListingsData];
@@ -127,6 +71,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (data && data.content && data.content.length > 0) {
         const realItems = data.content.map(p => ({
           id: p.id,
+          profileId: p.profileId,
+          sellerAccountId: p.sellerAccountId,
           title: p.title,
           type: (p.propertyType || '').toLowerCase().includes('đất') ? 'dat-tho-cu' : 'nha',
           city: p.city,
