@@ -591,11 +591,7 @@ async function renderListingSeller(data) {
     if (btnContact) {
       btnContact.removeAttribute('aria-disabled');
       btnContact.href = profileUrl;
-      btnContact.onclick = (e) => {
-        e.preventDefault();
-        alert(`THÔNG TIN LIÊN HỆ NGƯỜI BÁN:\n\n• Họ tên: ${sellerFullName}\n• Số điện thoại / Zalo: ${sellerPhone}\n• Email: ${sellerEmail}\n\nNhấn OK để đến trang hồ sơ của người bán.`);
-        window.location.href = profileUrl;
-      };
+      btnContact.onclick = null;
     }
 
     const verifiedTag = document.querySelector('.seller-verified-tag');
