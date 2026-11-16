@@ -1,48 +1,266 @@
+const workflowEscape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const workflowStatus = value => ({ PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Bị từ chối', VERIFIED: 'Đã xác thực', UNVERIFIED: 'Chưa xác thực', ACTIVE: 'Hoạt động', LOCKED: 'Đã khóa' }[value] || value || '');
 
-const workflowEscape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const workflowStatus=value=>({PENDING:'Chờ duyệt',APPROVED:'Đã duyệt',REJECTED:'Bị từ chối',VERIFIED:'Đã xác thực',UNVERIFIED:'Chưa xác thực',ACTIVE:'Hoạt động',LOCKED:'Đã khóa'}[value]||value||'');
-async function loadAdminAccounts(){
- const users=document.querySelector('#usersTable tbody'),kyc=document.querySelector('#kycSection tbody');
- if(!users||!kyc)return;
- users.innerHTML='<tr><td colspan="7">Đang tải tài khoản…</td></tr>';kyc.innerHTML='<tr><td colspan="5">Đang tải hồ sơ…</td></tr>';
- try{
- const [accounts,profiles,requests]=await Promise.all([workflowRequest('identity','auth/accounts'),workflowRequest('profile','profiles'),workflowRequest('profile','verifications')]);
- const userCount=document.querySelector('#usersSection .status-pill.info');if(userCount)userCount.textContent=accounts.length+' tài khoản';
- const cards=document.querySelectorAll('.metric-card');
- if(cards[0]){cards[0].querySelector('.metric-number').textContent=accounts.length;cards[0].querySelector('.metric-sub').textContent=accounts.filter(a=>a.status==='ACTIVE').length+' đang hoạt động';}
- if(cards[2]){cards[2].querySelector('.metric-number').textContent=requests.filter(r=>r.status==='PENDING').length;cards[2].querySelector('.metric-sub').textContent='Hồ sơ chờ xét duyệt';}
- const byAccount=new Map(profiles.map(p=>[p.accountId,p])),byProfile=new Map(profiles.map(p=>[p.id,p]));
- users.innerHTML=accounts.map(a=>{const p=byAccount.get(a.id)||{},seller=p.kycStatus==='VERIFIED';return '<tr><td><input type="checkbox"></td><td><strong>'+workflowEscape(p.fullName||a.email)+'</strong><div>'+workflowEscape(a.email)+' · '+workflowEscape(a.phone)+'</div></td><td><span class="role-badge '+(seller?'seller':'buyer')+'">'+(a.role==='ADMIN'?'Quản trị viên':seller?'Người bán':'Người mua')+'</span></td><td>'+workflowEscape(a.createdAt)+'</td><td>'+workflowEscape(workflowStatus(a.status))+' · '+workflowEscape(workflowStatus(p.kycStatus))+'</td><td><a href="user-profile.html?id='+encodeURIComponent(p.id||'')+'">Xem hồ sơ</a></td></tr>';}).join('')||'<tr><td colspan="7">Chưa có tài khoản.</td></tr>';
- kyc.innerHTML=requests.map(r=>{const p=byProfile.get(r.profileId)||{};return '<tr><td><strong>'+workflowEscape(p.fullName)+'</strong><div>'+workflowEscape(p.email)+'</div></td><td>'+workflowEscape(r.id)+'<div>'+workflowEscape(r.createdAt)+'</div></td><td>CCCD hai mặt</td><td>'+workflowEscape(workflowStatus(r.status))+'</td><td style="text-align:right"><a class="btn-review-now" href="admin-kyc-detail.html?id='+encodeURIComponent(r.id)+'">'+(r.status==='PENDING'?'Xem chi tiết & Duyệt':'Xem kết quả')+'</a></td></tr>';}).join('')||'<tr><td colspan="5">Chưa có yêu cầu cấp quyền người bán.</td></tr>';
- const badge=document.querySelector('#kycSection .status-pill');if(badge)badge.textContent=requests.filter(r=>r.status==='PENDING').length+' hồ sơ chờ duyệt';
- }catch(error){for(const body of [users,kyc])body.innerHTML='<tr><td colspan="7">'+workflowEscape(error.message)+'</td></tr>';}
+async function loadAdminAccounts() {
+  const users = document.querySelector('#usersTable tbody');
+  const kyc = document.querySelector('#kycSection tbody');
+  if (!users && !kyc) return;
+
+  if (users) users.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;">Đang tải danh sách tài khoản từ hệ thống…</td></tr>';
+  if (kyc) kyc.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;">Đang tải danh sách hồ sơ xác minh…</td></tr>';
+
+  try {
+    const [accountsRes, profilesRes, requestsRes, propsRes] = await Promise.allSettled([
+      workflowRequest('identity', 'auth/accounts'),
+      workflowRequest('profile', 'profiles'),
+      workflowRequest('profile', 'verifications'),
+      workflowRequest('property', 'properties?page=0&size=1')
+    ]);
+
+    const accounts = accountsRes.status === 'fulfilled' ? (Array.isArray(accountsRes.value) ? accountsRes.value : []) : [];
+    const profiles = profilesRes.status === 'fulfilled' ? (Array.isArray(profilesRes.value) ? profilesRes.value : []) : [];
+    const requests = requestsRes.status === 'fulfilled' ? (Array.isArray(requestsRes.value) ? requestsRes.value : []) : [];
+    const totalProps = propsRes.status === 'fulfilled' ? (propsRes.value?.totalElements || 0) : 0;
+
+    // 1. Cập nhật các thẻ Metric trên Dashboard
+    const cards = document.querySelectorAll('.metric-card');
+    if (cards[0]) {
+      cards[0].querySelector('.metric-number').textContent = accounts.length;
+      cards[0].querySelector('.metric-sub').textContent = accounts.filter(a => a.status === 'ACTIVE').length + ' đang hoạt động';
+    }
+    if (cards[1]) {
+      cards[1].querySelector('.metric-number').textContent = totalProps;
+      cards[1].querySelector('.metric-sub').textContent = 'Bài đăng bán trên hệ thống';
+    }
+    const pendingKycCount = requests.filter(r => r.status === 'PENDING').length;
+    if (cards[2]) {
+      cards[2].querySelector('.metric-number').textContent = pendingKycCount;
+      cards[2].querySelector('.metric-sub').textContent = 'Hồ sơ chờ xét duyệt';
+    }
+
+    // 2. Cập nhật số đếm trên Sidebar Navigation
+    const navCounters = document.querySelectorAll('.admin-nav-item .nav-counter');
+    if (navCounters.length >= 3) {
+      navCounters[0].textContent = accounts.length;
+      navCounters[1].textContent = totalProps;
+      navCounters[2].textContent = pendingKycCount;
+    }
+
+    const userCountPill = document.querySelector('#usersSection .status-pill.info');
+    if (userCountPill) userCountPill.textContent = accounts.length + ' tài khoản';
+
+    const kycBadge = document.querySelector('#kycSection .status-pill');
+    if (kycBadge) kycBadge.textContent = pendingKycCount + ' hồ sơ chờ duyệt';
+
+    const byAccount = new Map(profiles.map(p => [p.accountId, p]));
+    const byProfile = new Map(profiles.map(p => [p.id, p]));
+
+    // 3. Render Bảng Người Dùng
+    if (users) {
+      if (accounts.length === 0) {
+        users.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;">Chưa có tài khoản nào trong cơ sở dữ liệu.</td></tr>';
+      } else {
+        users.innerHTML = accounts.map(a => {
+          const p = byAccount.get(a.id) || {};
+          const isVerifiedSeller = ['VERIFIED', 'APPROVED'].includes(p.kycStatus);
+          const roleClass = a.role === 'ADMIN' ? 'admin' : (isVerifiedSeller ? 'seller' : 'buyer');
+          const roleLabel = a.role === 'ADMIN' ? 'Quản trị viên' : (isVerifiedSeller ? 'Người bán' : 'Người mua');
+          const createdDate = a.createdAt ? new Date(a.createdAt).toLocaleDateString('vi-VN') : '—';
+          return `
+            <tr>
+              <td><input type="checkbox" value="${workflowEscape(a.id)}"></td>
+              <td>
+                <strong>${workflowEscape(p.fullName || a.email)}</strong>
+                <div style="font-size:12px;color:var(--text-muted);">${workflowEscape(a.email)} · ${workflowEscape(a.phone || a.phoneNumber || '')}</div>
+              </td>
+              <td><span class="role-badge ${roleClass}">${roleLabel}</span></td>
+              <td>${createdDate}</td>
+              <td>
+                <span class="status-pill ${a.status === 'ACTIVE' ? 'success' : 'warning'}">
+                  ${workflowEscape(workflowStatus(a.status))}
+                </span>
+              </td>
+              <td>
+                <a href="user-profile.html?id=${encodeURIComponent(p.id || a.id)}" class="btn-row-action">Xem hồ sơ</a>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    // 4. Render Bảng Yêu cầu cấp quyền Người bán (KYC)
+    if (kyc) {
+      if (requests.length === 0) {
+        kyc.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;">Chưa có yêu cầu cấp quyền người bán nào.</td></tr>';
+      } else {
+        kyc.innerHTML = requests.map(r => {
+          const p = byProfile.get(r.profileId) || {};
+          const createdDate = r.createdAt ? new Date(r.createdAt).toLocaleString('vi-VN') : '—';
+          const isPending = r.status === 'PENDING';
+          return `
+            <tr>
+              <td>
+                <strong>${workflowEscape(p.fullName || 'Người dùng')}</strong>
+                <div style="font-size:12px;color:var(--text-muted);">${workflowEscape(p.email || '')}</div>
+              </td>
+              <td>
+                <span class="mono-code">${workflowEscape(r.id)}</span>
+                <div style="font-size:12px;color:var(--text-muted);">${createdDate}</div>
+              </td>
+              <td><span class="file-tag">CCCD (${workflowEscape(r.idCardNumber || 'Đã nộp')})</span></td>
+              <td>
+                <span class="status-pill ${isPending ? 'warning' : (r.status === 'APPROVED' ? 'success' : 'danger')}">
+                  ${workflowEscape(workflowStatus(r.status))}
+                </span>
+              </td>
+              <td style="text-align:right">
+                <a class="btn-review-now" href="admin-kyc-detail.html?id=${encodeURIComponent(r.id)}">
+                  ${isPending ? 'Xem chi tiết & Duyệt' : 'Xem chi tiết'}
+                </a>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+  } catch (error) {
+    if (users) users.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#ef4444;padding:24px;">Lỗi tải dữ liệu tài khoản: ${workflowEscape(error.message)}</td></tr>`;
+    if (kyc) kyc.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#ef4444;padding:24px;">Lỗi tải hồ sơ KYC: ${workflowEscape(error.message)}</td></tr>`;
+  }
 }
-async function loadKycDetail(){
- const container=document.querySelector('.kyc-detail-container');if(!container)return;
- container.textContent='Đang tải hồ sơ…';
- try{
- const id=new URLSearchParams(location.search).get('id');if(!id)throw new Error('Thiếu mã hồ sơ cần xét duyệt.');
- const request=await workflowRequest('profile','verifications/'+encodeURIComponent(id));
- const profile=await workflowRequest('profile','profiles/'+encodeURIComponent(request.profileId));
- const localImages=[];
- for (const field of ['idCardFrontUrl','idCardBackUrl','selfieUrl']) {
-   const url=request[field];
-   if(url?.startsWith('/api/uploads/files/')) {
-     const response=await fetch('http://localhost:8082'+url,{headers:{Authorization:'Bearer '+localStorage.getItem('landvista_token')}});
-     if(!response.ok)throw new Error('Không tải được ảnh hồ sơ');
-     request[field]=URL.createObjectURL(await response.blob());localImages.push(request[field]);
-   }
- }
- window.addEventListener('pagehide',()=>localImages.forEach(url=>URL.revokeObjectURL(url)),{once:true});
- const image=(url,label)=>/^(https?:|blob:)/.test(url||'')?'<a target="_blank" rel="noopener" href="'+workflowEscape(url)+'"><img alt="'+label+'" src="'+workflowEscape(url)+'" style="max-width:100%;max-height:340px;object-fit:contain"></a>':'';
- container.innerHTML='<a href="admin.html#kycSection">← Danh sách hồ sơ</a><h1>Hồ sơ đăng ký người bán</h1><h2>'+workflowEscape(profile.fullName)+'</h2><p>'+workflowEscape(profile.email)+' · '+workflowEscape(profile.phone)+'</p><p>CCCD: '+workflowEscape(request.idCardNumber)+'</p><p>Trạng thái: '+workflowEscape(workflowStatus(request.status))+'</p><div style="display:flex;gap:20px">'+image(request.idCardFrontUrl,'Mặt trước CCCD')+image(request.idCardBackUrl,'Mặt sau CCCD')+image(request.selfieUrl,'Ảnh chân dung')+'</div><p>'+workflowEscape(request.adminFeedback||'')+'</p>'+(request.status==='PENDING'?'<p><button class="btn-reject" data-review="REJECTED">Từ chối</button> <button class="btn-approve" data-review="APPROVED">Chấp thuận</button></p>':'');
- for(const button of container.querySelectorAll('[data-review]'))button.addEventListener('click',async()=>{
- const status=button.dataset.review,adminFeedback=status==='REJECTED'?prompt('Nhập lý do từ chối hồ sơ:'):'';if(status==='REJECTED'&&!adminFeedback?.trim())return;
- container.querySelectorAll('button').forEach(b=>b.disabled=true);
- try{await workflowRequest('profile','verifications/'+encodeURIComponent(id)+'/review',{method:'PUT',body:JSON.stringify({status,adminFeedback})});await loadKycDetail();}
- catch(error){alert(error.message);container.querySelectorAll('button').forEach(b=>b.disabled=false);}
- });
- }catch(error){container.textContent=error.message;}
+
+// ========================================================
+// 5. Load Chi tiết Hồ Sơ Xác Minh KYC (admin-kyc-detail.html)
+// ========================================================
+async function loadKycDetail() {
+  const cccdDisplay = document.getElementById('cccdDisplay');
+  const applicantCard = document.querySelector('.kyc-user-card');
+  if (!cccdDisplay && !applicantCard) return;
+
+  const id = new URLSearchParams(location.search).get('id');
+  if (!id) {
+    alert('Không tìm thấy mã hồ sơ KYC trên thanh địa chỉ.');
+    return;
+  }
+
+  try {
+    const request = await workflowRequest('profile', 'verifications/' + encodeURIComponent(id));
+    const profile = await workflowRequest('profile', 'profiles/' + encodeURIComponent(request.profileId));
+
+    // Cập nhật thẻ người nộp
+    if (applicantCard) {
+      const nameEl = applicantCard.querySelector('h3');
+      if (nameEl) nameEl.textContent = profile.fullName || 'Người nộp';
+      const metaSpan = applicantCard.querySelector('.kyc-user-left span');
+      if (metaSpan) metaSpan.textContent = `${profile.email || ''} · SĐT: ${profile.phone || profile.phoneNumber || 'Chưa cung cấp'}`;
+
+      const avatarEl = applicantCard.querySelector('.kyc-big-avatar');
+      if (avatarEl) {
+        const initials = (profile.fullName || 'U').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+        avatarEl.textContent = initials;
+      }
+
+      const metaValues = applicantCard.querySelectorAll('.meta-item-value');
+      if (metaValues.length >= 3) {
+        metaValues[0].textContent = request.id;
+        metaValues[1].textContent = request.createdAt ? new Date(request.createdAt).toLocaleString('vi-VN') : '—';
+        metaValues[2].textContent = request.idCardNumber || 'Chưa có số';
+      }
+    }
+
+    if (cccdDisplay) {
+      cccdDisplay.textContent = request.idCardNumber || '0000 0000 0000';
+    }
+
+    // Cập nhật trạng thái badge
+    const statusPill = document.querySelector('.dashboard-header-row .status-pill');
+    if (statusPill) {
+      statusPill.className = `status-pill ${request.status === 'PENDING' ? 'warning' : (request.status === 'APPROVED' ? 'success' : 'danger')}`;
+      statusPill.innerHTML = `<span class="dot ${request.status === 'PENDING' ? 'yellow' : (request.status === 'APPROVED' ? 'green' : 'red')}"></span> ${workflowStatus(request.status)}`;
+    }
+
+    // Nếu đã duyệt hoặc từ chối, ẩn hoặc vô hiệu hóa các nút quyết định
+    const decisionPanel = document.querySelector('.decision-panel');
+    if (decisionPanel && request.status !== 'PENDING') {
+      const actionDiv = decisionPanel.querySelector('div:last-child');
+      if (actionDiv) {
+        actionDiv.innerHTML = `<span style="font-weight:600; color:${request.status === 'APPROVED' ? '#059669' : '#dc2626'}; font-size:14px;">Hồ sơ này đã được ${workflowStatus(request.status)}</span>`;
+      }
+    }
+  } catch (error) {
+    console.warn('Lỗi tải chi tiết hồ sơ KYC:', error);
+  }
 }
-document.addEventListener('DOMContentLoaded',()=>{loadAdminAccounts();loadKycDetail();});
-window.addEventListener('focus',()=>{if(document.getElementById('usersTable'))loadAdminAccounts();});
+
+// ========================================================
+// 6. Load Lịch Sử Xét Duyệt (admin-history.html)
+// ========================================================
+async function loadAdminHistory() {
+  const tbody = document.querySelector('.admin-data-table tbody');
+  if (!tbody) return;
+
+  tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;">Đang tải lịch sử xét duyệt từ máy chủ…</td></tr>';
+
+  try {
+    const [verificationsRes, profilesRes] = await Promise.allSettled([
+      workflowRequest('profile', 'verifications'),
+      workflowRequest('profile', 'profiles')
+    ]);
+
+    const verifications = verificationsRes.status === 'fulfilled' ? (Array.isArray(verificationsRes.value) ? verificationsRes.value : []) : [];
+    const profiles = profilesRes.status === 'fulfilled' ? (Array.isArray(profilesRes.value) ? profilesRes.value : []) : [];
+    const profileMap = new Map(profiles.map(p => [p.id, p]));
+
+    const historyList = verifications.filter(v => v.status === 'APPROVED' || v.status === 'REJECTED');
+
+    if (historyList.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;">Chưa có lịch sử xét duyệt nào trên hệ thống.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = historyList.map(item => {
+      const p = profileMap.get(item.profileId) || {};
+      const isApproved = item.status === 'APPROVED';
+      const statusBadge = isApproved
+        ? '<span class="status-pill success"><span class="dot green"></span> Đã chấp thuận</span>'
+        : '<span class="status-pill warning" style="color: #b91c1c; background: #fee2e2;"><span class="dot" style="background:#ef4444;"></span> Đã từ chối</span>';
+      
+      const initials = (p.fullName || 'U').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+      const updatedDate = item.updatedAt ? new Date(item.updatedAt).toLocaleString('vi-VN') : (item.createdAt ? new Date(item.createdAt).toLocaleString('vi-VN') : '—');
+
+      return `
+        <tr>
+          <td>
+            <div class="table-user-cell">
+              <div class="table-avatar">${initials}</div>
+              <div>
+                <div class="table-username">${workflowEscape(p.fullName || 'Người dùng')}</div>
+                <div class="table-useremail">${workflowEscape(p.email || '—')}</div>
+              </div>
+            </div>
+          </td>
+          <td><a href="admin-kyc-detail.html?id=${encodeURIComponent(item.id)}" class="mono-code">${workflowEscape(item.id)}</a></td>
+          <td>${updatedDate}</td>
+          <td>Quản trị viên</td>
+          <td>${statusBadge}</td>
+          <td>${workflowEscape(item.adminFeedback || (isApproved ? 'Hồ sơ đầy đủ, hợp lệ' : 'Không có ghi chú'))}</td>
+        </tr>
+      `;
+    }).join('');
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#ef4444;padding:24px;">Lỗi tải lịch sử: ${workflowEscape(err.message)}</td></tr>`;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (document.getElementById('usersTable') || document.getElementById('kycSection')) {
+    loadAdminAccounts();
+  }
+  if (document.querySelector('.kyc-detail-container')) {
+    loadKycDetail();
+  }
+  if (document.querySelector('.admin-data-table') && window.location.pathname.includes('history')) {
+    loadAdminHistory();
+  }
+});

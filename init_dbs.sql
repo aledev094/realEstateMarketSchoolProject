@@ -232,6 +232,19 @@ CREATE TABLE `property_comments` (
   INDEX `idx_pcomment_profile` (`profile_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `property_documents` (
+  `id` VARCHAR(36) NOT NULL,
+  `property_id` VARCHAR(36) NOT NULL,
+  `name` VARCHAR(255) NOT NULL,
+  `document_url` VARCHAR(1000) NOT NULL,
+  `content_type` VARCHAR(100) NOT NULL,
+  `size` BIGINT NOT NULL,
+  `position` INT NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_pdoc_property` (`property_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 INSERT INTO `properties` (`id`, `profile_id`, `title`, `property_type`, `pricing_method`, `price`, `price_type`, `frontage_width`, `area`, `city`, `district`, `ward`, `street`, `description`, `bedrooms`, `bathrooms`, `status`, `is_verified_by_admin`) VALUES
 ('prop-01', 'prof-seller-01', 'Đất nền 150 m² tại Hòa Xuân, Cẩm Lệ, Đà Nẵng', 'ĐẤT THỔ CƯ', 'TOTAL', 3450000000.00, 'FIXED', 10.0, 150.0, 'Đà Nẵng', 'Quận Cẩm Lệ', 'Phường Hòa Xuân', 'Đường Nguyễn Phước Lan', 'Đất thổ cư Hòa Xuân vị trí đắc địa, hướng Đông Nam mát mẻ, đường 7,5m vỉa hè 3m, gần trường học và trung tâm thương mại. Sổ đỏ cá nhân chính chủ.', 0, 0, 'AVAILABLE', TRUE),
 ('prop-02', 'prof-seller-01', 'Lô đất góc 2 mặt tiền khu sinh thái Cẩm Lệ', 'ĐẤT THỔ CƯ', 'TOTAL', 4200000000.00, 'FIXED', 12.0, 180.0, 'Đà Nẵng', 'Quận Cẩm Lệ', 'Phường Hòa Xuân', 'KĐT Sinh Thái Cẩm Lệ', 'Lô góc hai mặt tiền đường thông thoáng, diện tích 180m2, pháp lý sổ hồng riêng, thích hợp xây dựng biệt thự vườn hoặc kinh doanh cafe.', 0, 0, 'AVAILABLE', TRUE),
@@ -300,6 +313,16 @@ CREATE TABLE `demand_proposals` (
   INDEX `idx_dprop_seller` (`seller_profile_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `demand_saves` (
+  `id` VARCHAR(36) NOT NULL,
+  `account_id` VARCHAR(36) NOT NULL,
+  `demand_id` VARCHAR(36) NOT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_account_demand_save` (`account_id`, `demand_id`),
+  INDEX `idx_dsave_account` (`account_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 INSERT INTO `demands` (`id`, `profile_id`, `title`, `description`, `min_price`, `max_price`, `desired_property_type`, `desired_city`, `desired_district`, `min_area`, `max_area`, `status`, `expires_at`) VALUES
 ('demand-01', 'prof-buyer-01', 'Cần mua đất thổ cư tầm giá 3 - 3.5 tỷ tại Quận 9 cũ hoặc Thủ Đức', 'Yêu cầu đường hẻm xe hơi, sổ đỏ pháp lý rõ ràng, không dính quy hoạch lộ giới.', 3000000000.00, 3500000000.00, 'ĐẤT THỔ CƯ', 'Hồ Chí Minh', 'Thành phố Thủ Đức', 70.0, 100.0, 'ACTIVE', DATE_ADD(NOW(), INTERVAL 15 DAY)),
 ('demand-02', 'prof-seller-01', 'Cần tìm mua đất thổ cư tại Đà Nẵng tài chính dưới 2 tỷ', 'Tìm lô đất diện tích từ 80 - 120m2, khu vực Hòa Xuân hoặc Cẩm Lệ, đường quy hoạch 5.5m trở lên, sổ đỏ chính chủ.', 1500000000.00, 2000000000.00, 'ĐẤT THỔ CƯ', 'Đà Nẵng', 'Cẩm Lệ', 80.0, 120.0, 'ACTIVE', DATE_ADD(NOW(), INTERVAL 20 DAY));
@@ -347,6 +370,25 @@ CREATE DATABASE IF NOT EXISTS `realestate_payment` CHARACTER SET utf8mb4 COLLATE
 USE `realestate_payment`;
 
 DROP TABLE IF EXISTS `transactions`;
+DROP TABLE IF EXISTS `vip_memberships`;
+DROP TABLE IF EXISTS `wallets`;
+
+CREATE TABLE `wallets` (
+  `id` VARCHAR(36) NOT NULL,
+  `account_id` VARCHAR(36) NOT NULL,
+  `balance` DECIMAL(18,2) NOT NULL DEFAULT 0.00,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_wallet_account` (`account_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `vip_memberships` (
+  `id` VARCHAR(36) NOT NULL,
+  `account_id` VARCHAR(36) NOT NULL,
+  `started_at` DATETIME NOT NULL,
+  `expires_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_vip_account` (`account_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `transactions` (
   `id` VARCHAR(36) NOT NULL,
@@ -362,6 +404,10 @@ CREATE TABLE `transactions` (
   INDEX `idx_tx_account` (`account_id`),
   INDEX `idx_tx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `wallets` (`id`, `account_id`, `balance`) VALUES
+('w-01', 'acc-seller-01', 500000.00),
+('w-02', 'acc-buyer-01', 1000000.00);
 
 INSERT INTO `transactions` (`id`, `account_id`, `amount`, `payment_method`, `status`, `transaction_reference`, `transaction_type`, `description`) VALUES
 ('tx-01', 'acc-seller-01', 500000.00, 'VNPAY', 'SUCCESS', 'VNP20241028001', 'VIP_UPGRADE', 'Nâng cấp tài khoản Môi giới VIP_PRO 1 tháng');

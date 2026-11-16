@@ -62,33 +62,30 @@ function filterUsersRole(role) {
 
 async function approvePropertyListing(propId) {
   try {
-    if (typeof apiApproveProperty === 'function') {
-      await apiApproveProperty(propId);
+    if (typeof apiModerateProperty === 'function') {
+      await apiModerateProperty(propId, 'AVAILABLE');
     }
+    const statusEl = document.getElementById(`status-${propId}`);
+    const btnApprove = document.getElementById(`btn-approve-${propId}`);
+    const btnReject = document.getElementById(`btn-reject-${propId}`);
+
+    if (statusEl) {
+      statusEl.className = 'status-pill success';
+      statusEl.innerHTML = '<span class="dot green"></span> Đã duyệt';
+    }
+
+    if (btnApprove) btnApprove.style.display = 'none';
+    if (btnReject) {
+      btnReject.textContent = 'Gỡ tin';
+      btnReject.style.background = '#f1f5f9';
+      btnReject.style.color = '#475569';
+      btnReject.style.border = '1px solid #cbd5e1';
+      btnReject.onclick = () => toggleListingStatus(propId);
+    }
+    alert('Đã phê duyệt bài đăng bán đất thành công! Tin đã được cập nhật trạng thái trong hệ thống.');
   } catch (e) {
-    console.warn('API call error:', e);
+    alert('Lỗi phê duyệt bài đăng: ' + (e.message || 'Không thể kết nối máy chủ.'));
   }
-
-  const statusEl = document.getElementById(`status-${propId}`);
-  const btnApprove = document.getElementById(`btn-approve-${propId}`);
-  const btnReject = document.getElementById(`btn-reject-${propId}`);
-
-  if (statusEl) {
-    statusEl.className = 'status-pill success';
-    statusEl.innerHTML = '<span class="dot green"></span> Đã duyệt';
-  }
-
-  if (btnApprove) btnApprove.style.display = 'none';
-  if (btnReject) {
-    btnReject.textContent = 'Gỡ tin';
-    btnReject.style.background = '#f1f5f9';
-    btnReject.style.color = '#475569';
-    btnReject.style.border = '1px solid #cbd5e1';
-    btnReject.onclick = () => toggleListingStatus(propId);
-  }
-
-  localStorage.setItem(`admin_prop_status_${propId}`, 'APPROVED');
-  alert('Đã phê duyệt bài đăng bán đất thành công! Tin đã được cập nhật trạng thái trong hệ thống.');
 }
 
 async function rejectPropertyListing(propId) {
@@ -96,43 +93,41 @@ async function rejectPropertyListing(propId) {
   if (!reason) return;
 
   try {
-    if (typeof apiChangePropertyStatus === 'function') {
-      await apiChangePropertyStatus(propId, 'HIDDEN');
+    if (typeof apiModerateProperty === 'function') {
+      await apiModerateProperty(propId, 'REJECTED');
     }
+    const statusEl = document.getElementById(`status-${propId}`);
+    const btnApprove = document.getElementById(`btn-approve-${propId}`);
+    const btnReject = document.getElementById(`btn-reject-${propId}`);
+
+    if (statusEl) {
+      statusEl.className = 'status-pill danger';
+      statusEl.innerHTML = '<span class="dot red"></span> Bị từ chối';
+    }
+
+    if (btnApprove) btnApprove.style.display = 'inline-block';
+    if (btnReject) btnReject.style.display = 'none';
+    alert(`Đã từ chối bài đăng. Trạng thái đã được cập nhật trên hệ thống.`);
   } catch (e) {
-    console.warn('API call error:', e);
+    alert('Lỗi từ chối bài đăng: ' + (e.message || 'Không thể kết nối máy chủ.'));
   }
-
-  const statusEl = document.getElementById(`status-${propId}`);
-  const btnApprove = document.getElementById(`btn-approve-${propId}`);
-  const btnReject = document.getElementById(`btn-reject-${propId}`);
-
-  if (statusEl) {
-    statusEl.className = 'status-pill danger';
-    statusEl.innerHTML = '<span class="dot red"></span> Bị từ chối';
-  }
-
-  if (btnApprove) btnApprove.style.display = 'inline-block';
-  if (btnReject) btnReject.style.display = 'none';
-
-  localStorage.setItem(`admin_prop_status_${propId}`, 'REJECTED');
-  alert(`Đã từ chối bài đăng với lý do: "${reason}". Đã cập nhật trạng thái trong hệ thống.`);
 }
 
 async function toggleListingStatus(propId) {
   const statusEl = document.getElementById(`status-${propId}`);
   const btnToggle = document.getElementById(`btn-toggle-${propId}`) || document.getElementById(`btn-reject-${propId}`);
+  const isCurrentlyAvailable = statusEl?.textContent?.includes('Đã duyệt');
+  const targetStatus = isCurrentlyAvailable ? 'HIDDEN' : 'AVAILABLE';
 
-  const currentStatus = localStorage.getItem(`admin_prop_status_${propId}`) || 'APPROVED';
+  if (isCurrentlyAvailable && !confirm('Bạn có chắc chắn muốn tạm gỡ bài đăng này khỏi sàn giao dịch?')) {
+    return;
+  }
 
-  if (currentStatus === 'APPROVED') {
-    if (confirm('Bạn có chắc chắn muốn tạm gỡ bài đăng này khỏi sàn giao dịch?')) {
-      try {
-        if (typeof apiChangePropertyStatus === 'function') {
-          await apiChangePropertyStatus(propId, 'HIDDEN');
-        }
-      } catch (e) {}
-
+  try {
+    if (typeof apiModerateProperty === 'function') {
+      await apiModerateProperty(propId, targetStatus);
+    }
+    if (targetStatus === 'HIDDEN') {
       if (statusEl) {
         statusEl.className = 'status-pill danger';
         statusEl.innerHTML = '<span class="dot red"></span> Đã gỡ';
@@ -143,28 +138,22 @@ async function toggleListingStatus(propId) {
         btnToggle.style.color = '#ffffff';
         btnToggle.style.border = 'none';
       }
-      localStorage.setItem(`admin_prop_status_${propId}`, 'HIDDEN');
       alert('Đã tạm gỡ bài đăng khỏi sàn giao dịch thành công.');
-    }
-  } else {
-    try {
-      if (typeof apiChangePropertyStatus === 'function') {
-        await apiChangePropertyStatus(propId, 'AVAILABLE');
+    } else {
+      if (statusEl) {
+        statusEl.className = 'status-pill success';
+        statusEl.innerHTML = '<span class="dot green"></span> Đã duyệt';
       }
-    } catch (e) {}
-
-    if (statusEl) {
-      statusEl.className = 'status-pill success';
-      statusEl.innerHTML = '<span class="dot green"></span> Đã duyệt';
+      if (btnToggle) {
+        btnToggle.textContent = 'Gỡ tin';
+        btnToggle.style.background = '#f1f5f9';
+        btnToggle.style.color = '#475569';
+        btnToggle.style.border = '1px solid #cbd5e1';
+      }
+      alert('Đã khôi phục bài đăng bán đất thành công.');
     }
-    if (btnToggle) {
-      btnToggle.textContent = 'Gỡ tin';
-      btnToggle.style.background = '#f1f5f9';
-      btnToggle.style.color = '#475569';
-      btnToggle.style.border = '1px solid #cbd5e1';
-    }
-    localStorage.setItem(`admin_prop_status_${propId}`, 'APPROVED');
-    alert('Đã khôi phục bài đăng bán đất thành công.');
+  } catch (e) {
+    alert('Lỗi cập nhật trạng thái tin đăng: ' + (e.message || 'Không thể kết nối máy chủ.'));
   }
 }
 

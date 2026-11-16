@@ -1,20 +1,29 @@
 /**
  * LANDVISTA - CENTRAL API CONNECTOR & DATA ADAPTER
- * Connects Frontend directly to Spring Boot Backend (API Gateway & Microservices)
+ * Connects Frontend directly to Spring Boot Backend via API Gateway & Microservices
  */
 
 const API_CONFIG = {
   GATEWAY_URL: 'http://localhost:8080/api',
   DIRECT_PORTS: {
     auth: 'http://localhost:8081/api',
+    identity: 'http://localhost:8081/api',
     profile: 'http://localhost:8082/api',
     profiles: 'http://localhost:8082/api',
+    verifications: 'http://localhost:8082/api',
+    'saved-properties': 'http://localhost:8082/api',
+    reviews: 'http://localhost:8082/api',
+    uploads: 'http://localhost:8082/api',
     property: 'http://localhost:8083/api',
     properties: 'http://localhost:8083/api',
     demand: 'http://localhost:8084/api',
     demands: 'http://localhost:8084/api',
     booking: 'http://localhost:8085/api',
-    bookings: 'http://localhost:8085/api'
+    bookings: 'http://localhost:8085/api',
+    payment: 'http://localhost:8086/api',
+    payments: 'http://localhost:8086/api',
+    notification: 'http://localhost:8087/api',
+    notifications: 'http://localhost:8087/api'
   }
 };
 
@@ -24,7 +33,7 @@ const API_CONFIG = {
 async function apiFetch(domain, endpoint, options = {}) {
   const token = localStorage.getItem('landvista_token');
   const headers = {
-    'Content-Type': 'application/json',
+    ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
     ...(options.headers || {})
   };
@@ -34,31 +43,35 @@ async function apiFetch(domain, endpoint, options = {}) {
     headers
   };
 
-  // 1. Try through API Gateway (Port 8080) with 800ms fast-timeout
+  const cleanEndpoint = String(endpoint || '').startsWith('/') ? endpoint : (endpoint ? '/' + endpoint : '');
+
+  // 1. Primary: Try through unified API Gateway (Port 8080)
   try {
-    const gatewayUrl = `${API_CONFIG.GATEWAY_URL}/${domain}${endpoint}`;
+    const gatewayUrl = `${API_CONFIG.GATEWAY_URL}/${domain}${cleanEndpoint}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 800);
+    const timer = setTimeout(() => controller.abort(), 4000);
     const res = await fetch(gatewayUrl, { ...reqOptions, signal: controller.signal });
     clearTimeout(timer);
     if (res.ok) {
-      return await res.json();
+      const text = await res.text();
+      try { return JSON.parse(text); } catch (_) { return text; }
     }
   } catch (err) {
     // Gateway is offline or timed out, fallback to direct service port
   }
 
-  // 2. Direct Service Fallback (e.g. Property Service on 8083)
+  // 2. Direct Service Fallback (e.g. Property Service on 8083, Profile on 8082)
   const directBase = API_CONFIG.DIRECT_PORTS[domain];
   if (directBase) {
     try {
-      const directUrl = `${directBase}/${domain}${endpoint}`;
+      const directUrl = `${directBase}/${domain}${cleanEndpoint}`;
       const res = await fetch(directUrl, reqOptions);
       if (res.ok) {
-        return await res.json();
+        const text = await res.text();
+        try { return JSON.parse(text); } catch (_) { return text; }
       }
     } catch (err) {
-      console.warn(`[API] Failed to fetch from direct service ${directBase}/${domain}${endpoint}:`, err);
+      console.warn(`[API] Failed to fetch from direct service ${directBase}/${domain}${cleanEndpoint}:`, err);
     }
   }
 
@@ -96,116 +109,6 @@ async function apiGetPropertyDetail(id) {
   return await apiFetch('properties', `/${id}`);
 }
 
-/** Publish once: an upload must not inherit the read API's short timeout/retry. */
-async function apiCreateProperty(property, images, documents, accountId) {
-  const base = API_CONFIG.DIRECT_PORTS.properties + '/properties';
-  const probe = new AbortController();
-  const timer = setTimeout(() => probe.abort(), 2000);
-  try {
-    const response = await fetch(base + '?page=0&size=1', { signal: probe.signal });
-    if (!response.ok) throw new Error('Máy chủ chưa sẵn sàng nhận bài đăng. Vui lòng thử lại.');
-  } catch (error) {
-    if (error.name === 'AbortError' || error instanceof TypeError) return null;
-    throw error;
-  } finally { clearTimeout(timer); }
-
-  const form = new FormData();
-  ['title','propertyType','pricingMethod','price','priceType','area','frontageWidth','direction','city','district','ward','street','description'].forEach(key => {
-    if (property[key] != null) form.append(key, property[key]);
-  });
-  images.forEach(file => form.append('images', file, file.name));
-  documents.forEach(file => form.append('documents', file, file.name));
-  const token = localStorage.getItem('landvista_token');
-  let response;
-  try {
-    response = await fetch(base, {
-      method: 'POST',
-      headers: { 'X-Account-Id': accountId, ...(token ? {Authorization: `Bearer ${token}`} : {}) },
-      body: form
-    });
-  } catch (_) {
-    throw new Error('Mất kết nối khi gửi bài. Hãy kiểm tra hồ sơ trước khi thử lại để tránh đăng trùng.');
-  }
-  if (!response.ok) throw new Error((await response.text()) || 'Không thể lưu bài đăng và tệp đính kèm.');
-  return await response.json();
-}
-
-/**
- * DATABASE SEED ACCOUNTS MAPPING (Synchronized with MySQL Docker Database)
- */
-const DATABASE_ACCOUNTS = {
-  'admin@landvista.com': {
-    id: 'acc-admin-01',
-    profileId: 'prof-admin-01',
-    email: 'admin@landvista.com',
-    name: 'Quản Trị Viên Hệ Thống',
-    phone: '0901 000 001',
-    role: 'ADMIN',
-    status: 'ACTIVE',
-    kycStatus: 'VERIFIED',
-    accountTier: 'ENTERPRISE',
-    avatar: 'pictures/profile/user-avatar.png',
-    redirectUrl: 'admin.html'
-  },
-  'minhanh.nguyen@gmail.com': {
-    id: 'acc-seller-01',
-    profileId: 'prof-seller-01',
-    email: 'minhanh.nguyen@gmail.com',
-    name: 'Nguyễn Thị Minh Anh (Chủ đất Đà Nẵng)',
-    phone: '0905 123 456',
-    role: 'SELLER',
-    status: 'ACTIVE',
-    kycStatus: 'APPROVED',
-    accountTier: 'VIP_PRO',
-    avatar: 'pictures/profile/user-avatar.png',
-    redirectUrl: 'profile.html'
-  },
-  'nguyenvana@gmail.com': {
-    id: 'acc-seller-01',
-    profileId: 'prof-seller-01',
-    email: 'minhanh.nguyen@gmail.com',
-    name: 'Nguyễn Thị Minh Anh (Chủ đất Đà Nẵng)',
-    phone: '0905 123 456',
-    role: 'SELLER',
-    status: 'ACTIVE',
-    kycStatus: 'APPROVED',
-    accountTier: 'VIP_PRO',
-    avatar: 'pictures/profile/user-avatar.png',
-    redirectUrl: 'profile.html'
-  },
-  'tranthib@gmail.com': {
-    id: 'acc-seller-02',
-    profileId: 'prof-seller-02',
-    email: 'tranthib@gmail.com',
-    name: 'Trần Thị Bình',
-    phone: '0903 000 003',
-    role: 'SELLER',
-    status: 'ACTIVE',
-    kycStatus: 'PENDING',
-    accountTier: 'FREE',
-    avatar: 'pictures/profile/user-avatar.png',
-    redirectUrl: 'profile.html'
-  },
-  'lequanc@gmail.com': {
-    id: 'acc-buyer-01',
-    profileId: 'prof-buyer-01',
-    email: 'lequanc@gmail.com',
-    name: 'Lê Quan Cường (Nhà Đầu Tư)',
-    phone: '0904 000 004',
-    role: 'BUYER',
-    status: 'ACTIVE',
-    kycStatus: 'UNVERIFIED',
-    accountTier: 'FREE',
-    avatar: 'pictures/profile/user-avatar.png',
-    redirectUrl: 'profile.html'
-  }
-};
-
-/**
- * Smart Login API
- */
-async function apiLogin(email,password) { return workflowRequest('identity','auth/login',{method:'POST',body:JSON.stringify({loginIdentifier:email,password})}); }
-
 /**
  * API: Filter properties with criteria
  */
@@ -215,39 +118,95 @@ async function apiFilterProperties(params = {}) {
 }
 
 /**
+ * API: Create property listing with multipart upload
+ */
+async function apiCreateProperty(property, images, documents, accountId) {
+  const form = new FormData();
+  ['title','propertyType','pricingMethod','price','priceType','area','frontageWidth','direction','city','district','ward','street','description'].forEach(key => {
+    if (property[key] != null) form.append(key, property[key]);
+  });
+  (images || []).forEach(file => form.append('images', file, file.name));
+  (documents || []).forEach(file => form.append('documents', file, file.name));
+  
+  const token = localStorage.getItem('landvista_token');
+  const headers = {
+    'X-Account-Id': accountId,
+    ...(token ? { Authorization: `Bearer ${token}` } : {})
+  };
+
+  let response;
+  try {
+    response = await fetch('http://localhost:8080/api/properties', {
+      method: 'POST',
+      headers,
+      body: form
+    });
+  } catch (_) {
+    // Fallback to direct property service
+    response = await fetch('http://localhost:8083/api/properties', {
+      method: 'POST',
+      headers,
+      body: form
+    });
+  }
+  if (!response.ok) throw new Error((await response.text()) || 'Không thể lưu bài đăng và tệp đính kèm.');
+  return await response.json();
+}
+
+/**
  * API: Profile Service Operations
  */
 async function apiGetProfile(accountId) {
-  return await apiFetch('profiles', `/${accountId}`);
+  return await apiFetch('profiles', `/account/${encodeURIComponent(accountId)}`);
+}
+
+async function apiGetProfileById(profileId) {
+  return await apiFetch('profiles', `/${encodeURIComponent(profileId)}`);
 }
 
 async function apiUpdateProfile(accountId, profileData) {
-  return await apiFetch('profiles', `/${accountId}`, {
+  return await apiFetch('profiles', `/account/${encodeURIComponent(accountId)}`, {
     method: 'PUT',
     body: JSON.stringify(profileData)
   });
 }
 
 async function apiSubmitKyc(formData) {
-  return await apiFetch('profiles', '/seller-verification', {
+  return await apiFetch('verifications', '', {
     method: 'POST',
     body: JSON.stringify(formData)
   });
 }
 
-async function apiGetSavedProperties() {
-  return await apiFetch('profiles', '/saved-properties');
+async function apiGetSavedProperties(profileId) {
+  if (!profileId) {
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    profileId = user?.profileId;
+  }
+  if (!profileId) return [];
+  const res = await apiFetch('saved-properties', `/profile/${encodeURIComponent(profileId)}`);
+  return res || [];
 }
 
-async function apiSaveProperty(propertyId) {
-  return await apiFetch('profiles', '/saved-properties', {
+async function apiSaveProperty(propertyId, profileId) {
+  if (!profileId) {
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    profileId = user?.profileId;
+  }
+  if (!profileId) return null;
+  return await apiFetch('saved-properties', '', {
     method: 'POST',
-    body: JSON.stringify({ propertyId })
+    body: JSON.stringify({ profileId, propertyId })
   });
 }
 
-async function apiDeleteSavedProperty(propertyId) {
-  return await apiFetch('profiles', `/saved-properties/${propertyId}`, {
+async function apiDeleteSavedProperty(propertyId, profileId) {
+  if (!profileId) {
+    const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    profileId = user?.profileId;
+  }
+  if (!profileId) return null;
+  return await apiFetch('saved-properties', `?profileId=${encodeURIComponent(profileId)}&propertyId=${encodeURIComponent(propertyId)}`, {
     method: 'DELETE'
   });
 }
@@ -256,10 +215,17 @@ async function apiDeleteSavedProperty(propertyId) {
  * API: Demand Service Operations
  */
 async function apiGetDemands(params = {}, size = 10) {
- const options=typeof params==='number'?{page:params,size}:params;
- return workflowRequest('demand','demands?'+new URLSearchParams(options));
+  const options = typeof params === 'number' ? { page: params, size } : params;
+  const query = new URLSearchParams(options).toString();
+  return await apiFetch('demands', query ? `?${query}` : '');
 }
-async function apiCreateDemand(data) { return workflowRequest('demand','demands',{method:'POST',body:JSON.stringify(data)}); }
+
+async function apiCreateDemand(data) {
+  return await apiFetch('demands', '', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  });
+}
 
 async function apiSubmitProposal(demandId, proposalData) {
   return await apiFetch('demands', `/${demandId}/proposals`, {
@@ -271,26 +237,38 @@ async function apiSubmitProposal(demandId, proposalData) {
 /**
  * API: Booking Service Operations
  */
-async function apiCreateBooking(bookingData) {
-  return await apiFetch('bookings', '', {
+async function apiCreateBooking(bookingData, accountId, profileId) {
+  const headers = {};
+  if (accountId) headers['X-Account-Id'] = accountId;
+  const query = profileId ? `?profileId=${encodeURIComponent(profileId)}` : '';
+  return await apiFetch('bookings', query, {
     method: 'POST',
+    headers,
     body: JSON.stringify(bookingData)
   });
 }
 
-async function apiGetMyBookings() {
-  return await apiFetch('bookings', '/my');
+async function apiGetMyBookings(accountId, profileId, role = null, status = null) {
+  const params = new URLSearchParams();
+  if (profileId) params.append('profileId', profileId);
+  if (role) params.append('role', role);
+  if (status) params.append('status', status);
+  const headers = accountId ? { 'X-Account-Id': accountId } : {};
+  return await apiFetch('bookings', `/my-bookings?${params.toString()}`, { headers });
 }
 
-async function apiUpdateBookingStatus(bookingId, status) {
-  return await apiFetch('bookings', `/${bookingId}/status`, {
+async function apiUpdateBookingStatus(bookingId, status, accountId, profileId) {
+  const headers = accountId ? { 'X-Account-Id': accountId } : {};
+  const query = profileId ? `?profileId=${encodeURIComponent(profileId)}` : '';
+  return await apiFetch('bookings', `/${bookingId}/status${query}`, {
     method: 'PATCH',
+    headers,
     body: JSON.stringify({ status })
   });
 }
 
 /**
- * API: Property Moderation Operations
+ * API: Property Moderation Operations (Admin)
  */
 async function apiApproveProperty(propertyId) {
   return await apiFetch('properties', `/${propertyId}/approve`, {
@@ -298,19 +276,33 @@ async function apiApproveProperty(propertyId) {
   });
 }
 
-async function apiChangePropertyStatus(propertyId, status) {
-  return await apiFetch('properties', `/${propertyId}/status?status=${status}`, {
-    method: 'PATCH'
-  });
+async function apiModerateProperty(id, status) {
+  const token = localStorage.getItem('landvista_token');
+  const headers = token ? { Authorization: 'Bearer ' + token } : {};
+  let res;
+  try {
+    res = await fetch(`http://localhost:8080/api/properties/${encodeURIComponent(id)}/moderation?status=${encodeURIComponent(status)}`, {
+      method: 'PATCH',
+      headers
+    });
+  } catch (_) {
+    res = await fetch(`http://localhost:8083/api/properties/${encodeURIComponent(id)}/moderation?status=${encodeURIComponent(status)}`, {
+      method: 'PATCH',
+      headers
+    });
+  }
+  if (!res.ok) throw new Error((await res.text()) || 'Không cập nhật được trạng thái trên máy chủ.');
+  return res.json();
 }
 
-
-// Moderation writes are sent once; errors must not become local successes.
-async function apiModerateProperty(id, status) {
- const token=localStorage.getItem('landvista_token');
- const response=await fetch(API_CONFIG.DIRECT_PORTS.properties + '/properties/' + encodeURIComponent(id) + '/moderation?status=' + encodeURIComponent(status), {
-   method:'PATCH', headers:token ? {Authorization:'Bearer ' + token} : {}
- });
- if (!response.ok) throw new Error((await response.text()) || 'Không cập nhật được trạng thái trên máy chủ.');
- return response.json();
+async function apiChangePropertyStatus(propertyId, status, accountId) {
+  const token = localStorage.getItem('landvista_token');
+  const headers = {
+    ...(accountId ? { 'X-Account-Id': accountId } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {})
+  };
+  return await apiFetch('properties', `/${propertyId}/status?status=${status}`, {
+    method: 'PATCH',
+    headers
+  });
 }

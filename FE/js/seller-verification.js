@@ -1,53 +1,13 @@
 /* ========================================================
    LANDVISTA - SELLER VERIFICATION SCRIPT
+   Connected to Profile Service via API Gateway
    ======================================================== */
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   initImageUploads();
-  initExistingStatus();
   initFormSubmission();
+  await loadSubmittedVerification();
 });
-
-function initExistingStatus() {
-  const currentStatus = localStorage.getItem('sellerKycStatus');
-  const savedCccd = null;
-  if (savedCccd) {
-    const cccdInput = document.getElementById('cccdNumberInput');
-    if (cccdInput) cccdInput.value = savedCccd;
-  }
-
-  const badge = document.querySelector('.verify-badge');
-  const hintText = document.getElementById('conditionHintText');
-  const btnSubmit = document.getElementById('btnSubmitVerification');
-
-  if (currentStatus === 'PENDING') {
-    if (badge) {
-      badge.innerText = 'Trạng thái: Đang chờ duyệt';
-      badge.style.background = '#FEF3C7';
-      badge.style.color = '#B45309';
-      badge.style.borderColor = '#F59E0B';
-    }
-    if (hintText) {
-      hintText.innerText = 'Hồ sơ đã gửi và đang chờ Admin duyệt. Bạn có thể gửi lại ảnh nếu cần cập nhật.';
-      hintText.style.color = '#D97706';
-    }
-  } else if (currentStatus === 'APPROVED' || currentStatus === 'VERIFIED') {
-    if (badge) {
-      badge.innerText = 'Trạng thái: Đã duyệt người bán ✓';
-      badge.style.background = '#DCFCE7';
-      badge.style.color = '#15803D';
-      badge.style.borderColor = '#86EFAC';
-    }
-    if (hintText) {
-      hintText.innerText = 'Tài khoản của bạn đã có quyền đăng bài bán đất trên LandVista.';
-      hintText.style.color = '#15803D';
-    }
-    if (btnSubmit) {
-      const span = btnSubmit.querySelector('span');
-      if (span) span.innerText = 'Cập nhật lại hồ sơ';
-    }
-  }
-}
 
 let uploadedState = {
   face: null,
@@ -178,7 +138,6 @@ function updateProgressUI() {
 function checkSubmitEligibility() {
   const btnSubmit = document.getElementById('btnSubmitVerification');
   const hintText = document.getElementById('conditionHintText');
-  const cccdInput = document.getElementById('cccdNumberInput');
 
   const hasBothSides = Boolean(uploadedState.face && uploadedState.front && uploadedState.back);
 
@@ -193,41 +152,127 @@ function checkSubmitEligibility() {
     btnSubmit.disabled = true;
     btnSubmit.classList.remove('ready');
     if (hintText) {
-      hintText.innerText = 'Cần ảnh chân dung và đủ ảnh hai mặt để gửi xác thực.';
+      hintText.innerText = 'Cần ảnh chân dung và đủ ảnh hai mặt CCCD để gửi xác thực.';
       hintText.style.color = 'var(--text-muted)';
     }
   }
 }
 
-
 function initFormSubmission() {
- const form=document.getElementById('sellerVerificationForm');
- form?.addEventListener('submit',async event=>{
-  event.preventDefault();if(form.dataset.busy)return;
-  const number=document.getElementById('cccdNumberInput').value.trim();
-  if(!/^[0-9]{12}$/.test(number)||!uploadedState.face||!uploadedState.front||!uploadedState.back){alert('Cần số CCCD 12 chữ số, ảnh chân dung và ảnh đầy đủ hai mặt.');return;}
-  const button=document.getElementById('btnSubmitVerification');form.dataset.busy='true';button.disabled=true;
-  try{
-   const user=await refreshWorkflowSession();
-   const upload=async file=>{const body=new FormData();body.append('file',file);return workflowRequest('profile','uploads/image',{method:'POST',body});};
-   const front=await upload(uploadedState.front),back=await upload(uploadedState.back),selfie=uploadedState.face?await upload(uploadedState.face):null;
-   await workflowRequest('profile','verifications',{method:'POST',body:JSON.stringify({profileId:user.profileId,idCardNumber:number,idCardFrontUrl:front,idCardBackUrl:back,selfieUrl:selfie})});
-   await refreshWorkflowSession();initExistingStatus();alert('Hồ sơ đã được lưu và gửi đến admin để xét duyệt.');
-  }catch(error){alert(error.message);}finally{delete form.dataset.busy;button.disabled=false;}
- });
+  const form = document.getElementById('sellerVerificationForm');
+  form?.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (form.dataset.busy) return;
+
+    const number = document.getElementById('cccdNumberInput').value.trim();
+    if (!/^[0-9]{12}$/.test(number) || !uploadedState.face || !uploadedState.front || !uploadedState.back) {
+      alert('Cần số CCCD 12 chữ số, ảnh chân dung và ảnh đầy đủ hai mặt.');
+      return;
+    }
+
+    const button = document.getElementById('btnSubmitVerification');
+    form.dataset.busy = 'true';
+    button.disabled = true;
+
+    try {
+      const user = await refreshWorkflowSession();
+      const upload = async file => {
+        const body = new FormData();
+        body.append('file', file);
+        return workflowRequest('profile', 'uploads/image', { method: 'POST', body });
+      };
+
+      const front = await upload(uploadedState.front);
+      const back = await upload(uploadedState.back);
+      const selfie = uploadedState.face ? await upload(uploadedState.face) : null;
+
+      await workflowRequest('profile', 'verifications', {
+        method: 'POST',
+        body: JSON.stringify({
+          profileId: user.profileId,
+          idCardNumber: number,
+          idCardFrontUrl: front,
+          idCardBackUrl: back,
+          selfieUrl: selfie
+        })
+      });
+
+      await refreshWorkflowSession();
+      await loadSubmittedVerification();
+      alert('Hồ sơ đã được lưu và gửi đến Admin để xét duyệt thành công!');
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      delete form.dataset.busy;
+      button.disabled = false;
+    }
+  });
 }
-window.addEventListener('account-refreshed',initExistingStatus);
 
 async function loadSubmittedVerification() {
- const user=typeof getAuthUser==='function'?getAuthUser():null;if(!user?.profileId)return;
- try{
-  const request=await workflowRequest('profile','verifications/profile/'+encodeURIComponent(user.profileId));
-  const input=document.getElementById('cccdNumberInput');if(input)input.value=request.idCardNumber;
-  const hint=document.getElementById('conditionHintText');
-  if(request.status==='REJECTED'&&hint)hint.textContent='Hồ sơ bị từ chối: '+(request.adminFeedback||'Vui lòng bổ sung hồ sơ.');
-  if(['PENDING','APPROVED'].includes(request.status)){
-   const button=document.getElementById('btnSubmitVerification');if(button){button.disabled=true;button.textContent=request.status==='PENDING'?'Hồ sơ đang chờ xét duyệt':'Đã được cấp quyền người bán';}
+  const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+  if (!user?.profileId) return;
+
+  const badge = document.querySelector('.verify-badge');
+  const hint = document.getElementById('conditionHintText');
+  const button = document.getElementById('btnSubmitVerification');
+  const input = document.getElementById('cccdNumberInput');
+
+  try {
+    const request = await workflowRequest('profile', 'verifications/profile/' + encodeURIComponent(user.profileId));
+    if (!request || !request.status) return;
+
+    if (input && request.idCardNumber) {
+      input.value = request.idCardNumber;
+    }
+
+    if (request.status === 'PENDING') {
+      if (badge) {
+        badge.innerText = 'Trạng thái: Đang chờ duyệt';
+        badge.style.background = '#FEF3C7';
+        badge.style.color = '#B45309';
+        badge.style.borderColor = '#F59E0B';
+      }
+      if (hint) {
+        hint.innerText = 'Hồ sơ đã gửi và đang chờ Admin duyệt. Bạn có thể gửi lại ảnh nếu cần cập nhật.';
+        hint.style.color = '#D97706';
+      }
+      if (button) {
+        button.disabled = true;
+        const span = button.querySelector('span');
+        if (span) span.innerText = 'Hồ sơ đang chờ xét duyệt';
+      }
+    } else if (request.status === 'APPROVED' || request.status === 'VERIFIED') {
+      if (badge) {
+        badge.innerText = 'Trạng thái: Đã duyệt người bán ✓';
+        badge.style.background = '#DCFCE7';
+        badge.style.color = '#15803D';
+        badge.style.borderColor = '#86EFAC';
+      }
+      if (hint) {
+        hint.innerText = 'Tài khoản của bạn đã có quyền đăng bài bán đất trên LandVista.';
+        hint.style.color = '#15803D';
+      }
+      if (button) {
+        button.disabled = true;
+        const span = button.querySelector('span');
+        if (span) span.innerText = 'Đã được cấp quyền người bán';
+      }
+    } else if (request.status === 'REJECTED') {
+      if (badge) {
+        badge.innerText = 'Trạng thái: Bị từ chối';
+        badge.style.background = '#FEE2E2';
+        badge.style.color = '#B91C1C';
+        badge.style.borderColor = '#FCA5A5';
+      }
+      if (hint) {
+        hint.innerText = 'Hồ sơ bị từ chối: ' + (request.adminFeedback || 'Vui lòng bổ sung hồ sơ chuẩn xác.');
+        hint.style.color = '#B91C1C';
+      }
+    }
+  } catch (error) {
+    // No verification submission exists yet
   }
- }catch(error){/* No submission exists for a new account. */}
 }
-window.addEventListener('account-refreshed',loadSubmittedVerification);
+
+window.addEventListener('account-refreshed', loadSubmittedVerification);

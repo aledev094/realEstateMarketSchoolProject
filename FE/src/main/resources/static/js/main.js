@@ -2,30 +2,13 @@
 document.addEventListener('DOMContentLoaded', function () {
   console.log('LandVista Marketplace Frontend initialized.');
   loadRealPropertiesFromBackend();
+  loadMarketplaceStatistics();
 
   // 1. Navigation / Logo Click -> Always ensure at home
   const logoElements = document.querySelectorAll('.logo-group, .btn-home');
   logoElements.forEach(el => {
     el.addEventListener('click', function (e) {
       console.log('Navigating to LandVista Marketplace Home');
-    });
-  });
-
-  // 2. Favorite button toggle
-  const favButtons = document.querySelectorAll('.card-fav-btn');
-  favButtons.forEach(btn => {
-    btn.addEventListener('click', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      this.classList.toggle('active');
-      const icon = this.querySelector('svg');
-      if (this.classList.contains('active')) {
-        icon.setAttribute('fill', '#ef4444');
-        icon.setAttribute('stroke', '#ef4444');
-      } else {
-        icon.setAttribute('fill', 'none');
-        icon.setAttribute('stroke', 'currentColor');
-      }
     });
   });
 
@@ -58,7 +41,6 @@ document.addEventListener('DOMContentLoaded', function () {
       if (searchTypeSelect) {
         searchTypeSelect.value = selectedType;
       }
-      console.log('Selected Land/Property Type:', selectedType);
     });
   });
 
@@ -75,41 +57,33 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  // 4. Search Filter Action
+  // 4. Search Filter Action -> Chuyển hướng sang search.html với các tham số tìm kiếm
   const searchForm = document.getElementById('searchPropertiesForm');
   if (searchForm) {
     searchForm.addEventListener('submit', function (e) {
       e.preventDefault();
-      const location = document.getElementById('searchLocation').value;
-      const type = document.getElementById('searchType').value;
-      const price = document.getElementById('searchPrice').value;
+      const location = document.getElementById('searchLocation')?.value?.trim() || '';
+      const type = document.getElementById('searchType')?.value || 'all';
+      const price = document.getElementById('searchPrice')?.value || 'all';
 
-      console.log('Searching properties:', { location, type, price });
-      
-      // Smooth scroll down to featured section
-      const featured = document.getElementById('featured-section');
-      if (featured) {
-        featured.scrollIntoView({ behavior: 'smooth' });
-      }
+      const params = new URLSearchParams();
+      if (location) params.append('location', location);
+      if (type && type !== 'all') params.append('type', type);
+      if (price && price !== 'all') params.append('price', price);
+
+      window.location.href = `search.html?${params.toString()}`;
     });
   }
 
-  // 5. Header quick search
+  // 5. Header quick search -> Chuyển hướng sang search.html khi ấn Enter
   const headerSearch = document.getElementById('headerSearchInput');
   if (headerSearch) {
     headerSearch.addEventListener('keyup', function (e) {
       if (e.key === 'Enter') {
-        const query = this.value.trim().toLowerCase();
-        console.log('Search query:', query);
-        const cards = document.querySelectorAll('.property-card');
-        cards.forEach(card => {
-          const text = card.textContent.toLowerCase();
-          if (text.includes(query) || query === '') {
-            card.style.display = 'flex';
-          } else {
-            card.style.display = 'none';
-          }
-        });
+        const query = this.value.trim();
+        if (query) {
+          window.location.href = `search.html?keyword=${encodeURIComponent(query)}`;
+        }
       }
     });
   }
@@ -119,7 +93,6 @@ document.addEventListener('DOMContentLoaded', function () {
   if (demandBtn) {
     demandBtn.addEventListener('click', function (e) {
       e.preventDefault();
-      // Yêu cầu đăng nhập nếu chưa có tài khoản
       if (typeof requireAuth === 'function') {
         if (!requireAuth('index.html')) return;
       } else {
@@ -133,8 +106,8 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  // 8. User Avatar click handler -> Chuyển sang login nếu chưa đăng nhập
-  const avatarBtns = document.querySelectorAll('.user-avatar-btn');
+  // 8. User Avatar / Header Button handler
+  const avatarBtns = document.querySelectorAll('.header-user-btn, .user-avatar-btn');
   avatarBtns.forEach(btn => {
     btn.addEventListener('click', function (e) {
       const isLogged = typeof isAuthenticated === 'function' ? isAuthenticated() : !!localStorage.getItem('landvista_currentUser');
@@ -151,21 +124,115 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 // ========================================================
-// 9. Load Real Properties & Demands from Database & Storage
+// 9. Load Real Properties & Demands from Database
 // ========================================================
-async function loadRealPropertiesFromBackend(){
- const grid=document.querySelector('.properties-grid');if(!grid)return;grid.textContent='Đang tải bài đăng…';
- const results=await Promise.allSettled([workflowRequest('property','properties/filter?status=AVAILABLE&page=0&size=30'),workflowRequest('demand','demands?status=ACTIVE&page=0&size=30')]);
- const serverSales=results[0].status==='fulfilled'?results[0].value.content||[]:[];
- const demands=results[1].status==='fulfilled'?results[1].value.content||[]:[];
- let local=[];try{local=JSON.parse(localStorage.getItem('landvista_custom_properties')||'[]').filter(p=>p.storage!=='server'&&['AVAILABLE','APPROVED'].includes(p.status));}catch(_){}
- const sales=[...new Map([...local,...serverSales].map(p=>[p.id,p])).values()];
- const blocks=[];for(let index=0;index<Math.max(sales.length,demands.length);index++){if(sales[index])blocks.push(renderSaleCardHtml(sales[index]));if(demands[index])blocks.push(renderDemandCardHtml(demands[index]));}
- grid.innerHTML=blocks.join('');if(!blocks.length)grid.textContent=results.some(r=>r.status==='rejected')?'Không tải được bài đăng. Vui lòng thử lại.':'Chưa có bài đăng.';
- let notice=document.getElementById('feedLoadNotice');if(!notice){notice=document.createElement('p');notice.id='feedLoadNotice';notice.setAttribute('role','status');grid.before(notice);}notice.textContent=results.some(r=>r.status==='rejected')?'Một phần bài đăng chưa tải được. Hãy thử tải lại trang.':'';
- hydrateListingOwners(grid);
- grid.querySelectorAll('.card-fav-btn').forEach(button=>button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();if(typeof requireAuth==='function'&&!requireAuth(location.href))return;button.classList.toggle('active');}));
- const select=document.getElementById('propertyCategorySelect');if(select){const category=new URLSearchParams(location.search).get('category');if(['all','sale','demand'].includes(category))select.value=category;select.dispatchEvent(new Event('change'));}
+async function loadRealPropertiesFromBackend() {
+  const grid = document.querySelector('.properties-grid');
+  if (!grid) return;
+  grid.innerHTML = `
+    <div class="loading-spinner-box" style="grid-column: 1 / -1; text-align: center; padding: 48px 0;">
+      <div class="spinner" style="margin: 0 auto 16px;"></div>
+      <p style="color: var(--text-muted, #64748b); font-size: 15px;">Đang tải bài đăng từ hệ thống…</p>
+    </div>
+  `;
+
+  // Fetch from unified API Gateway (Port 8080)
+  const results = await Promise.allSettled([
+    workflowRequest('property', 'properties/filter?status=AVAILABLE&page=0&size=30'),
+    workflowRequest('demand', 'demands?status=ACTIVE&page=0&size=30')
+  ]);
+
+  const sales = results[0].status === 'fulfilled' ? (results[0].value?.content || results[0].value || []) : [];
+  const demands = results[1].status === 'fulfilled' ? (results[1].value?.content || results[1].value || []) : [];
+
+  const blocks = [];
+  const maxItems = Math.max(sales.length, demands.length);
+  for (let index = 0; index < maxItems; index++) {
+    if (sales[index]) blocks.push(renderSaleCardHtml(sales[index]));
+    if (demands[index]) blocks.push(renderDemandCardHtml(demands[index]));
+  }
+
+  if (blocks.length > 0) {
+    grid.innerHTML = blocks.join('');
+  } else {
+    grid.innerHTML = `
+      <div style="grid-column: 1/-1; text-align: center; padding: 48px; background: #fff; border-radius: 12px; border: 1px dashed #cbd5e1;">
+        <h3 style="margin: 0 0 8px; font-size: 17px; color: #0f172a;">${results.some(r => r.status === 'rejected') ? 'Không kết nối được máy chủ' : 'Chưa có bài đăng nào'}</h3>
+        <p style="margin: 0; font-size: 13.5px; color: #64748b;">${results.some(r => r.status === 'rejected') ? 'Vui lòng kiểm tra lại dịch vụ Backend.' : 'Hãy là người đầu tiên đăng tin trên sàn LandVista!'}</p>
+      </div>
+    `;
+  }
+
+  hydrateListingOwners(grid);
+
+  // Wire up Favorite Save/Unsave via API
+  grid.querySelectorAll('.card-fav-btn').forEach(button => {
+    button.addEventListener('click', async (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (typeof requireAuth === 'function' && !requireAuth(location.href)) return;
+
+      const card = button.closest('.property-card');
+      const propId = card?.getAttribute('data-id');
+      const isSaved = button.classList.contains('active');
+
+      button.classList.toggle('active');
+      const icon = button.querySelector('svg');
+      if (icon) {
+        icon.setAttribute('fill', !isSaved ? '#ef4444' : 'none');
+        icon.setAttribute('stroke', !isSaved ? '#ef4444' : 'currentColor');
+      }
+
+      if (propId && typeof apiSaveProperty === 'function') {
+        try {
+          if (!isSaved) {
+            await apiSaveProperty(propId);
+          } else {
+            await apiDeleteSavedProperty(propId);
+          }
+        } catch (e) {
+          console.warn('Lỗi cập nhật bài đăng yêu thích:', e);
+        }
+      }
+    });
+  });
+
+  const select = document.getElementById('propertyCategorySelect');
+  if (select) {
+    const category = new URLSearchParams(location.search).get('category');
+    if (['all', 'sale', 'demand'].includes(category)) {
+      select.value = category;
+      select.dispatchEvent(new Event('change'));
+    }
+  }
+}
+
+// ========================================================
+// 10. Load Real Marketplace Statistics for Hero Section
+// ========================================================
+async function loadMarketplaceStatistics() {
+  const statListings = document.getElementById('statActiveListings');
+  const statAgents = document.getElementById('statTrustedAgents');
+
+  try {
+    const [propsRes, profilesRes] = await Promise.allSettled([
+      workflowRequest('property', 'properties?page=0&size=1'),
+      workflowRequest('profile', 'profiles')
+    ]);
+
+    if (statListings && propsRes.status === 'fulfilled') {
+      const totalProps = propsRes.value?.totalElements || (Array.isArray(propsRes.value) ? propsRes.value.length : 0);
+      statListings.textContent = totalProps > 0 ? `${totalProps}+ tin` : 'Đang mở bán';
+    }
+
+    if (statAgents && profilesRes.status === 'fulfilled') {
+      const profiles = Array.isArray(profilesRes.value) ? profilesRes.value : [];
+      const verifiedSellers = profiles.filter(p => ['VERIFIED', 'APPROVED'].includes(p.kycStatus)).length;
+      statAgents.textContent = verifiedSellers > 0 ? `${verifiedSellers}+ đối tác` : 'Đã xác thực';
+    }
+  } catch (err) {
+    // Keep default display
+  }
 }
 
 function formatPropertyTypeBadge(type) {
@@ -174,7 +241,7 @@ function formatPropertyTypeBadge(type) {
   if (t === 'dat-tho-cu' || t === 'đất thổ cư') return 'ĐẤT THỔ CƯ';
   if (t === 'dat-nong-nghiep' || t === 'đất nông nghiệp') return 'ĐẤT NÔNG NGHIỆP';
   if (t === 'dat-rung-san-xuat' || t === 'đất rừng sản xuất') return 'ĐẤT RỪNG SX';
-  if (t === 'nha' || t === 'nhà') return 'NHÀ PHỐ';
+  if (t === 'nha' || t === 'nhà' || t === 'nha pho') return 'NHÀ PHỐ';
   if (t === 'villa' || t === 'biệt thự') return 'BIỆT THỰ / VILLA';
   if (t === 'chung-cu' || t === 'chung cư') return 'CHUNG CƯ';
   return String(type).toUpperCase();
@@ -198,7 +265,7 @@ function renderSaleCardHtml(p) {
       </div>
       <div class="card-body">
         <div class="card-price">${formattedPrice}</div>
-        <h3 class="card-title"><a href="property-detail.html?id=${p.id}">${p.title}</a></h3>
+        <h3 class="card-title"><a href="property-detail.html?id=${encodeURIComponent(p.id)}">${p.title}</a></h3>
         <div class="card-location">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
@@ -220,7 +287,7 @@ function renderSaleCardHtml(p) {
           </div>
         </div>
         <div class="card-footer">
-          <a href="property-detail.html?id=${p.id}" class="btn-view-details">
+          <a href="property-detail.html?id=${encodeURIComponent(p.id)}" class="btn-view-details">
             Xem chi tiết
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -233,7 +300,26 @@ function renderSaleCardHtml(p) {
   `;
 }
 
-function renderDemandCardHtml(d){
- const href='demand-detail.html?id='+encodeURIComponent(d.id);
- return '<article class="property-card" data-category="demand" data-id="'+listingText(d.id)+'" data-owner-profile="'+listingText(d.profileId)+'" data-owner-account="'+listingText(d.posterAccountId)+'"><a class="card-image-box demand-header-box" href="'+href+'"><span class="card-badge demand">CẦN MUA</span><div class="card-badge-center">'+listingText(d.desiredPropertyType||'Bất động sản')+'</div></a><div class="card-body"><div class="card-price" style="font-size:17px">Tài chính: '+listingText(demandBudgetText(d))+'</div><h3 class="card-title"><a href="'+href+'">'+listingText(d.title)+'</a></h3><div class="card-location">'+listingText([d.desiredWard,d.desiredDistrict,d.desiredCity].filter(Boolean).join(', '))+'</div><div class="card-specs"><div class="spec-item">'+listingText(demandAreaText(d))+'</div><div class="spec-item">Đang tìm mua</div></div><div class="card-footer"><a class="btn-view-details" href="'+href+'">Xem chi tiết →</a></div></div></article>';
+function renderDemandCardHtml(d) {
+  const href = 'demand-detail.html?id=' + encodeURIComponent(d.id);
+  return `
+    <article class="property-card" data-category="demand" data-id="${listingText(d.id)}" data-owner-profile="${listingText(d.profileId)}" data-owner-account="${listingText(d.posterAccountId)}">
+      <a class="card-image-box demand-header-box" href="${href}">
+        <span class="card-badge demand">CẦN MUA</span>
+        <div class="card-badge-center">${listingText(d.desiredPropertyType || 'Bất động sản')}</div>
+      </a>
+      <div class="card-body">
+        <div class="card-price" style="font-size:17px">Tài chính: ${listingText(demandBudgetText(d))}</div>
+        <h3 class="card-title"><a href="${href}">${listingText(d.title)}</a></h3>
+        <div class="card-location">${listingText([d.desiredWard, d.desiredDistrict, d.desiredCity].filter(Boolean).join(', '))}</div>
+        <div class="card-specs">
+          <div class="spec-item">${listingText(demandAreaText(d))}</div>
+          <div class="spec-item">Đang tìm mua</div>
+        </div>
+        <div class="card-footer">
+          <a class="btn-view-details" href="${href}">Xem chi tiết →</a>
+        </div>
+      </div>
+    </article>
+  `;
 }

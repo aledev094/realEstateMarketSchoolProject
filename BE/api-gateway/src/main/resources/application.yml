@@ -35,7 +35,7 @@ spring:
         - id: profile-service
           uri: lb://PROFILE-SERVICE
           predicates:
-            - Path=/api/profiles/**
+            - Path=/api/profiles/**, /api/verifications/**, /api/reviews/**, /api/uploads/**, /api/reports/**, /api/saved-properties/**
 
         - id: property-service
           uri: lb://PROPERTY-SERVICE

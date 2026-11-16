@@ -230,7 +230,7 @@ function initBookingModal() {
     if (e.target === modal) closeModal();
   });
 
-  form?.addEventListener('submit', (e) => {
+  form?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const date = document.getElementById('bookingDate')?.value;
     const time = document.getElementById('bookingTime')?.value;
@@ -242,77 +242,42 @@ function initBookingModal() {
       return;
     }
 
-    const currentPropertyTitle = document.querySelector('.property-main-title')?.textContent.trim() || 'Lô đất 150 m² tại Hòa Xuân, Đà Nẵng';
-    const currentPropertyLocation = document.querySelector('.property-location-line span')?.textContent.trim() || 'Hòa Xuân, Cẩm Lệ, Đà Nẵng';
-
     let user = {};
     try {
       user = (typeof getAuthUser === 'function' ? getAuthUser() : null) || JSON.parse(localStorage.getItem('landvista_currentUser') || '{}');
     } catch (e) {
       user = {};
     }
-    const buyerName = user.name || 'Nguyễn Hoàng Minh';
-    const nameWords = buyerName.trim().split(' ');
-    const initials = nameWords.length >= 2 ? (nameWords[0][0] + nameWords[nameWords.length - 1][0]).toUpperCase() : buyerName.slice(0, 2).toUpperCase();
 
-    // 1. Lưu vào danh sách cuộc hẹn của tài khoản
-    let appointments = [];
-    try {
-      appointments = JSON.parse(localStorage.getItem('landvista_appointments') || '[]');
-    } catch (err) {
-      appointments = [];
+    if (!user || !user.id) {
+      alert('Vui lòng đăng nhập trước khi gửi yêu cầu đặt lịch hẹn!');
+      return;
     }
 
-    const newAppointment = {
-      id: 'apt_' + Date.now(),
-      propertyTitle: currentPropertyTitle,
-      sellerName: listingSeller?.fullName || '',
-      sellerAccountId: listingSeller?.accountId,
-      sellerProfileId: listingSeller?.id,
-      date: date,
-      time: time,
-      purpose: purpose,
-      note: note,
-      status: 'PENDING',
-      createdAt: new Date().toISOString()
+    const currentPropertyLocation = document.querySelector('.property-location-line span')?.textContent.trim() || '';
+    const bookingPayload = {
+      propertyId: currentPropertyId,
+      sellerProfileId: listingSeller?.id || '',
+      appointmentTime: `${date}T${time}:00`,
+      meetingLocation: currentPropertyLocation,
+      notes: `${purpose ? '[' + purpose + '] ' : ''}${note || ''}`
     };
-    appointments.unshift(newAppointment);
-    localStorage.setItem('landvista_appointments', JSON.stringify(appointments));
 
-    // 2. Tạo thông báo lịch hẹn chuẩn (matching hình ảnh thông báo)
-    let notifications = [];
+    const btnSubmit = document.getElementById('btnSubmitBooking');
+    if (btnSubmit) btnSubmit.disabled = true;
+
     try {
-      notifications = JSON.parse(localStorage.getItem('landvista_notifications') || '[]');
+      if (typeof apiCreateBooking === 'function') {
+        await apiCreateBooking(bookingPayload, user.id, user.profileId);
+      }
+      closeModal();
+      alert('GỬI YÊU CẦU GẶP MẶT THÀNH CÔNG!\n\nLịch hẹn đã được ghi nhận trên hệ thống. Chủ đất sẽ phản hồi lại bạn sớm.');
     } catch (err) {
-      notifications = [];
+      alert('Không thể tạo cuộc hẹn: ' + (err.message || 'Lỗi kết nối máy chủ.'));
+    } finally {
+      if (btnSubmit) btnSubmit.disabled = false;
     }
-
-    const appointmentNotif = {
-      id: 'notif_apt_' + Date.now(),
-      type: 'APPOINTMENT',
-      title: 'Thông báo lịch hẹn',
-      subtitle: 'Người mua muốn hẹn lịch xem bất động sản',
-      senderName: buyerName,
-      senderInitials: initials,
-      propertyTitle: currentPropertyTitle,
-      propertyLocation: currentPropertyLocation,
-      appointmentTime: `${time}, ${date}`,
-      purpose: purpose,
-      note: note,
-      status: 'PENDING',
-      time: '5 phút trước',
-      timestamp: Date.now(),
-      unread: true
-    };
-    notifications.unshift(appointmentNotif);
-    localStorage.setItem('landvista_notifications', JSON.stringify(notifications));
-
-    closeModal();
-    if (typeof syncHeaderGlobalUI === 'function') syncHeaderGlobalUI();
-
-    alert(
-      '🎉 GỬI YÊU CẦU GẶP MẶT THÀNH CÔNG!\n\n' +
-      `• Người gửi: ${buyerName}\n` +
+  });
       `• Mảnh đất: ${currentPropertyTitle}\n` +
       `• Thời gian: ${time} ngày ${date}\n` +
       `• Mục đích: ${purpose}\n\n` +
@@ -504,10 +469,22 @@ async function loadPropertyDetailFromBackend() {
     }
 
     // 6. Mô tả chi tiết
-    const descEl = document.querySelector('.property-desc-text');
+    const descEl = document.querySelector('.property-desc-text, .description-text');
     if (descEl && data.description) {
       descEl.textContent = data.description;
     }
+
+    // 7. Cập nhật bảng thông số chi tiết (Specs table)
+    const specsVals = document.querySelectorAll('.specs-table td.val');
+    if (specsVals.length >= 4) {
+      if (specsVals[0]) specsVals[0].textContent = data.propertyType || 'Đất thổ cư';
+      if (specsVals[1]) specsVals[1].textContent = data.legalStatus || 'Sổ hồng riêng';
+      if (specsVals[2]) specsVals[2].textContent = `${data.frontageWidth || 0} m × ${data.area ? (data.area / (data.frontageWidth || 1)).toFixed(1) : 0} m`;
+      if (specsVals[3]) specsVals[3].textContent = data.direction || 'Đông Nam';
+    }
+
+    // 8. Tải bất động sản tương tự trong cùng khu vực
+    loadRelatedProperties(data);
 
     // Resolve persistent blobs or shared server URLs for this listing.
     await renderPropertyMedia(data);
@@ -553,4 +530,40 @@ async function renderListingSeller(data) {
     const verified=document.querySelector('.seller-verified-tag');if(verified)verified.hidden=!['VERIFIED','APPROVED'].includes(listingSeller.kycStatus);
     const sellerInput=document.querySelectorAll('#bookingModal input[disabled]')[1];if(sellerInput)sellerInput.value=listingSeller.fullName||'';
   }catch(error){listingSeller=null;resetListingSeller('Không tải được thông tin người bán');}
+}
+
+async function loadRelatedProperties(currentProp) {
+  const container = document.getElementById('relatedPropertiesGrid');
+  if (!container || !currentProp) return;
+
+  try {
+    const res = await workflowRequest('property', `properties/filter?city=${encodeURIComponent(currentProp.city || '')}&status=AVAILABLE&page=0&size=4`);
+    const list = (res?.content || (Array.isArray(res) ? res : [])).filter(p => p.id !== currentProp.id);
+
+    if (list.length === 0) {
+      container.innerHTML = '<p style="color:var(--text-muted); font-size:14px; grid-column:1/-1;">Chưa có thêm bất động sản nào khác trong cùng khu vực này.</p>';
+      return;
+    }
+
+    container.innerHTML = list.map(p => {
+      const thumb = (p.images && p.images.length > 0) ? p.images[0].imageUrl : 'pictures/properties/property-1.png';
+      const formattedPrice = typeof formatPriceVND === 'function' ? formatPriceVND(p.price) : p.price;
+      return `
+        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; overflow:hidden; display:flex; flex-direction:column;">
+          <a href="property-detail.html?id=${encodeURIComponent(p.id)}" style="height:140px; display:block; overflow:hidden;">
+            <img src="${thumb}" alt="${p.title}" style="width:100%; height:100%; object-fit:cover;" onerror="this.src='pictures/properties/property-1.png'">
+          </a>
+          <div style="padding:12px; display:flex; flex-direction:column; flex:1;">
+            <div style="color:#059669; font-weight:700; font-size:15px; margin-bottom:4px;">${formattedPrice}</div>
+            <h4 style="margin:0 0 6px; font-size:13.5px; line-height:1.4;">
+              <a href="property-detail.html?id=${encodeURIComponent(p.id)}" style="color:#0f172a; text-decoration:none;">${p.title}</a>
+            </h4>
+            <div style="font-size:12px; color:#64748b; margin-top:auto;">${p.area || 0} m² · ${p.city || ''}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    container.innerHTML = '<p style="color:var(--text-muted); font-size:14px; grid-column:1/-1;">Chưa thể tải bất động sản tương tự lúc này.</p>';
+  }
 }
