@@ -6,46 +6,38 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "transactions")
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
+@Table(name = "transactions", indexes = @Index(name="idx_tx_account_created", columnList="account_id,created_at"))
+@Data @Builder @NoArgsConstructor @AllArgsConstructor
 public class Transaction {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @Id @GeneratedValue(strategy = GenerationType.UUID)
     @Column(length = 36, updatable = false, nullable = false)
     private String id;
-
     @Column(name = "account_id", nullable = false, length = 36)
     private String accountId;
-
-    @Column(nullable = false)
+    @Column(nullable = false, precision=18, scale=2)
     private BigDecimal amount;
-
-    @Column(name = "payment_method", length = 50)
-    private String paymentMethod; // VNPAY, MOMO, ZALOPAY
-
-    @Column(length = 20)
-    private String status; // PENDING, SUCCESS, FAILED
-
-    @Column(name = "transaction_reference", length = 100)
-    private String transactionReference; // Mã giao dịch trả về từ cổng thanh toán
-
-    // Bên trong Transaction.java bổ sung:
+    @Column(name = "payment_method", nullable = false, length = 50)
+    private String paymentMethod; // DEMO_QR, WALLET
+    @Column(nullable = false, length = 20)
+    private String status; // PENDING, SUCCESS
+    @Column(name = "transaction_reference", length = 100, unique=true)
+    private String transactionReference;
     @Column(name = "transaction_type", nullable = false, length = 50)
-    private String transactionType; // DEPOSIT (Nạp tiền), POST_FEE (Trừ phí đăng bài), VIP_UPGRADE (Mua gói VIP)
-
+    private String transactionType; // DEPOSIT, POST_FEE, VIP_UPGRADE
     @Column(name = "description", length = 255)
-    private String description; // Nội dung chuyển khoản
-
+    private String description;
+    @Column(name = "qr_payload", length = 600)
+    private String qrPayload;
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
+    @Column(name = "expires_at")
+    private LocalDateTime expiresAt;
 
     @PrePersist
     protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
-        if (this.status == null) this.status = "PENDING";
+        if (createdAt == null) createdAt = LocalDateTime.now();
+        if (status == null) status = "PENDING";
     }
 }

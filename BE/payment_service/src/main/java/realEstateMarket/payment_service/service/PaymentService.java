@@ -1,0 +1,159 @@
+package realEstateMarket.payment_service.service;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import realEstateMarket.payment_service.dto.*;
+import realEstateMarket.payment_service.entity.*;
+import realEstateMarket.payment_service.repository.*;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Locale;
+import java.util.UUID;
+
+@Service @RequiredArgsConstructor
+public class PaymentService {
+    private final TransactionRepository transactions;
+    private final WalletRepository wallets;
+    private final VipMembershipRepository memberships;
+    private final ApplicationEventPublisher eventPublisher;
+
+    @Value("${app.vip.price:99000}") private BigDecimal vipPrice;
+    @Value("${app.vip.duration-days:30}") private long vipDurationDays;
+    @Value("${app.qr.expires-minutes:30}") private long qrExpiryMinutes;
+
+    @Transactional
+    public TransactionResponse createTopup(String accountId, TopupRequest request) {
+        return pendingQr(accountId, request.amount(), "DEPOSIT", "Nap tien vao vi DEMO");
+    }
+
+    @Transactional
+    public TransactionResponse purchaseVip(String accountId, VipPurchaseRequest request) {
+        if ("DEMO_QR".equals(request.paymentMethod()))
+            return pendingQr(accountId, vipPrice, "VIP_UPGRADE", "Nang cap VIP DEMO");
+
+        Wallet wallet = wallets.lockByAccountId(accountId).orElseThrow(
+            () -> new ResponseStatusException(HttpStatus.CONFLICT, "Wallet has insufficient balance"));
+        if (wallet.getBalance().compareTo(vipPrice) < 0)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Wallet has insufficient balance");
+        wallet.setBalance(wallet.getBalance().subtract(vipPrice));
+        wallets.save(wallet);
+        Transaction tx = transactions.save(Transaction.builder()
+            .accountId(accountId).amount(vipPrice).transactionReference(newReference())
+            .transactionType("VIP_UPGRADE").paymentMethod("WALLET")
+            .description("Upgrade VIP using demo wallet").status("SUCCESS")
+            .completedAt(LocalDateTime.now()).build());
+        extendMembership(accountId);
+        emit(tx, "VIP_UPGRADED", "Nang cap VIP thanh cong", "Tai khoan da duoc nang cap VIP (demo)");
+        return TransactionResponse.of(tx);
+    }
+
+    @Transactional(readOnly=true)
+    public Page<TransactionResponse> history(String accountId,int page,int size) {
+        if (page < 0 || size < 1 || size > 100)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"page >= 0 and size 1..100 required");
+        return transactions.findByAccountIdOrderByCreatedAtDesc(accountId,PageRequest.of(page,size))
+            .map(TransactionResponse::of);
+    }
+
+    @Transactional(readOnly=true)
+    public TransactionResponse getOwned(String accountId,String id) {
+        return TransactionResponse.of(transactions.findByIdAndAccountId(id,accountId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Transaction not found")));
+    }
+
+    @Transactional(readOnly=true)
+    public BigDecimal balance(String accountId) {
+        return wallets.findByAccountId(accountId).map(Wallet::getBalance).orElse(BigDecimal.ZERO);
+    }
+
+    @Transactional(readOnly=true)
+    public VipResponse vipStatus(String accountId) {
+        return memberships.findByAccountId(accountId)
+            .map(v -> new VipResponse(v.getExpiresAt().isAfter(LocalDateTime.now()),v.getStartedAt(),v.getExpiresAt()))
+            .orElse(new VipResponse(false,null,null));
+    }
+
+    @Transactional
+    public TransactionResponse confirmDemo(String id) {
+        Transaction tx = transactions.lockById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Transaction not found"));
+        if ("SUCCESS".equals(tx.getStatus())) return TransactionResponse.of(tx); // idempotent
+        if (!"PENDING".equals(tx.getStatus()) || !"DEMO_QR".equals(tx.getPaymentMethod()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Only pending QR transactions can be confirmed");
+        if (tx.getExpiresAt() != null && !LocalDateTime.now().isBefore(tx.getExpiresAt()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"QR has expired. Create a new payment.");
+
+        if ("DEPOSIT".equals(tx.getTransactionType())) {
+            Wallet wallet = wallets.lockByAccountId(tx.getAccountId()).orElseGet(() ->
+                Wallet.builder().accountId(tx.getAccountId()).balance(BigDecimal.ZERO).build());
+            wallet.setBalance(wallet.getBalance().add(tx.getAmount()));
+            wallets.save(wallet);
+            emit(tx,"PAYMENT_SUCCESS","Nap tien thanh cong","Vi demo da duoc cong "+tx.getAmount()+" VND");
+        } else if ("VIP_UPGRADE".equals(tx.getTransactionType())) {
+            extendMembership(tx.getAccountId());
+            emit(tx,"VIP_UPGRADED","Nang cap VIP thanh cong","Goi VIP demo da duoc kich hoat");
+        } else {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Unsupported transaction type");
+        }
+        tx.setStatus("SUCCESS");
+        tx.setCompletedAt(LocalDateTime.now());
+        return TransactionResponse.of(transactions.save(tx));
+    }
+
+    @Transactional
+    public TransactionResponse chargePostFee(PostFeeRequest request) {
+        // The caller MUST supply a stable idempotencyKey to prevent double charging.
+        String reference = "POST-" + request.idempotencyKey();
+        Transaction existing = transactions.findByTransactionReference(reference).orElse(null);
+        if (existing != null) {
+            if (!existing.getAccountId().equals(request.accountId()) ||
+                existing.getAmount().compareTo(request.amount()) != 0)
+                throw new ResponseStatusException(HttpStatus.CONFLICT,"Idempotency key already used");
+            return TransactionResponse.of(existing);
+        }
+        Wallet wallet = wallets.lockByAccountId(request.accountId()).orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.CONFLICT,"Wallet has insufficient balance"));
+        if (wallet.getBalance().compareTo(request.amount()) < 0)
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Wallet has insufficient balance");
+        wallet.setBalance(wallet.getBalance().subtract(request.amount()));
+        wallets.save(wallet);
+        Transaction tx = transactions.save(Transaction.builder().accountId(request.accountId())
+            .amount(request.amount()).transactionReference(reference).transactionType("POST_FEE")
+            .paymentMethod("WALLET").description(request.description()).status("SUCCESS")
+            .completedAt(LocalDateTime.now()).build());
+        emit(tx,"PAYMENT_SUCCESS","Thanh toan phi dang bai","Da thanh toan phi dang bai demo");
+        return TransactionResponse.of(tx);
+    }
+
+    private TransactionResponse pendingQr(String accountId, BigDecimal amount, String type, String description) {
+        String reference = newReference();
+        String payload = "REAL_ESTATE_DEMO|REF="+reference+"|AMOUNT="+amount.toPlainString()
+            +"|CURRENCY=VND|TYPE="+type+"|NOTE=NOT_REAL_PAYMENT";
+        Transaction tx = transactions.save(Transaction.builder()
+            .accountId(accountId).amount(amount).transactionReference(reference).transactionType(type)
+            .paymentMethod("DEMO_QR").description(description).status("PENDING")
+            .qrPayload(payload).expiresAt(LocalDateTime.now().plusMinutes(qrExpiryMinutes)).build());
+        return TransactionResponse.of(tx);
+    }
+
+    private void extendMembership(String accountId) {
+        LocalDateTime now=LocalDateTime.now();
+        VipMembership v=memberships.lockByAccountId(accountId).orElseGet(() ->
+            VipMembership.builder().accountId(accountId).startedAt(now).expiresAt(now).build());
+        LocalDateTime start = v.getExpiresAt().isAfter(now) ? v.getExpiresAt() : now;
+        v.setExpiresAt(start.plusDays(vipDurationDays));
+        memberships.save(v);
+    }
+
+    private String newReference() { return "REM-"+UUID.randomUUID().toString().replace("-","").toUpperCase(Locale.ROOT); }
+    private void emit(Transaction tx,String type,String title,String message) {
+        eventPublisher.publishEvent(new PaymentEvent(tx.getAccountId(),title,message,tx.getId(),type));
+    }
+}
