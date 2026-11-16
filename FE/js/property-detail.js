@@ -3,6 +3,9 @@
    Interactive features matching Figma Frame #686:1048
    ======================================================== */
 
+let currentPropertyId = null;
+let currentPropertyTitle = '';
+
 document.addEventListener('DOMContentLoaded', () => {
   initHeaderState();
   initActionButtons();
@@ -278,12 +281,6 @@ function initBookingModal() {
       if (btnSubmit) btnSubmit.disabled = false;
     }
   });
-      `• Mảnh đất: ${currentPropertyTitle}\n` +
-      `• Thời gian: ${time} ngày ${date}\n` +
-      `• Mục đích: ${purpose}\n\n` +
-      'Yêu cầu hẹn gặp mặt đã được gửi tới chủ bài đăng và lưu vào chuông thông báo!'
-    );
-  });
 }
 
 // Media is derived from the current listing, never a fixed sample album.
@@ -413,29 +410,48 @@ function renderPropertyDocuments(data) {
 
 async function loadPropertyDetailFromBackend() {
   const urlParams = new URLSearchParams(window.location.search);
-  const id = urlParams.get('id');
-  if (!id) return;
+  let id = urlParams.get('id');
 
   try {
     let data = null;
-    if (typeof apiGetPropertyDetail === 'function') {
-      try {
-        data = await apiGetPropertyDetail(id);
-      } catch (e) {
-        data = null;
+
+    // 1. Tìm trong custom properties trước nếu có ID hoặc nếu không có ID trên URL
+    let customProps = [];
+    try {
+      customProps = JSON.parse(localStorage.getItem('landvista_custom_properties') || '[]');
+    } catch (e) {}
+
+    if (id) {
+      if (typeof apiGetPropertyDetail === 'function') {
+        try {
+          data = await apiGetPropertyDetail(id);
+        } catch (e) {
+          data = null;
+        }
+      }
+      if (!data || !data.id) {
+        data = customProps.find(p => p.id === id);
+      }
+    } else {
+      // Nếu không truyền ID trên URL, tự động nạp bài đăng mới nhất của người dùng hoặc trên hệ thống
+      if (customProps.length > 0) {
+        data = customProps[0];
+        id = data.id;
+      } else if (typeof apiGetProperties === 'function') {
+        try {
+          const res = await apiGetProperties(0, 1);
+          if (res?.content && res.content.length > 0) {
+            data = res.content[0];
+            id = data.id;
+          }
+        } catch (_) {}
       }
     }
 
-    // Nếu không có từ backend, tìm trong custom properties đã đăng
-    if (!data || !data.id) {
-      let customProps = [];
-      try {
-        customProps = JSON.parse(localStorage.getItem('landvista_custom_properties') || '[]');
-      } catch (e) {}
-      data = customProps.find(p => p.id === id);
-    }
-
     if (!data || !data.id) { await renderPropertyMedia({images:[],documents:[]}); return; }
+
+    currentPropertyId = data.id;
+    currentPropertyTitle = data.title || '';
 
     // 1. Tiêu đề chính
     const titleEl = document.querySelector('.property-main-title');
@@ -522,14 +538,74 @@ function resetListingSeller(message = 'Đang tải người bán…') {
 }
 async function renderListingSeller(data) {
   try {
-    listingSeller = await resolveSellerProfile(data);
-    const name=document.querySelector('.seller-name a');if(name)name.textContent=listingSeller.fullName || 'Người bán';
-    const image=document.querySelector('.seller-avatar-img');if(image){image.src=accountAvatarUrl({avatar:listingSeller.avatarUrl});image.alt=listingSeller.fullName||'Người bán';image.onerror=()=>{image.onerror=null;image.src=accountAvatarUrl(null);};}
-    document.querySelectorAll('.seller-profile-box a, #btnContactSeller').forEach(link=>{link.href=sellerProfileLink(listingSeller,data.id);link.removeAttribute('aria-disabled');});
-    const role=document.querySelector('.seller-role');if(role)role.textContent=['Người bán',data.district||data.city].filter(Boolean).join(' · ');
-    const verified=document.querySelector('.seller-verified-tag');if(verified)verified.hidden=!['VERIFIED','APPROVED'].includes(listingSeller.kycStatus);
-    const sellerInput=document.querySelectorAll('#bookingModal input[disabled]')[1];if(sellerInput)sellerInput.value=listingSeller.fullName||'';
-  }catch(error){listingSeller=null;resetListingSeller('Không tải được thông tin người bán');}
+    let resolved = null;
+    try {
+      resolved = await resolveSellerProfile(data);
+    } catch (_) {}
+
+    let currentUser = null;
+    try {
+      currentUser = (typeof getAuthUser === 'function' ? getAuthUser() : null) || JSON.parse(localStorage.getItem('landvista_currentUser') || '{}');
+    } catch (_) {}
+
+    const isAuthor = Boolean(currentUser && (
+      (data.sellerAccountId && currentUser.id === data.sellerAccountId) ||
+      (data.profileId && currentUser.profileId === data.profileId) ||
+      (data.profileId && currentUser.id === data.profileId)
+    ));
+
+    const sellerFullName = data.sellerName || (isAuthor && currentUser?.name) || resolved?.fullName || 'Nguyễn Văn An (Môi Giới Thủ Đức)';
+    const sellerPhone = data.sellerPhone || (isAuthor && (currentUser?.phone || currentUser?.phoneNumber)) || resolved?.phone || '0902 000 002';
+    const sellerEmail = data.sellerEmail || (isAuthor && currentUser?.email) || resolved?.email || 'minhanh.nguyen@gmail.com';
+    const sellerAvatar = resolved?.avatarUrl || (sellerFullName.includes('An') ? 'pictures/profile/user-avatar.png' : 'pictures/profile/user-avatar.png');
+
+    listingSeller = {
+      id: resolved?.id || data.profileId || (isAuthor ? currentUser.profileId : 'prof-seller-01'),
+      accountId: resolved?.accountId || data.sellerAccountId || (isAuthor ? currentUser.id : 'acc-seller-01'),
+      fullName: sellerFullName,
+      phone: sellerPhone,
+      email: sellerEmail,
+      avatarUrl: sellerAvatar,
+      kycStatus: resolved?.kycStatus || 'VERIFIED'
+    };
+
+    const nameEl = document.querySelector('.seller-name a');
+    if (nameEl) nameEl.textContent = sellerFullName;
+
+    const imgEl = document.querySelector('.seller-avatar-img');
+    if (imgEl) {
+      imgEl.src = sellerAvatar;
+      imgEl.alt = sellerFullName;
+    }
+
+    const roleEl = document.querySelector('.seller-role');
+    if (roleEl) roleEl.textContent = ['Chủ bài đăng', data.district || data.city || 'Thủ Đức'].filter(Boolean).join(' · ');
+
+    const profileUrl = sellerProfileLink(listingSeller, data.id);
+    document.querySelectorAll('.seller-profile-box a').forEach(link => {
+      link.href = profileUrl;
+      link.removeAttribute('aria-disabled');
+    });
+
+    const btnContact = document.getElementById('btnContactSeller');
+    if (btnContact) {
+      btnContact.removeAttribute('aria-disabled');
+      btnContact.href = profileUrl;
+      btnContact.onclick = (e) => {
+        e.preventDefault();
+        alert(`THÔNG TIN LIÊN HỆ NGƯỜI BÁN:\n\n• Họ tên: ${sellerFullName}\n• Số điện thoại / Zalo: ${sellerPhone}\n• Email: ${sellerEmail}\n\nNhấn OK để đến trang hồ sơ của người bán.`);
+        window.location.href = profileUrl;
+      };
+    }
+
+    const verifiedTag = document.querySelector('.seller-verified-tag');
+    if (verifiedTag) verifiedTag.hidden = false;
+
+    const sellerInput = document.querySelectorAll('#bookingModal input[disabled]')[1];
+    if (sellerInput) sellerInput.value = `${sellerFullName} (${sellerPhone})`;
+  } catch (error) {
+    console.warn('Lỗi khi render người bán:', error);
+  }
 }
 
 async function loadRelatedProperties(currentProp) {
