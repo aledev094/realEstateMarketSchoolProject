@@ -72,11 +72,13 @@ Do kiến trúc Microservices phụ thuộc vào Service Discovery và Gateway, 
    ```
 
 3. **Khởi động các Microservices nghiệp vụ**:
-   - `BE/identity_service` (Xác thực tài khoản & JWT - Port 8080)
-   - `BE/profile_service` (Hồ sơ người dùng & KYC - Port 8081)
-   - `BE/property_service` (Quản lý bài đăng & Kiểm duyệt BĐS - Port 8082)
+   - `BE/identity_service` (Xác thực tài khoản & JWT - Port 8081)
+   - `BE/profile_service` (Hồ sơ người dùng & KYC - Port 8082)
+   - `BE/property_service` (Quản lý bài đăng & Kiểm duyệt BĐS - Port 8083)
    - `BE/booking_service` (Quản lý lịch hẹn xem đất - Port 8084)
    - `BE/demand_service` (Đăng tin nhu cầu tìm đất - Port 8085)
+   - `BE/payment_service` (Ví điện tử, nạp tiền, mua gói VIP & thanh toán phí đăng bài - Port 8086)
+   - `BE/notification_service` (Hệ thống thông báo đẩy & thông báo nội bộ - Port 8087)
 
 ---
 
