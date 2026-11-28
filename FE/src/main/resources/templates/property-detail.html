@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="css/property-detail.css?v=20261111-upload">
   <link rel="stylesheet" href="css/modals.css?v=20261111-shared">
   <link rel="stylesheet" href="css/header.css?v=20261111-demand-8c">
+<link rel="stylesheet" href="css/booking-modal.css?v=20261127-shared-booking-1">
 </head>
 <body>
 
@@ -112,7 +113,7 @@
             <span class="action-label">Lưu tin</span>
           </button>
           
-          <a href="edit-property.html" class="btn-action-outline" style="text-decoration:none;" title="Chỉnh sửa bài đăng"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg><span>Sửa bài</span></a>
+          <a id="btnEditProperty" hidden class="btn-action-outline" style="text-decoration:none;" title="Chỉnh sửa bài đăng"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg><span>Sửa bài</span></a>
         <button type="button" id="btnShareProperty" class="btn-action-outline" title="Chia sẻ liên kết bài đăng">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="18" cy="5" r="3"/>
@@ -532,68 +533,6 @@
   </main>
 
   <!-- ================= MODAL ĐẶT LỊCH HẸN GẶP MẶT ================= -->
-  <div id="bookingModal" class="modal-backdrop">
-    <div class="booking-modal-card">
-      <div class="modal-header">
-        <h3 class="modal-title">Gửi yêu cầu gặp mặt xem đất</h3>
-        <button type="button" id="btnCloseBookingModal" class="btn-modal-close">&times;</button>
-      </div>
-      <form id="bookingAppointmentForm">
-        <div class="modal-body">
-          <div class="form-group-booking">
-            <label class="form-label-booking">Mảnh đất</label>
-            <input type="text" class="form-input-booking" value="Đất nền 150 m² tại Hòa Xuân, Đà Nẵng" disabled style="background:#F1F5F9; color:#475569;">
-          </div>
-
-          <div class="form-group-booking">
-            <label class="form-label-booking">Chủ đất</label>
-            <input type="text" class="form-input-booking" value="Nguyễn Thị Minh Anh (0905 123 456)" disabled style="background:#F1F5F9; color:#475569;">
-          </div>
-
-          <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-            <div class="form-group-booking">
-              <label for="bookingDate" class="form-label-booking">Ngày hẹn mong muốn *</label>
-              <input type="date" id="bookingDate" class="form-input-booking" required>
-            </div>
-            <div class="form-group-booking">
-              <label for="bookingTime" class="form-label-booking">Khung giờ *</label>
-              <select id="bookingTime" class="form-select-booking" required>
-                <option value="08:30">08:30 - Sáng</option>
-                <option value="09:30" selected>09:30 - Sáng</option>
-                <option value="10:30">10:30 - Sáng</option>
-                <option value="14:30">14:30 - Chiều</option>
-                <option value="16:00">16:00 - Chiều</option>
-                <option value="17:00">17:00 - Chiều</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-group-booking">
-            <label for="bookingPurpose" class="form-label-booking">Mục đích gặp mặt</label>
-            <select id="bookingPurpose" class="form-select-booking">
-              <option value="Xem thực tế hiện trạng mảnh đất">Xem thực tế hiện trạng mảnh đất</option>
-              <option value="Đối chiếu sổ đỏ và giấy tờ gốc">Đối chiếu sổ đỏ và giấy tờ gốc</option>
-              <option value="Thương lượng giá và điều kiện đặt cọc">Thương lượng giá và điều kiện đặt cọc</option>
-              <option value="Khác">Khác</option>
-            </select>
-          </div>
-
-          <div class="form-group-booking">
-            <label for="bookingNote" class="form-label-booking">Lời nhắn gửi chủ đất (Tùy chọn)</label>
-            <textarea id="bookingNote" class="form-textarea-booking" rows="3" placeholder="Nhập câu hỏi hoặc yêu cầu cụ thể của bạn..."></textarea>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" id="btnCancelBooking" class="btn-action-outline">Hủy bỏ</button>
-          <button type="submit" id="btnSubmitBooking" class="btn-modal-primary" style="padding:10px 22px; background:#10B981; color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:8px;">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-            Gửi yêu cầu gặp mặt
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <!-- ================= FOOTER ================= -->
   <footer class="detail-footer">
     <div class="detail-container">
@@ -627,8 +566,11 @@
     </div>
   </dialog>
   <script src="js/property-media.js?v=20261111-upload"></script>
-  <script src="js/property-detail.js?v=20261111-seller-id-5"></script>
+  <script src="js/property-edit-access.js?v=20261127-owner-1"></script>
+  <script src="js/booking-modal.js?v=20261127-booking-sync-1"></script>
+  <script src="js/property-detail.js?v=20261127-shared-booking-1"></script>
   <div id="modalContainer"></div>
-  <script src="js/modals.js?v=20261111-avatar-4"></script>
+  <script src="js/modals.js?v=20261127-booking-sync-1"></script>
+<script src="js/account-notifications.js?v=20261127-booking-sync-1"></script>
 </body>
 </html>

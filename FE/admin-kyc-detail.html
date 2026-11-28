@@ -215,6 +215,7 @@
       background-color: var(--primary-teal-dark);
     }
   </style>
+<link rel="stylesheet" href="css/admin-dashboard.css?v=20261127-admin-1">
 </head>
 <body class="admin-body">
 
@@ -289,134 +290,7 @@
       </header>
 
       <!-- Page Body -->
-      <main class="admin-main-container">
-        <div class="kyc-detail-container">
-          <!-- Back Link -->
-          <a href="admin.html#kycSection" class="btn-back-nav">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-            Quay lại quản lý cấp quyền
-          </a>
-
-          <!-- Page Header -->
-          <div class="dashboard-header-row">
-            <div>
-              <h1 class="dashboard-title">Chi tiết hồ sơ đăng ký người bán</h1>
-              <p class="dashboard-subtitle">Xem minh chứng người dùng đã nộp trước khi quyết định cấp quyền.</p>
-            </div>
-            <div class="status-pill warning" style="padding: 6px 14px; font-size: 13px;">
-              <span class="dot yellow"></span> Chờ duyệt
-            </div>
-          </div>
-
-          <!-- Applicant Card -->
-          <div class="kyc-user-card">
-            <div class="kyc-user-left">
-              <div class="kyc-big-avatar" style="background:#f59e0b; color:white;">TB</div>
-              <div>
-                <h3 style="margin: 0 0 4px; font-size: 17px; font-weight: 600;">Trần Thị Bình</h3>
-                <span style="font-size: 13px; color: var(--text-muted);">tranthib@gmail.com · SĐT: 0903000003</span>
-              </div>
-            </div>
-
-            <div class="admin-divider-v" style="height: 48px;"></div>
-
-            <div class="kyc-meta-grid">
-              <div>
-                <div class="meta-item-label">Mã yêu cầu</div>
-                <div class="meta-item-value mono-code">XN-0105</div>
-              </div>
-              <div>
-                <div class="meta-item-label">Thời gian gửi</div>
-                <div class="meta-item-value">16/10/2026 · 10:15</div>
-              </div>
-              <div>
-                <div class="meta-item-label">Số CCCD xác thực</div>
-                <div class="meta-item-value" style="font-weight:700; color:#0f172a;">079201007766</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- CCCD Proofs -->
-          <div class="cccd-cards-grid">
-            <!-- Front Card -->
-            <div class="cccd-preview-box">
-              <div class="cccd-header-row">
-                <span class="cccd-header-title">Mặt trước CCCD</span>
-                <span class="cccd-sample-badge">Ảnh minh họa</span>
-              </div>
-              <div class="cccd-visual-card">
-                <div class="cccd-watermark">ẢNH MINH HỌA · KHÔNG PHẢI GIẤY TỜ THẬT</div>
-                <div style="display: flex; gap: 16px; width: 100%; align-items: center; z-index: 1;">
-                  <div class="cccd-mock-photo">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                  </div>
-                  <div style="flex: 1;">
-                    <div class="cccd-mock-line" style="width: 80%;"></div>
-                    <div class="cccd-mock-line" style="width: 60%;"></div>
-                    <div class="cccd-mock-line" style="width: 70%;"></div>
-                  </div>
-                </div>
-              </div>
-              <div class="cccd-footer-action">
-                <span>Minh họa mặt có ảnh chân dung</span>
-                <button type="button" class="btn-zoom" onclick="alert('Đang mở ảnh kích thước lớn')">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
-                  Xem ảnh lớn
-                </button>
-              </div>
-            </div>
-
-            <!-- Back Card -->
-            <div class="cccd-preview-box">
-              <div class="cccd-header-row">
-                <span class="cccd-header-title">Mặt sau CCCD</span>
-                <span class="cccd-sample-badge">Ảnh minh họa</span>
-              </div>
-              <div class="cccd-visual-card">
-                <div class="cccd-watermark">ẢNH MINH HỌA · KHÔNG PHẢI GIẤY TỜ THẬT</div>
-                <div style="width: 100%; z-index: 1;">
-                  <div class="cccd-mock-line" style="width: 90%; height: 16px; margin-bottom: 12px;"></div>
-                  <div class="cccd-mock-line" style="width: 75%;"></div>
-                  <div class="cccd-mock-line" style="width: 85%;"></div>
-                </div>
-              </div>
-              <div class="cccd-footer-action">
-                <span>Minh họa mặt còn lại của CCCD</span>
-                <button type="button" class="btn-zoom" onclick="alert('Đang mở ảnh kích thước lớn')">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
-                  Xem ảnh lớn
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- CCCD Number Box -->
-          <div style="background: #fff; border: 1px solid var(--border-light); border-radius: 12px; padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px;">
-            <div>
-              <div style="font-size: 14px; font-weight: 600; color: var(--primary-text); margin-bottom: 2px;">Số CCCD do người dùng nộp</div>
-              <div style="font-size: 12.5px; color: var(--text-muted);">Giá trị đã nộp trong hồ sơ · Chỉ xem đối chiếu</div>
-            </div>
-            <div style="font-family: monospace; font-size: 20px; font-weight: 600; letter-spacing: 0.15em; color: var(--primary-text);" id="cccdDisplay">
-              0480 9801 ••••
-            </div>
-          </div>
-
-          <!-- Decision Action Box (#770:775) -->
-          <div class="decision-panel">
-            <div>
-              <h3 style="margin: 0 0 4px; font-size: 16px; font-weight: 600;">Quyết định xét duyệt</h3>
-              <p style="margin: 0; font-size: 13px; color: var(--text-muted);">Chấp thuận sẽ chuyển vai trò người dùng thành <strong>Người bán</strong> và mở khóa tính năng đăng bài bán đất.</p>
-            </div>
-            <div style="display: flex; gap: 14px;">
-              <button type="button" class="btn-reject" onclick="handleKycDecision(false)">Từ chối</button>
-              <button type="button" class="btn-approve" onclick="handleKycDecision(true)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                Chấp thuận
-              </button>
-            </div>
-          </div>
-        </div>
-      </main>
+      <main class="admin-main-container"><div class="kyc-detail-container">Đang tải hồ sơ…</div></main>
 
       <!-- Admin Footer -->
       <footer class="admin-footer-bar">
@@ -426,66 +300,9 @@
     </div>
   </div>
   <script src="js/auth.js?v=20261111-demand-8"></script>
-  <script src="js/modals.js?v=20261111-avatar-4"></script>
-  <script src="js/admin-accounts.js?v=20261111-accounts"></script>
-  <script>
-    function handleKycDecision(isApproved) {
-      if (isApproved) {
-        localStorage.setItem('sellerKycStatus', 'APPROVED');
-        localStorage.setItem('isSeller', 'true');
-        localStorage.removeItem('sellerKycReason');
+  <script src="js/modals.js?v=20261127-booking-sync-1"></script>
+<script src="js/account-notifications.js?v=20261127-booking-sync-1"></script>
+  <script src="js/admin-kyc-real.js?v=20261127-admin-1"></script>
 
-        let notifications = [];
-        try {
-          notifications = JSON.parse(localStorage.getItem('landvista_notifications') || '[]');
-        } catch (e) {
-          notifications = [];
-        }
-        notifications = notifications.filter(n => n.type !== 'KYC_APPROVED' && n.type !== 'KYC_REJECTED');
-        notifications.unshift({
-          id: 'kyc_approved_fixed',
-          type: 'KYC_APPROVED',
-          title: 'Yêu cầu quyền người bán đã được xác thực',
-          message: 'Chúc mừng! Hồ sơ người bán của bạn đã được Admin phê duyệt thành công. Bạn đã có quyền đăng bài bán đất ngay bây giờ.',
-          time: 'Vừa xong',
-          timestamp: Date.now(),
-          unread: true
-        });
-        localStorage.setItem('landvista_notifications', JSON.stringify(notifications));
-
-        alert('Đã phê duyệt cấp quyền Người bán thành công! Nút đăng bài và chuông thông báo của tài khoản đã được mở khóa.');
-        window.location.href = 'admin.html#kycSection';
-      } else {
-        const reason = prompt('Vui lòng nhập lý do từ chối hồ sơ:', 'Ảnh CCCD chưa đủ độ sắc nét');
-        if (reason && reason.trim()) {
-          const cleanReason = reason.trim();
-          localStorage.setItem('sellerKycStatus', 'REJECTED');
-          localStorage.setItem('sellerKycReason', cleanReason);
-          localStorage.setItem('isSeller', 'false');
-
-          let notifications = [];
-          try {
-            notifications = JSON.parse(localStorage.getItem('landvista_notifications') || '[]');
-          } catch (e) {
-            notifications = [];
-          }
-          notifications = notifications.filter(n => n.type !== 'KYC_REJECTED' && n.type !== 'KYC_APPROVED');
-          notifications.unshift({
-            id: 'kyc_rejected_fixed',
-            type: 'KYC_REJECTED',
-            title: 'Hồ sơ cấp quyền người bán bị từ chối',
-            message: 'Hồ sơ xác thực người bán của bạn chưa đạt yêu cầu: "' + cleanReason + '". Vui lòng kiểm tra lại giấy tờ và gửi lại.',
-            time: 'Vừa xong',
-            timestamp: Date.now(),
-            unread: true
-          });
-          localStorage.setItem('landvista_notifications', JSON.stringify(notifications));
-
-          alert('Đã từ chối hồ sơ và gửi thông báo phản hồi tới người dùng.');
-          window.location.href = 'admin.html#kycSection';
-        }
-      }
-    }
-  </script>
 </body>
 </html>

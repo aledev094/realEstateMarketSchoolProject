@@ -97,7 +97,8 @@
       </div>
 
       <!-- Form Body -->
-      <form id="editPropertyForm" class="post-card-body" onsubmit="event.preventDefault(); alert('Cập nhật bài đăng thành công!'); window.location.href='property-detail.html';">
+      <p id="editPropertyAccessStatus" class="post-card-body" role="status">Đang kiểm tra quyền chỉnh sửa…</p>
+      <form hidden id="editPropertyForm" class="post-card-body">
         <!-- Section 1: Listing Information -->
         <div class="form-section-block">
           <div class="section-head-title">
@@ -229,6 +230,9 @@
 
   <div id="modalContainer"></div>
   <script src="js/auth.js?v=20261111-demand-8"></script>
-  <script src="js/modals.js?v=20261111-avatar-4"></script>
+  <script src="js/modals.js?v=20261127-booking-sync-1"></script>
+<script src="js/account-notifications.js?v=20261127-booking-sync-1"></script>
+  <script src="js/property-edit-access.js?v=20261127-owner-1"></script>
+  <script src="js/edit-property-access.js?v=20261127-owner-1"></script>
 </body>
 </html>

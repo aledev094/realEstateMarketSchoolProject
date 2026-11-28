@@ -140,7 +140,7 @@ public class PropertyService {
                 .ward(property.getWard())
                 .street(property.getStreet())
                 .description(property.getDescription())
-                .status(property.getStatus())
+                .status(property.getStatus()).moderationReason(property.getModerationReason())
                 .createdAt(property.getCreatedAt())
                 .documents(documentRepository.findByPropertyIdOrderByPositionAsc(property.getId()).stream()
                         .map(doc -> PropertyResponse.DocumentResponse.builder()
@@ -160,7 +160,8 @@ public class PropertyService {
         // Bảo mật: Kiểm tra người đang sửa có phải chủ bài đăng không
         UserProfileResponse userProfile = profileClient.getProfileByAccountId(accountId);
         if(userProfile == null || !property.getProfileId().equals(userProfile.getId())) {
-            throw new RuntimeException("Bạn không có quyền chỉnh sửa bài đăng này!");
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Bạn không có quyền chỉnh sửa bài đăng này!");
         }
 
         // Cập nhật các trường được phép
@@ -219,19 +220,24 @@ public class PropertyService {
     }
 
     @Transactional
-    public PropertyResponse moderateProperty(String id, String status) {
+    public PropertyResponse moderateProperty(String id, String status) { return moderateProperty(id, status, ""); }
+
+    @Transactional
+    public PropertyResponse moderateProperty(String id, String status, String reason) {
         Property property = propertyRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy bài đăng!"));
         String previous = property.getStatus();
-        if (!java.util.Set.of("AVAILABLE", "REJECTED", "HIDDEN").contains(status))
+        if (!java.util.Set.of("AVAILABLE", "REJECTED", "HIDDEN", "REMOVED").contains(status))
             throw new IllegalArgumentException("Trạng thái kiểm duyệt không hợp lệ.");
         if (!status.equals(previous)) {
             boolean allowed = switch (status) {
+                case "REMOVED" -> java.util.Set.of("AVAILABLE","HIDDEN","SOLD").contains(previous);
                 case "REJECTED" -> "PENDING".equals(previous);
                 case "HIDDEN" -> "AVAILABLE".equals(previous);
                 default -> "PENDING".equals(previous) || "HIDDEN".equals(previous);
             };
             if (!allowed) throw new IllegalStateException("Bài đăng đã được xử lý. Hãy tải lại trang.");
+            property.setModerationReason(reason == null ? "" : reason.trim());
             property.setStatus(status);
             property.setIsVerifiedByAdmin("AVAILABLE".equals(status));
             propertyRepository.save(property);

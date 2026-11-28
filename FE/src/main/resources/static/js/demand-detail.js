@@ -4,11 +4,25 @@ function demandAreaText(d){if(d.minArea!=null&&d.maxArea!=null)return d.minArea+
 function setDemandText(selector,value){document.querySelectorAll(selector).forEach(el=>el.textContent=value);}
 function demandDate(value){const date=new Date(value);return value&&!isNaN(date)?date.toLocaleDateString('vi-VN'):'';}
 function demandIsActive(d){return d.status==='ACTIVE'&&(!d.expiresAt||new Date(d.expiresAt)>new Date());}
+
+function updateDemandMeetingButton(){
+ const button=document.getElementById('bookDemandMeeting');if(!button)return;
+ const own=Boolean(demandPosterProfile&&getAuthUser()?.id&&demandPosterProfile.accountId===getAuthUser().id);
+ button.disabled=!demandPosterProfile||!currentDemand||!demandIsActive(currentDemand)||own;
+ button.title=own?'Bạn không thể gửi yêu cầu gặp mặt cho chính mình.':currentDemand&&!demandIsActive(currentDemand)?'Bài đăng đã đóng hoặc hết hạn.':'';
+}
+function initDemandBooking(){
+ initSharedBooking({triggerId:'bookDemandMeeting',getContext:()=>({kind:'demand',id:currentDemand?.id}),
+  onSuccess:owner=>setDemandText('#demandActionMessage,#demandBookingStatus','Đã gửi yêu cầu gặp mặt đến '+(owner.fullName||'chủ bài đăng')+'. Bạn có thể theo dõi tại Hồ sơ → Cuộc hẹn.')});
+}
+window.addEventListener('account-refreshed',updateDemandMeetingButton);
 document.addEventListener('DOMContentLoaded',()=>{
  loadDemandDetail();document.getElementById('saveDemand').addEventListener('click',toggleDemandSave);document.getElementById('shareDemand').addEventListener('click',shareDemand);
- document.getElementById('revealDemandPhone').addEventListener('click',()=>{if(!demandPosterProfile)return;if(typeof requireAuth==='function'&&!requireAuth(location.href))return;const phone=document.getElementById('demandPosterPhone');phone.replaceChildren();const link=document.createElement('a');link.textContent=demandPosterProfile.phone||'Người đăng chưa cập nhật số điện thoại';if(demandPosterProfile.phone)link.href='tel:'+demandPosterProfile.phone.replace(/[^+0-9]/g,'');phone.append(link);phone.hidden=false;});
+ initDemandBooking();
 });
 async function loadDemandDetail(){
+ currentDemand=null;demandPosterProfile=null;updateDemandMeetingButton();
+ for(const id of ['demandPoster','demandPosterProfile','contactDemandPoster']){const link=document.getElementById(id);link.removeAttribute('href');link.setAttribute('aria-disabled','true');link.tabIndex=-1;}
  const status=document.getElementById('demandPageStatus'),content=document.getElementById('demandDetailContent');content.hidden=true;status.hidden=false;status.textContent='Đang tải bài tìm mua…';
  const id=new URLSearchParams(location.search).get('id');if(!id){status.textContent='Thiếu mã bài đăng tìm mua.';return;}
  try{
@@ -27,11 +41,13 @@ async function loadDemandDetail(){
 }
 async function loadDemandPoster(d){
  try{
-  const p=await resolveSellerProfile({accountId:d.posterAccountId,profileId:d.profileId});demandPosterProfile=p;
+  const endpoint=d.posterAccountId?'profiles/account/'+encodeURIComponent(d.posterAccountId):d.profileId?'profiles/'+encodeURIComponent(d.profileId):null;if(!endpoint)throw Error('Thiếu mã người đăng.');
+  const p=await workflowRequest('profile',endpoint);if(!p?.id||!p?.accountId||(d.profileId&&p.id!==d.profileId))throw Error('Không tìm thấy chủ bài đăng.');demandPosterProfile=p;
   setDemandText('#demandPosterName',p.fullName||'Người đăng');const avatar=document.getElementById('demandPosterAvatar');avatar.src=accountAvatarUrl({avatar:p.avatarUrl});avatar.alt=p.fullName||'Người đăng';avatar.onerror=()=>{avatar.onerror=null;avatar.src=accountAvatarUrl(null);};
-  const href=sellerProfileLink(p);for(const id of ['demandPoster','demandPosterProfile','contactDemandPoster'])document.getElementById(id).href=href;
+  const href=sellerProfileLink(p);for(const id of ['demandPoster','demandPosterProfile','contactDemandPoster']){const link=document.getElementById(id);link.href=href;link.removeAttribute('aria-disabled');link.removeAttribute('tabindex');}
+  updateDemandMeetingButton();
   setDemandText('#demandPosterVerified',['VERIFIED','APPROVED'].includes(p.kycStatus)?'✓ Đã xác minh danh tính':p.kycStatus==='PENDING'?'Đang chờ xác minh':'Chưa xác minh danh tính');setDemandText('#demandPosterJoined',p.createdAt?'Tham gia từ '+demandDate(p.createdAt):'');
- }catch(error){setDemandText('#demandPosterName','Không tải được người đăng');document.getElementById('demandPosterAvatar').src=accountAvatarUrl(null);document.getElementById('revealDemandPhone').disabled=true;}
+ }catch(error){setDemandText('#demandPosterName','Không tải được người đăng');document.getElementById('demandPosterAvatar').src=accountAvatarUrl(null);demandPosterProfile=null;updateDemandMeetingButton();for(const id of ['demandPoster','demandPosterProfile','contactDemandPoster']){const link=document.getElementById(id);link.removeAttribute('href');link.setAttribute('aria-disabled','true');link.tabIndex=-1;}}
 }
 async function loadSimilarDemands(d){
  const grid=document.getElementById('similarDemandList');grid.replaceChildren();

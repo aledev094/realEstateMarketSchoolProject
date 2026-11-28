@@ -812,6 +812,55 @@ button {
 }
 
 /* CARDS GRID */
+.marketplace-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  margin-top: 40px;
+}
+
+.marketplace-page-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #475569;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.marketplace-page-next {
+  background: #059669;
+  border-color: #059669;
+  color: #ffffff;
+}
+
+.marketplace-page-button:hover:not(:disabled) { border-color: #047857; }
+.marketplace-page-next:hover:not(:disabled) { background: #047857; }
+.marketplace-page-button:focus-visible { outline: 3px solid #6ee7b7; outline-offset: 3px; }
+.marketplace-page-button:disabled {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+.marketplace-page-status { color: #64748b; font-size: 14px; white-space: nowrap; }
+.marketplace-message { grid-column: 1 / -1; padding: 48px 16px; text-align: center; color: #64748b; }
+.marketplace-message button { margin-top: 16px; }
+#featured-section { scroll-margin-top: 96px; }
+
+@media (max-width: 480px) {
+  .marketplace-pagination { gap: 12px; }
+  .marketplace-page-button { padding: 10px 12px; font-size: 13px; }
+}
+
 .properties-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

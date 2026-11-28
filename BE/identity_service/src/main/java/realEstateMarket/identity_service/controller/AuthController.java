@@ -34,6 +34,15 @@ public class AuthController {
         return accounts.findAll(org.springframework.data.domain.Sort.by("createdAt").descending()).stream().map(this::publicAccount).toList();
     }
 
+    @PatchMapping("/accounts/{id}/status")
+    public java.util.Map<String,Object> accountStatus(@PathVariable String id, @RequestParam String status, @RequestHeader("Authorization") String token) {
+        var actor = current(token);
+        if (!"ADMIN".equals(actor.getRole())) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        var target = accounts.findById(id).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
+        if ("ADMIN".equals(target.getRole()) || !java.util.Set.of("ACTIVE","LOCKED").contains(target.getStatus()) || !java.util.Set.of("ACTIVE","LOCKED").contains(status)) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Không thể thay đổi trạng thái tài khoản này.");
+        target.setStatus(status); return publicAccount(accounts.save(target));
+    }
+
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest request) {
         try {

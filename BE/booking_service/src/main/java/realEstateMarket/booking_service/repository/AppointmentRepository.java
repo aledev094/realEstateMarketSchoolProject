@@ -12,6 +12,11 @@ import java.util.List;
 
 @Repository
 public interface AppointmentRepository extends JpaRepository<Appointment, String> {
+    java.util.Optional<Appointment> findByBuyerProfileIdAndClientRequestId(String profileId,String requestId);
+    List<Appointment> findBySellerProfileIdAndStatus(String profileId,String status);
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Appointment a where a.id=:id")
+    java.util.Optional<Appointment> findForUpdate(@Param("id")String id);
 
     Page<Appointment> findByBuyerProfileIdOrderByCreatedAtDesc(String buyerProfileId, Pageable pageable);
 

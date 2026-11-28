@@ -369,7 +369,7 @@ public class DemandService {
                 .maxArea(demand.getMaxArea())
                 .desiredBedrooms(demand.getDesiredBedrooms())
                 .desiredBathrooms(demand.getDesiredBathrooms())
-                .status(demand.getStatus())
+                .status(demand.getStatus()).moderationReason(demand.getModerationReason())
                 .createdAt(demand.getCreatedAt())
                 .expiresAt(demand.getExpiresAt())
                 .proposalsCount(proposalsCount)

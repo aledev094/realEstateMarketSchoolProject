@@ -81,7 +81,10 @@ public class Demand {
     private Integer desiredBathrooms;
 
     @Column(length = 20)
-    private String status; // ACTIVE, MATCHED, CLOSED
+    private String status;
+
+    @Column(columnDefinition = "TEXT")
+    private String moderationReason; // ACTIVE, MATCHED, CLOSED
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

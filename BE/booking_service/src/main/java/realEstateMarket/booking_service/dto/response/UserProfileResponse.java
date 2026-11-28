@@ -13,6 +13,7 @@ public class UserProfileResponse {
     private String id;
     private String accountId;
     private String fullName;
+    @com.fasterxml.jackson.annotation.JsonAlias("phone")
     private String phoneNumber;
     private String avatarUrl;
     private String kycStatus;

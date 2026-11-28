@@ -13,11 +13,19 @@ import java.math.BigDecimal;
 import java.util.Map;
 
 @RestController @RequiredArgsConstructor
+@CrossOrigin(originPatterns="*")
 @RequestMapping("/api/payments")
 public class PaymentController {
     private final PaymentService service;
     private final TokenAccount actor;
     private final QrImageService qr;
+    @GetMapping("/plans")
+    public java.util.List<AccountPlan> plans() { return AccountPlan.all(); }
+    @PostMapping("/plan-purchases")
+    public TransactionResponse purchasePlan(@RequestHeader(value="Authorization",required=false) String token,
+            @Valid @RequestBody PlanPurchaseRequest request) {
+        return service.purchasePlan(actor.requireAccount(token),request);
+    }
     @org.springframework.beans.factory.annotation.Value("${app.vip.price:99000}")
     private BigDecimal configuredPrice;
     @org.springframework.beans.factory.annotation.Value("${app.vip.duration-days:30}")

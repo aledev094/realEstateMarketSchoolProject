@@ -21,6 +21,7 @@ import java.util.List;
 public class PropertyController {
 
     private final PropertyService propertyService;
+    private final realEstateMarket.property_service.client.AccountSessionClient accountSessionClient;
 
     // Dùng @ModelAttribute để có thể nhận cả JSON/Text và List<File> trong cùng 1 request form-data
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -68,19 +69,19 @@ public class PropertyController {
 
     @GetMapping("/my-listings")
     public java.util.List<realEstateMarket.property_service.dto.response.PropertyResponse> myListings(@RequestHeader("Authorization") String token) {
-        java.util.Map account;
-        try { account = org.springframework.web.client.RestClient.create("http://localhost:8081").get().uri("/api/auth/session").header("Authorization", token).retrieve().body(java.util.Map.class); }
-        catch (Exception e) { throw new org.springframework.web.server.ResponseStatusException(HttpStatus.UNAUTHORIZED); }
-        return propertyService.ownProperties(account.get("id").toString());
+        return propertyService.ownProperties(accountSessionClient.requireAccountId(token));
     }
     // Cập nhật BĐS
     @PutMapping("/{id}")
     public ResponseEntity<?> updateProperty(
             @PathVariable String id,
             @RequestBody UpdatePropertyRequest request,
-            @RequestHeader("X-Account-Id") String accountId) {
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        String accountId = accountSessionClient.requireAccountId(authorization);
         try {
             return ResponseEntity.ok(propertyService.updateProperty(id, request, accountId));
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            throw e;
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
@@ -126,8 +127,14 @@ public class PropertyController {
     }
 
     @PatchMapping("/{id}/moderation")
-    public ResponseEntity<?> moderateProperty(@PathVariable String id, @RequestParam String status) {
-        try { return ResponseEntity.ok(propertyService.moderateProperty(id, status)); }
+    public ResponseEntity<?> moderateProperty(@PathVariable String id, @RequestParam String status,
+            @RequestHeader("Authorization") String token,
+            @RequestBody(required = false) java.util.Map<String,String> body) {
+        accountSessionClient.requireAdmin(token);
+        String reason = body == null ? "" : body.getOrDefault("reason", "");
+        if (java.util.Set.of("REJECTED","HIDDEN","REMOVED").contains(status) && reason.isBlank())
+            return ResponseEntity.badRequest().body("Vui lòng nhập lý do.");
+        try { return ResponseEntity.ok(propertyService.moderateProperty(id, status, reason)); }
         catch (IllegalArgumentException | IllegalStateException e) { return ResponseEntity.badRequest().body(e.getMessage()); }
     }
 

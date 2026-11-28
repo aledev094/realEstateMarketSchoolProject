@@ -50,7 +50,7 @@ spring:
         - id: booking-service
           uri: lb://BOOKING-SERVICE
           predicates:
-            - Path=/api/bookings/**
+            - Path=/api/bookings/**,/api/booking-notifications/**
 
         - id: notification-service
           uri: lb://NOTIFICATION-SERVICE

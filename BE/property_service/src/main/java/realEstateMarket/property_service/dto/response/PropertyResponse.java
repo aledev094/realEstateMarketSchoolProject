@@ -24,6 +24,7 @@ public class PropertyResponse {
     private String street;
     private String description;
     private String status;
+    private String moderationReason;
     private LocalDateTime createdAt;
 
     // Danh sách ảnh đi kèm bài đăng

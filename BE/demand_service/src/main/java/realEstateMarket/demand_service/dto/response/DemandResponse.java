@@ -55,7 +55,8 @@ public class DemandResponse {
     private Integer desiredBedrooms;
     private Integer desiredBathrooms;
 
-    private String status; // ACTIVE, MATCHED, CLOSED
+    private String status;
+    private String moderationReason; // ACTIVE, MATCHED, CLOSED
     private LocalDateTime createdAt;
     private LocalDateTime expiresAt;
 

@@ -5,6 +5,28 @@
 
 let currentPropertyId = null;
 let currentPropertyTitle = '';
+let propertyForEditing = null;
+let editAccessRevision = 0;
+
+async function updatePropertyEditAction() {
+  const revision = ++editAccessRevision;
+  const button = document.getElementById('btnEditProperty');
+  if (!button) return;
+  button.hidden = true;
+  button.removeAttribute('href');
+  const property = propertyForEditing;
+  if (!property || typeof canEditProperty !== 'function') return;
+  const allowed = await canEditProperty(property);
+  if (revision !== editAccessRevision || !allowed) return;
+  button.href = 'edit-property.html?id=' + encodeURIComponent(property.id);
+  button.hidden = false;
+}
+
+window.addEventListener('account-refreshed', updatePropertyEditAction);
+window.addEventListener('storage', event => {
+  if (!event.key || ['landvista_token', 'landvista_currentUser'].includes(event.key)) updatePropertyEditAction();
+});
+window.addEventListener('focus', updatePropertyEditAction);
 
 document.addEventListener('DOMContentLoaded', () => {
   initHeaderState();
@@ -14,6 +36,12 @@ document.addEventListener('DOMContentLoaded', () => {
   initPhotoGalleryModal();
   initDocumentActions();
   resetListingSeller();
+  const editButton = document.getElementById('btnEditProperty');
+  if (editButton) editButton.addEventListener('click', async event => {
+    event.preventDefault();
+    await updatePropertyEditAction();
+    if (!editButton.hidden && editButton.hasAttribute('href')) window.location.href = editButton.href;
+  });
   loadPropertyDetailFromBackend();
 });
 
@@ -172,114 +200,9 @@ function initTabsNavigation() {
 
 // 4. Modal đặt lịch hẹn gặp mặt (Booking Service)
 function initBookingModal() {
-  const modal = document.getElementById('bookingModal');
-  const btnOpen = document.getElementById('btnOpenBookingModal');
-  const btnClose = document.getElementById('btnCloseBookingModal');
-  const btnCancel = document.getElementById('btnCancelBooking');
-  const form = document.getElementById('bookingAppointmentForm');
-
-  if (!modal) return;
-
-  function openModal() {
-    modal.classList.add('open');
-    const dateInput = document.getElementById('bookingDate');
-    if (dateInput && !dateInput.value) {
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      dateInput.value = tomorrow.toISOString().split('T')[0];
-    }
-  }
-
-  function closeModal() {
-    modal.classList.remove('open');
-  }
-
-  // Yêu cầu đăng nhập khi bấm đặt lịch hẹn
-  btnOpen?.addEventListener('click', (e) => {
-    const isLogged = typeof isAuthenticated === 'function' ? isAuthenticated() : !!localStorage.getItem('landvista_currentUser');
-    if (!isLogged) {
-      e.preventDefault();
-      const currentUrl = window.location.href;
-      if (typeof requireAuth === 'function') {
-        requireAuth(currentUrl);
-      } else {
-        window.location.href = `login.html?redirect=${encodeURIComponent(currentUrl)}`;
-      }
-      return;
-    }
-    openModal();
-  });
-
-  // Yêu cầu đăng nhập khi bấm xem liên hệ người bán
-  const contactSellerBtn = document.getElementById('btnContactSeller');
-  if (contactSellerBtn) {
-    contactSellerBtn.addEventListener('click', (e) => {
-      const isLogged = typeof isAuthenticated === 'function' ? isAuthenticated() : !!localStorage.getItem('landvista_currentUser');
-      if (!isLogged) {
-        e.preventDefault();
-        const currentUrl = window.location.href;
-        if (typeof requireAuth === 'function') {
-          requireAuth(currentUrl);
-        } else {
-          window.location.href = `login.html?redirect=${encodeURIComponent(currentUrl)}`;
-        }
-      }
-    });
-  }
-  btnClose?.addEventListener('click', closeModal);
-  btnCancel?.addEventListener('click', closeModal);
-
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) closeModal();
-  });
-
-  form?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const date = document.getElementById('bookingDate')?.value;
-    const time = document.getElementById('bookingTime')?.value;
-    const purpose = document.getElementById('bookingPurpose')?.value;
-    const note = document.getElementById('bookingNote')?.value;
-
-    if (!date || !time) {
-      alert('Vui lòng chọn ngày và giờ hẹn!');
-      return;
-    }
-
-    let user = {};
-    try {
-      user = (typeof getAuthUser === 'function' ? getAuthUser() : null) || JSON.parse(localStorage.getItem('landvista_currentUser') || '{}');
-    } catch (e) {
-      user = {};
-    }
-
-    if (!user || !user.id) {
-      alert('Vui lòng đăng nhập trước khi gửi yêu cầu đặt lịch hẹn!');
-      return;
-    }
-
-    const currentPropertyLocation = document.querySelector('.property-location-line span')?.textContent.trim() || '';
-    const bookingPayload = {
-      propertyId: currentPropertyId,
-      sellerProfileId: listingSeller?.id || '',
-      appointmentTime: `${date}T${time}:00`,
-      meetingLocation: currentPropertyLocation,
-      notes: `${purpose ? '[' + purpose + '] ' : ''}${note || ''}`
-    };
-
-    const btnSubmit = document.getElementById('btnSubmitBooking');
-    if (btnSubmit) btnSubmit.disabled = true;
-
-    try {
-      if (typeof apiCreateBooking === 'function') {
-        await apiCreateBooking(bookingPayload, user.id, user.profileId);
-      }
-      closeModal();
-      alert('GỬI YÊU CẦU GẶP MẶT THÀNH CÔNG!\n\nLịch hẹn đã được ghi nhận trên hệ thống. Chủ đất sẽ phản hồi lại bạn sớm.');
-    } catch (err) {
-      alert('Không thể tạo cuộc hẹn: ' + (err.message || 'Lỗi kết nối máy chủ.'));
-    } finally {
-      if (btnSubmit) btnSubmit.disabled = false;
-    }
+  initSharedBooking({triggerId:'btnOpenBookingModal',getContext:()=>({kind:'property',id:currentPropertyId})});
+  document.getElementById('btnContactSeller')?.addEventListener('click',event=>{
+    if(!getAuthUser()){event.preventDefault();requireAuth(location.href);}
   });
 }
 
@@ -452,6 +375,8 @@ async function loadPropertyDetailFromBackend() {
 
     currentPropertyId = data.id;
     currentPropertyTitle = data.title || '';
+    propertyForEditing = data;
+    updatePropertyEditAction();
 
     // 1. Tiêu đề chính
     const titleEl = document.querySelector('.property-main-title');
@@ -511,12 +436,6 @@ async function loadPropertyDetailFromBackend() {
     if (unitPriceEl && data.area && data.price) {
       const perM2 = (Number(data.price) / Number(data.area) / 1000000).toFixed(1);
       unitPriceEl.textContent = `${perM2} triệu/m² · Có thương lượng`;
-    }
-
-    // 9. Cập nhật nút Sửa bài
-    const editBtn = document.querySelector('a[href*="edit-property.html"]');
-    if (editBtn) {
-      editBtn.href = `edit-property.html?id=${data.id}`;
     }
 
     // 10. Cập nhật thông tin trong Modal đặt lịch hẹn

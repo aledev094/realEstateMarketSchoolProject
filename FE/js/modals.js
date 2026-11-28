@@ -851,31 +851,9 @@ function syncHeaderGlobalUI() {
     }
   });
 
-  // 2. Notification Badge
-  let unreadCount = 0;
-  try {
-    const list = JSON.parse(localStorage.getItem('landvista_notifications') || '[]');
-    unreadCount = list.filter(n => n.unread).length;
-  } catch (e) {
-    unreadCount = 0;
-  }
-
-  const bellButtons = document.querySelectorAll('#btnNotificationBell, .btn-header-icon[title="Thông báo"], #btnNotification');
-  bellButtons.forEach(bell => {
-    bell.onclick = toggleNotificationPopup;
-    let badge = bell.querySelector('.header-notif-badge');
-    if (unreadCount > 0) {
-      if (!badge) {
-        badge = document.createElement('span');
-        badge.className = 'header-notif-badge';
-        badge.style.cssText = 'position:absolute; top:4px; right:4px; width:8px; height:8px; background:#ef4444; border-radius:50%; border:2px solid #fff;';
-        bell.style.position = 'relative';
-        bell.appendChild(badge);
-      }
-    } else if (badge) {
-      badge.remove();
-    }
-  });
+  // Notification state is fetched for the authenticated account.
+  document.querySelectorAll('#btnNotificationBell, .btn-header-icon[title="Thông báo"], #btnNotification').forEach(bell=>bell.onclick=toggleNotificationPopup);
+  if(typeof refreshAccountNotifications==='function')refreshAccountNotifications();
 }
 
 // Star rating

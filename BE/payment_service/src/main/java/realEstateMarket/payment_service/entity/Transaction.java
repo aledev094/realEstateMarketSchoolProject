@@ -26,6 +26,7 @@ public class Transaction {
     private String transactionType; // DEPOSIT, POST_FEE, VIP_UPGRADE
     @Column(name = "description", length = 255)
     private String description;
+    private String planCode;
     @Column(name = "qr_payload", length = 600)
     private String qrPayload;
     @Column(name = "created_at", updatable = false)

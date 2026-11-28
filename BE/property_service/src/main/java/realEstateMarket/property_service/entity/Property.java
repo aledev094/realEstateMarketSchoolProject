@@ -83,7 +83,10 @@ public class Property {
     private Double longitude;
 
     @Column(length = 20)
-    private String status; // PENDING, AVAILABLE, SOLD, HIDDEN
+    private String status;
+
+    @Column(columnDefinition = "TEXT")
+    private String moderationReason; // PENDING, AVAILABLE, SOLD, HIDDEN
 
     @Column(name = "is_verified_by_admin")
     private Boolean isVerifiedByAdmin;

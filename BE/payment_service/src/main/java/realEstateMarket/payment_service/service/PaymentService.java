@@ -76,8 +76,38 @@ public class PaymentService {
     @Transactional(readOnly=true)
     public VipResponse vipStatus(String accountId) {
         return memberships.findByAccountId(accountId)
-            .map(v -> new VipResponse(v.getExpiresAt().isAfter(LocalDateTime.now()),v.getStartedAt(),v.getExpiresAt()))
+            .map(v -> new VipResponse(v.getExpiresAt().isAfter(LocalDateTime.now()),v.getStartedAt(),v.getExpiresAt(),
+                v.getExpiresAt().isAfter(LocalDateTime.now()) ? (v.getPlanCode()==null?"VIP":v.getPlanCode()) : "FREE",v.getPriorityUntil()))
             .orElse(new VipResponse(false,null,null));
+    }
+
+    @Transactional
+    public TransactionResponse purchasePlan(String accountId, PlanPurchaseRequest request) {
+        AccountPlan plan=AccountPlan.find(request.planCode());
+        Wallet wallet=wallets.lockByAccountId(accountId).orElseThrow(()->new ResponseStatusException(HttpStatus.CONFLICT,"Số dư ví không đủ để mua gói."));
+        String reference="PLAN-"+request.requestId();
+        var previous=transactions.findByTransactionReference(reference).orElse(null);
+        if(previous!=null){
+            if(!previous.getAccountId().equals(accountId)||!plan.code().equals(previous.getPlanCode()))
+                throw new ResponseStatusException(HttpStatus.CONFLICT,"Mã giao dịch đã được sử dụng.");
+            return TransactionResponse.of(previous);
+        }
+        if(wallet.getBalance().compareTo(plan.price())<0)throw new ResponseStatusException(HttpStatus.CONFLICT,"Số dư ví không đủ để mua gói.");
+        LocalDateTime now=LocalDateTime.now();
+        var member=memberships.lockByAccountId(accountId).orElseGet(()->VipMembership.builder().accountId(accountId).startedAt(now).expiresAt(now).build());
+        var ranks=java.util.Map.of("FREE",0,"VIP",0,"SILVER",1,"GOLD",2,"DIAMOND",3);
+        if(member.getExpiresAt().isAfter(now)&&ranks.getOrDefault(member.getPlanCode()==null?"VIP":member.getPlanCode(),0)>ranks.get(plan.code()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Không thể hạ hạng khi gói hiện tại còn hiệu lực.");
+        boolean renew=plan.code().equals(member.getPlanCode())&&member.getExpiresAt().isAfter(now);
+        member.setExpiresAt((renew?member.getExpiresAt():now).plusMonths(plan.durationMonths()));
+        if(!renew)member.setStartedAt(now);
+        member.setPlanCode(plan.code()); member.setPriorityUntil(now.plusDays(plan.priorityDays()));
+        wallet.setBalance(wallet.getBalance().subtract(plan.price()));wallets.save(wallet);memberships.save(member);
+        var tx=transactions.save(Transaction.builder().accountId(accountId).amount(plan.price()).planCode(plan.code())
+            .transactionReference(reference).transactionType("VIP_UPGRADE").paymentMethod("WALLET")
+            .description(plan.name()).status("SUCCESS").completedAt(now).build());
+        emit(tx,"VIP_UPGRADED","Nâng cấp tài khoản thành công",plan.name()+" đã được kích hoạt.");
+        return TransactionResponse.of(tx);
     }
 
     @Transactional
@@ -149,6 +179,8 @@ public class PaymentService {
             VipMembership.builder().accountId(accountId).startedAt(now).expiresAt(now).build());
         LocalDateTime start = v.getExpiresAt().isAfter(now) ? v.getExpiresAt() : now;
         v.setExpiresAt(start.plusDays(vipDurationDays));
+        v.setPlanCode("VIP");
+        v.setPriorityUntil(null);
         memberships.save(v);
     }
 

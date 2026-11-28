@@ -324,8 +324,10 @@ button {
 }
 
 .profile-info-body {
-  padding: 0 32px 32px;
-  margin-top: -50px;
+  position: relative;
+  z-index: 1;
+  padding: 24px 32px 32px;
+  margin-top: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 24px;
@@ -334,6 +336,8 @@ button {
 
 .profile-avatar-wrapper {
   position: relative;
+  margin-top: -74px;
+  align-self: flex-start;
   flex-shrink: 0;
 }
 
@@ -375,7 +379,8 @@ button {
   font-family: var(--font-heading);
   font-size: 26px;
   font-weight: 700;
-  color: var(--text-main);
+  color: var(--primary-dark);
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -890,10 +895,19 @@ button {
     flex-direction: column;
     justify-content: center;
     text-align: center;
-    margin-top: -40px;
+    margin-top: 0;
   }
   .profile-avatar-wrapper {
-    margin: 0 auto;
+    margin: -64px auto 0;
+    align-self: center;
+  }
+  .profile-title-block {
+    flex: 0 1 auto;
+    min-width: 0;
+    width: 100%;
+  }
+  .profile-user-name {
+    justify-content: center;
   }
   .profile-contacts-row {
     justify-content: center;

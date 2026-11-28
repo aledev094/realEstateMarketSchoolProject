@@ -21,6 +21,30 @@ import java.math.BigDecimal;
 public class DemandController {
 
     private final DemandService demandService;
+    private final realEstateMarket.demand_service.repository.DemandRepository demandRepository;
+    @PatchMapping("/{id}/moderation")
+    @org.springframework.transaction.annotation.Transactional
+    public Object moderate(@PathVariable String id, @RequestParam String status, @RequestHeader("Authorization") String token, @RequestBody(required=false) java.util.Map<String,String> body) {
+        var actor = org.springframework.web.client.RestClient.create("http://localhost:8081").get().uri("/api/auth/session").header("Authorization",token).retrieve().body(java.util.Map.class);
+        if (actor == null || !"ADMIN".equals(actor.get("role"))) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN);
+        var item = demandRepository.findById(id).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND));
+        String previous = item.getStatus();
+        boolean allowed = status.equals(previous) || switch(status) {
+            case "HIDDEN" -> "ACTIVE".equals(previous);
+            case "ACTIVE" -> "HIDDEN".equals(previous) || "PENDING".equals(previous);
+            case "REMOVED" -> java.util.Set.of("ACTIVE","HIDDEN","CLOSED").contains(previous);
+            case "REJECTED" -> "PENDING".equals(previous);
+            default -> false;
+        };
+        if (!allowed) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.CONFLICT, "Trạng thái đã thay đổi. Hãy tải lại.");
+        if (!status.equals(previous)) {
+            String reason = body == null ? "" : body.getOrDefault("reason", "").trim();
+            if (!"ACTIVE".equals(status) && reason.isBlank()) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng nhập lý do.");
+            item.setStatus(status); item.setModerationReason(reason); demandRepository.save(item);
+        }
+        return demandService.getDemandById(id);
+    }
+
     private final realEstateMarket.demand_service.service.DemandSaveService demandSaves;
     private String authenticatedAccount(String token) {
         try {

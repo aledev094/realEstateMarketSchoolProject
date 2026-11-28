@@ -1,6 +1,7 @@
 // Main JavaScript for LandVista Marketplace
 document.addEventListener('DOMContentLoaded', function () {
   console.log('LandVista Marketplace Frontend initialized.');
+  initMarketplacePagination();
   loadRealPropertiesFromBackend();
   loadMarketplaceStatistics();
 
@@ -11,23 +12,6 @@ document.addEventListener('DOMContentLoaded', function () {
       console.log('Navigating to LandVista Marketplace Home');
     });
   });
-
-  // 3. Category Filter Dropdown (Tất cả bài đăng / Bài đăng bán / Bài đăng tìm mua)
-  const categorySelect = document.getElementById('propertyCategorySelect');
-  if (categorySelect) {
-    categorySelect.addEventListener('change', function () {
-      const cat = this.value;
-      const allCards = document.querySelectorAll('.properties-grid article');
-      allCards.forEach(card => {
-        const cardCat = card.getAttribute('data-category');
-        if (cat === 'all' || cardCat === cat) {
-          card.style.display = 'flex';
-        } else {
-          card.style.display = 'none';
-        }
-      });
-    });
-  }
 
   // 3b. Property Type Pills Interaction (Đồng bộ với Dropdown)
   const pills = document.querySelectorAll('.type-pill');
@@ -126,45 +110,144 @@ document.addEventListener('DOMContentLoaded', function () {
 // ========================================================
 // 9. Load Real Properties & Demands from Database
 // ========================================================
-async function loadRealPropertiesFromBackend() {
+const marketplacePagination = {
+  pageSize: 6, page: 0, category: 'all', revision: 0,
+  sources: {
+    sale: {total: null, pages: new Map()},
+    demand: {total: null, pages: new Map()}
+  }
+};
+
+function initMarketplacePagination() {
+  const select = document.getElementById('propertyCategorySelect');
+  const category = new URLSearchParams(location.search).get('category');
+  if (select) {
+    if (['all', 'sale', 'demand'].includes(category)) select.value = category;
+    marketplacePagination.category = select.value;
+    select.addEventListener('change', () => {
+      marketplacePagination.category = select.value;
+      loadRealPropertiesFromBackend(0);
+    });
+  }
+  document.getElementById('marketplacePreviousPage')?.addEventListener('click', () => {
+    loadRealPropertiesFromBackend(marketplacePagination.page - 1, true);
+  });
+  document.getElementById('marketplaceNextPage')?.addEventListener('click', () => {
+    loadRealPropertiesFromBackend(marketplacePagination.page + 1, true);
+  });
+}
+
+async function getMarketplaceSourcePage(kind, page) {
+  const source = marketplacePagination.sources[kind];
+  const size = marketplacePagination.pageSize;
+  if (source.items) return source.items.slice(page * size, (page + 1) * size);
+  if (!source.pages.has(page)) {
+    const endpoint = kind === 'sale'
+      ? `properties/filter?status=AVAILABLE&page=${page}&size=${size}`
+      : `demands?status=ACTIVE&page=${page}&size=${size}`;
+    const pending = workflowRequest(kind === 'sale' ? 'property' : 'demand', endpoint).then(data => {
+      if (Array.isArray(data)) {
+        source.items = data;
+        source.total = data.length;
+        return data.slice(page * size, (page + 1) * size);
+      }
+      if (!Array.isArray(data?.content) || !Number.isInteger(data.totalElements) || data.totalElements < 0) {
+        throw new Error('Không tải được số lượng bài đăng. Vui lòng thử lại.');
+      }
+      source.total = data.totalElements;
+      return data.content;
+    }).catch(error => {
+      source.pages.delete(page);
+      throw error;
+    });
+    source.pages.set(page, pending);
+  }
+  return source.pages.get(page);
+}
+
+// Keep the existing sale/demand alternation, then continue with the remaining
+// source. Map the six visible cards to API pages instead of downloading all rows.
+function marketplacePageEntries(page, category) {
+  const {sources, pageSize} = marketplacePagination;
+  const sales = sources.sale.total || 0, demands = sources.demand.total || 0;
+  const total = category === 'all' ? sales + demands : sources[category].total;
+  const paired = Math.min(sales, demands);
+  const entries = [];
+  for (let index = page * pageSize; index < Math.min((page + 1) * pageSize, total); index++) {
+    if (category !== 'all') entries.push({kind: category, index});
+    else if (index < paired * 2) entries.push({kind: index % 2 === 0 ? 'sale' : 'demand', index: Math.floor(index / 2)});
+    else entries.push({kind: sales > demands ? 'sale' : 'demand', index: index - paired});
+  }
+  return entries;
+}
+
+function updateMarketplacePager(page, totalPages, busy = false) {
+  const previous = document.getElementById('marketplacePreviousPage');
+  const next = document.getElementById('marketplaceNextPage');
+  const status = document.getElementById('marketplacePageStatus');
+  if (previous) previous.disabled = busy || page <= 0;
+  if (next) next.disabled = busy || totalPages === 0 || page >= totalPages - 1;
+  if (status) status.textContent = busy ? 'Đang tải…' : `${totalPages ? page + 1 : 0} / ${totalPages}`;
+}
+
+async function loadRealPropertiesFromBackend(requestedPage = 0, scrollToResults = false) {
   const grid = document.querySelector('.properties-grid');
   if (!grid) return;
-  grid.innerHTML = `
-    <div class="loading-spinner-box" style="grid-column: 1 / -1; text-align: center; padding: 48px 0;">
-      <div class="spinner" style="margin: 0 auto 16px;"></div>
-      <p style="color: var(--text-muted, #64748b); font-size: 15px;">Đang tải bài đăng từ hệ thống…</p>
-    </div>
-  `;
-
-  // Fetch from unified API Gateway (Port 8080)
-  const results = await Promise.allSettled([
-    workflowRequest('property', 'properties/filter?status=AVAILABLE&page=0&size=30'),
-    workflowRequest('demand', 'demands?status=ACTIVE&page=0&size=30')
-  ]);
-
-  const sales = results[0].status === 'fulfilled' ? (results[0].value?.content || results[0].value || []) : [];
-  const demands = results[1].status === 'fulfilled' ? (results[1].value?.content || results[1].value || []) : [];
-
-  const blocks = [];
-  const maxItems = Math.max(sales.length, demands.length);
-  for (let index = 0; index < maxItems; index++) {
-    if (sales[index]) blocks.push(renderSaleCardHtml(sales[index]));
-    if (demands[index]) blocks.push(renderDemandCardHtml(demands[index]));
+  const state = marketplacePagination;
+  const revision = ++state.revision;
+  const category = state.category;
+  grid.setAttribute('aria-busy', 'true');
+  updateMarketplacePager(0, 0, true);
+  grid.innerHTML = '<p class="marketplace-message" role="status">Đang tải bài đăng từ hệ thống…</p>';
+  try {
+    const kinds = category === 'all' ? ['sale', 'demand'] : [category];
+    const metadata = await Promise.allSettled(kinds.map(kind =>
+      state.sources[kind].total === null ? getMarketplaceSourcePage(kind, 0) : Promise.resolve()
+    ));
+    const failed = metadata.find(result => result.status === 'rejected');
+    if (failed) throw failed.reason;
+    if (revision !== state.revision) return;
+    const total = kinds.reduce((sum, kind) => sum + state.sources[kind].total, 0);
+    const totalPages = Math.ceil(total / state.pageSize);
+    const page = Math.max(0, Math.min(requestedPage, totalPages - 1));
+    const entries = marketplacePageEntries(page, category);
+    const needed = new Map();
+    entries.forEach(({kind, index}) => {
+      const sourcePage = Math.floor(index / state.pageSize);
+      needed.set(`${kind}:${sourcePage}`, {kind, sourcePage});
+    });
+    const pages = new Map(await Promise.all([...needed].map(async ([key, {kind, sourcePage}]) =>
+      [key, await getMarketplaceSourcePage(kind, sourcePage)]
+    )));
+    if (revision !== state.revision) return;
+    const cards = entries.map(({kind, index}) => {
+      const row = pages.get(`${kind}:${Math.floor(index / state.pageSize)}`)[index % state.pageSize];
+      if (!row) throw new Error('Danh sách bài đăng đã thay đổi. Vui lòng tải lại.');
+      return kind === 'sale' ? renderSaleCardHtml(row) : renderDemandCardHtml(row);
+    });
+    state.page = page;
+    grid.innerHTML = cards.length ? cards.join('') : '<p class="marketplace-message">Chưa có bài đăng nào trong mục này.</p>';
+    hydrateListingOwners(grid);
+    wireMarketplaceFavorites(grid);
+    updateMarketplacePager(page, totalPages);
+    if (scrollToResults) document.getElementById('featured-section')?.scrollIntoView({behavior: 'smooth', block: 'start'});
+  } catch (error) {
+    if (revision !== state.revision) return;
+    grid.innerHTML = '<div class="marketplace-message" role="alert"><p>Chưa tải được danh sách bài đăng. Vui lòng thử lại.</p><button type="button" class="marketplace-page-button" id="retryMarketplacePage">Tải lại</button></div>';
+    document.getElementById('retryMarketplacePage').addEventListener('click', () => {
+      // Refresh totals and cached rows after a failed or outdated page.
+      Object.values(state.sources).forEach(source => { source.total = null; source.items = null; source.pages.clear(); });
+      loadRealPropertiesFromBackend(requestedPage);
+    });
+    updateMarketplacePager(0, 0, true);
+    document.getElementById('marketplacePageStatus').textContent = '— / —';
+    console.warn('Không tải được trang bài đăng:', error);
+  } finally {
+    if (revision === state.revision) grid.setAttribute('aria-busy', 'false');
   }
+}
 
-  if (blocks.length > 0) {
-    grid.innerHTML = blocks.join('');
-  } else {
-    grid.innerHTML = `
-      <div style="grid-column: 1/-1; text-align: center; padding: 48px; background: #fff; border-radius: 12px; border: 1px dashed #cbd5e1;">
-        <h3 style="margin: 0 0 8px; font-size: 17px; color: #0f172a;">${results.some(r => r.status === 'rejected') ? 'Không kết nối được máy chủ' : 'Chưa có bài đăng nào'}</h3>
-        <p style="margin: 0; font-size: 13.5px; color: #64748b;">${results.some(r => r.status === 'rejected') ? 'Vui lòng kiểm tra lại dịch vụ Backend.' : 'Hãy là người đầu tiên đăng tin trên sàn LandVista!'}</p>
-      </div>
-    `;
-  }
-
-  hydrateListingOwners(grid);
-
+function wireMarketplaceFavorites(grid) {
   // Wire up Favorite Save/Unsave via API
   grid.querySelectorAll('.card-fav-btn').forEach(button => {
     button.addEventListener('click', async (event) => {
@@ -197,14 +280,6 @@ async function loadRealPropertiesFromBackend() {
     });
   });
 
-  const select = document.getElementById('propertyCategorySelect');
-  if (select) {
-    const category = new URLSearchParams(location.search).get('category');
-    if (['all', 'sale', 'demand'].includes(category)) {
-      select.value = category;
-      select.dispatchEvent(new Event('change'));
-    }
-  }
 }
 
 // ========================================================

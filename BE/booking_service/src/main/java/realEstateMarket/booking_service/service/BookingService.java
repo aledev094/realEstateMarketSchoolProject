@@ -27,6 +27,8 @@ public class BookingService {
 
     private final AppointmentRepository appointmentRepository;
     private final ProfileClient profileClient;
+    private final realEstateMarket.booking_service.repository.BookingNoticeRepository notices;
+    private final realEstateMarket.booking_service.client.BookingListingClient listings;
 
     /**
      * 1. Tạo yêu cầu hẹn gặp mặt (từ bài đăng bán BĐS hoặc bài đăng tìm mua)
@@ -35,6 +37,19 @@ public class BookingService {
     public BookingResponse createBooking(CreateBookingRequest request, String accountId, String directProfileId) {
         String buyerProfileId = resolveProfileId(accountId, directProfileId);
 
+        if (request.getRequestId()!=null && !request.getRequestId().isBlank()) {
+            var existing=appointmentRepository.findByBuyerProfileIdAndClientRequestId(buyerProfileId,request.getRequestId());
+            if(existing.isPresent()) {
+                var item=existing.get();
+                if(!java.util.Objects.equals(item.getPropertyId(),request.getPropertyId()) || !java.util.Objects.equals(item.getDemandId(),request.getDemandId()) || !item.getSellerProfileId().equals(request.getSellerProfileId()))
+                    throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Mã yêu cầu đã được sử dụng.");
+                return mapToBookingResponse(item);
+            }
+        }
+        listings.validate(request.getPropertyId(),request.getDemandId(),request.getSellerProfileId());
+        var sender=profileClient.getProfileById(buyerProfileId);
+        var recipient=profileClient.getProfileById(request.getSellerProfileId());
+        if(recipient==null||recipient.getAccountId()==null||sender==null||sender.getAccountId()==null)throw new IllegalArgumentException("Không tải được hồ sơ hai bên.");
         if (buyerProfileId.equals(request.getSellerProfileId())) {
             throw new RuntimeException("Bạn không thể tự tạo lịch hẹn gặp mặt với chính mình!");
         }
@@ -44,6 +59,7 @@ public class BookingService {
         }
 
         Appointment appointment = Appointment.builder()
+                .clientRequestId(request.getRequestId()==null||request.getRequestId().isBlank()?null:request.getRequestId())
                 .propertyId(request.getPropertyId())
                 .demandId(request.getDemandId())
                 .buyerProfileId(buyerProfileId)
@@ -56,6 +72,7 @@ public class BookingService {
                 .build();
 
         Appointment saved = appointmentRepository.save(appointment);
+        notice(recipient.getAccountId(),saved,"APPOINTMENT_REQUEST","Bạn có yêu cầu gặp mặt mới",sender.getFullName()+" muốn hẹn gặp lúc "+request.getAppointmentTime()+". Mở Cuộc hẹn để chấp nhận hoặc từ chối.");
         return mapToBookingResponse(saved);
     }
 
@@ -70,7 +87,7 @@ public class BookingService {
         String callerProfileId = resolveProfileId(accountId, directProfileId);
         if (!callerProfileId.equals(appointment.getBuyerProfileId()) &&
                 !callerProfileId.equals(appointment.getSellerProfileId())) {
-            throw new RuntimeException("Bạn không có quyền xem thông tin cuộc hẹn này!");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"Bạn không có quyền xem thông tin cuộc hẹn này!");
         }
 
         return mapToBookingResponse(appointment);
@@ -121,40 +138,35 @@ public class BookingService {
             String accountId,
             String directProfileId) {
 
-        Appointment appointment = appointmentRepository.findById(id)
+        Appointment appointment = appointmentRepository.findForUpdate(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy cuộc hẹn với ID: " + id));
 
         String callerProfileId = resolveProfileId(accountId, directProfileId);
-        String rawStatus = request.getStatus().trim().toUpperCase();
-
-        // Chuẩn hóa tên trạng thái: ACCEPTED -> CONFIRMED
-        String targetStatus = "ACCEPTED".equals(rawStatus) ? "CONFIRMED" : rawStatus;
-
-        if ("CONFIRMED".equals(targetStatus) || "REJECTED".equals(targetStatus)) {
-            // Chỉ người nhận (seller) mới có quyền duyệt chấp thuận hoặc từ chối
-            if (!callerProfileId.equals(appointment.getSellerProfileId())) {
-                throw new RuntimeException("Chỉ người nhận cuộc hẹn mới có quyền chấp nhận hoặc từ chối!");
-            }
-        } else if ("CANCELLED".equals(targetStatus)) {
-            // Cả 2 bên đều có quyền hủy
-            if (!callerProfileId.equals(appointment.getBuyerProfileId()) &&
-                    !callerProfileId.equals(appointment.getSellerProfileId())) {
-                throw new RuntimeException("Bạn không có quyền hủy cuộc hẹn này!");
-            }
-        } else if ("COMPLETED".equals(targetStatus)) {
-            // Cả 2 bên đều có thể đánh dấu đã gặp xong sau khi cuộc hẹn đã CONFIRMED
-            if (!callerProfileId.equals(appointment.getBuyerProfileId()) &&
-                    !callerProfileId.equals(appointment.getSellerProfileId())) {
-                throw new RuntimeException("Bạn không có quyền cập nhật cuộc hẹn này!");
-            }
-        }
-
+        boolean participant=callerProfileId.equals(appointment.getBuyerProfileId())||callerProfileId.equals(appointment.getSellerProfileId());
+        if(!participant)throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"Bạn không tham gia cuộc hẹn này.");
+        String rawStatus=request.getStatus().trim().toUpperCase(java.util.Locale.ROOT);
+        String targetStatus="ACCEPTED".equals(rawStatus)?"CONFIRMED":rawStatus;
+        if(!java.util.Set.of("CONFIRMED","REJECTED","CANCELLED","COMPLETED").contains(targetStatus))throw new IllegalArgumentException("Trạng thái không hợp lệ.");
+        if(java.util.Set.of("CONFIRMED","REJECTED").contains(targetStatus)&&!callerProfileId.equals(appointment.getSellerProfileId()))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"Chỉ người nhận mới có quyền chấp nhận hoặc từ chối.");
+        if(targetStatus.equals(appointment.getStatus()))return mapToBookingResponse(appointment);
+        boolean allowed=switch(targetStatus) {
+            case "CONFIRMED","REJECTED" -> "PENDING".equals(appointment.getStatus());
+            case "CANCELLED" -> java.util.Set.of("PENDING","CONFIRMED","ACCEPTED").contains(appointment.getStatus());
+            case "COMPLETED" -> java.util.Set.of("CONFIRMED","ACCEPTED").contains(appointment.getStatus())&&!appointment.getAppointmentTime().isAfter(LocalDateTime.now());
+            default -> false;
+        };
+        if(!allowed)throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Cuộc hẹn đã được xử lý. Vui lòng tải lại.");
+        var other=profileClient.getProfileById(callerProfileId.equals(appointment.getBuyerProfileId())?appointment.getSellerProfileId():appointment.getBuyerProfileId());
+        if(other==null||other.getAccountId()==null)throw new IllegalArgumentException("Không tải được người nhận thông báo.");
         appointment.setStatus(targetStatus);
         if (request.getResultFeedback() != null && !request.getResultFeedback().isBlank()) {
             appointment.setResultFeedback(request.getResultFeedback());
         }
 
         Appointment updated = appointmentRepository.save(appointment);
+        String label=java.util.Map.of("CONFIRMED","đã được chấp nhận","REJECTED","đã bị từ chối","CANCELLED","đã bị hủy","COMPLETED","đã hoàn thành").get(targetStatus);
+        notice(other.getAccountId(),updated,"APPOINTMENT_"+targetStatus,"Cập nhật yêu cầu gặp mặt","Cuộc hẹn lúc "+updated.getAppointmentTime()+" "+label+"."+(request.getResultFeedback()==null?"":" "+request.getResultFeedback()));
         return mapToBookingResponse(updated);
     }
 
@@ -225,6 +237,9 @@ public class BookingService {
                 .build();
     }
 
+    private void notice(String accountId,Appointment booking,String type,String title,String message) {
+        notices.save(realEstateMarket.booking_service.entity.BookingNotice.builder().accountId(accountId).bookingId(booking.getId()).type(type).title(title).message(message).read(false).build());
+    }
     // --- Helper Methods ---
 
     private String resolveProfileId(String accountId, String directProfileId) {
@@ -237,7 +252,7 @@ public class BookingService {
             } catch (Exception e) {
                 log.warn("Không thể lấy profile qua ProfileClient cho accountId: {}", accountId);
             }
-            return accountId;
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_GATEWAY,"Không tải được hồ sơ tài khoản.");
         }
         if (directProfileId != null && !directProfileId.isBlank()) {
             return directProfileId;

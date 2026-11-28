@@ -1,0 +1,20 @@
+/* One booking form and layout for sale and demand detail pages. */
+.modal-backdrop.shared-booking-backdrop{position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);box-sizing:border-box}
+.shared-booking-backdrop.open{display:flex}
+.shared-booking-backdrop .booking-modal-card{background:#fff;border-radius:16px;max-width:520px;width:100%;max-height:calc(100dvh - 40px);overflow:auto;box-shadow:0 16px 40px #0f172a26;box-sizing:border-box;color:#0f172a}
+.shared-booking-backdrop *{box-sizing:border-box}
+.shared-booking-backdrop .modal-header{display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid #f1f5f9;gap:16px}
+.shared-booking-backdrop .modal-title{font:700 18px/1.5 'Be Vietnam Pro',sans-serif;color:#0f172a;margin:0}
+.shared-booking-backdrop .btn-modal-close{background:none;border:0;color:#94a3b8;font-size:24px;cursor:pointer;line-height:1;padding:0}
+.shared-booking-backdrop .modal-body{padding:24px;display:flex;flex-direction:column;gap:18px}
+.shared-booking-backdrop .form-group-booking{display:flex;flex-direction:column;gap:6px}
+.shared-booking-backdrop .form-label-booking{font-size:13.5px;font-weight:600;color:#0f172a}
+.shared-booking-backdrop .form-input-booking,.shared-booking-backdrop .form-select-booking,.shared-booking-backdrop .form-textarea-booking{width:100%;padding:10px 14px;border-radius:8px;border:1px solid #e2e8f0;font:400 14px/1.5 'Be Vietnam Pro',sans-serif;outline:none;background:#fff;color:#0f172a}
+.shared-booking-backdrop .form-input-booking:focus,.shared-booking-backdrop .form-select-booking:focus,.shared-booking-backdrop .form-textarea-booking:focus{border-color:#059669;box-shadow:0 0 0 3px #0596691f}
+.shared-booking-backdrop .form-textarea-booking{resize:vertical;min-height:74px}
+.shared-booking-backdrop .modal-footer{padding:16px 24px;background:#f8fafc;border-top:1px solid #f1f5f9;display:flex;justify-content:flex-end;gap:12px}
+.shared-booking-backdrop .btn-action-outline{padding:10px 18px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#475569;font:600 14px/1.5 'Be Vietnam Pro',sans-serif;cursor:pointer}
+.shared-booking-backdrop .btn-modal-primary{font:600 14px/1.5 'Be Vietnam Pro',sans-serif}
+.shared-booking-backdrop button:disabled{opacity:.5;cursor:not-allowed}
+.shared-booking-error{font-size:13px;color:#b91c1c;padding:0 24px 16px;margin:0}.shared-booking-error:empty{display:none}
+@media(max-width:480px){.modal-backdrop.shared-booking-backdrop{padding:12px}.shared-booking-backdrop .booking-modal-card{max-height:calc(100dvh - 24px)}.shared-booking-backdrop .modal-header,.shared-booking-backdrop .modal-body{padding:18px}.shared-booking-backdrop .modal-footer{padding:14px;flex-wrap:wrap}}

@@ -18,6 +18,7 @@ import realEstateMarket.booking_service.service.BookingService;
 public class BookingController {
 
     private final BookingService bookingService;
+    private final realEstateMarket.booking_service.client.BookingSession sessions;
 
     /**
      * 1. Gửi yêu cầu hẹn gặp mặt (từ bài đăng bán BĐS hoặc bài đăng tìm mua)
@@ -25,11 +26,13 @@ public class BookingController {
     @PostMapping
     public ResponseEntity<?> createBooking(
             @Valid @RequestBody CreateBookingRequest request,
-            @RequestHeader(value = "X-Account-Id", required = false) String accountId,
+            @RequestHeader(value = "Authorization", required = false) String token,
             @RequestParam(value = "profileId", required = false) String profileId) {
+        String accountId=sessions.account(token); profileId=null;
         try {
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(bookingService.createBooking(request, accountId, profileId));
+        } catch (org.springframework.web.server.ResponseStatusException e) { throw e;
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
@@ -41,10 +44,12 @@ public class BookingController {
     @GetMapping("/{id}")
     public ResponseEntity<?> getBookingDetail(
             @PathVariable String id,
-            @RequestHeader(value = "X-Account-Id", required = false) String accountId,
+            @RequestHeader(value = "Authorization", required = false) String token,
             @RequestParam(value = "profileId", required = false) String profileId) {
+        String accountId=sessions.account(token); profileId=null;
         try {
             return ResponseEntity.ok(bookingService.getBookingById(id, accountId, profileId));
+        } catch (org.springframework.web.server.ResponseStatusException e) { throw e;
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
@@ -55,17 +60,19 @@ public class BookingController {
      */
     @GetMapping("/my-bookings")
     public ResponseEntity<?> getMyBookings(
-            @RequestHeader(value = "X-Account-Id", required = false) String accountId,
+            @RequestHeader(value = "Authorization", required = false) String token,
             @RequestParam(value = "profileId", required = false) String profileId,
             @RequestParam(required = false) String role,
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
+        String accountId=sessions.account(token); profileId=null;
         try {
             Pageable pageable = org.springframework.data.domain.PageRequest.of(
                     page, size, Sort.by("createdAt").descending()
             );
             return ResponseEntity.ok(bookingService.getMyBookings(accountId, profileId, role, status, pageable));
+        } catch (org.springframework.web.server.ResponseStatusException e) { throw e;
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
@@ -81,10 +88,12 @@ public class BookingController {
     public ResponseEntity<?> updateBookingStatus(
             @PathVariable String id,
             @Valid @RequestBody UpdateBookingStatusRequest request,
-            @RequestHeader(value = "X-Account-Id", required = false) String accountId,
+            @RequestHeader(value = "Authorization", required = false) String token,
             @RequestParam(value = "profileId", required = false) String profileId) {
+        String accountId=sessions.account(token); profileId=null;
         try {
             return ResponseEntity.ok(bookingService.updateBookingStatus(id, request, accountId, profileId));
+        } catch (org.springframework.web.server.ResponseStatusException e) { throw e;
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
@@ -101,6 +110,7 @@ public class BookingController {
             @RequestParam String targetProfileId) {
         try {
             return ResponseEntity.ok(bookingService.checkCanReview(reviewerProfileId, targetProfileId));
+        } catch (org.springframework.web.server.ResponseStatusException e) { throw e;
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }

@@ -15,6 +15,8 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CreateBookingRequest {
+    @jakarta.validation.constraints.Size(max=36)
+    private String requestId;
 
     private String propertyId; // Có thể null nếu hẹn từ bài đăng tìm kiếm
 

@@ -1,4 +1,4 @@
-param([ValidateSet('identity_service','profile_service','property_service','booking_service','demand_service')][string]$Service)
+param([ValidateSet('identity_service','profile_service','property_service','booking_service','demand_service','payment_service')][string]$Service)
 $ErrorActionPreference='Stop'
 $taskRoot=$PSScriptRoot
 $taskJava='C:/Program Files/JetBrains/IntelliJ IDEA 2026.2.2/jbr'

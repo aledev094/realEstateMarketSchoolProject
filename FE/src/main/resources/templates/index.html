@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261111-demand-8b">
+  <link rel="stylesheet" href="css/style.css?v=20261127-pagination-1">
   <link rel="stylesheet" href="css/modals.css?v=20261111-shared">
   <link rel="stylesheet" href="css/header.css?v=20261111-demand-8c">
   <link rel="stylesheet" href="css/home.css?v=20261111-home">
@@ -185,12 +185,21 @@
       </div>
 
       <!-- PROPERTIES GRID -->
-      <div class="properties-grid">
+      <div class="properties-grid" id="marketplaceListings">
         <div class="loading-spinner-box" style="grid-column: 1 / -1; text-align: center; padding: 48px 0;">
           <div class="spinner" style="margin: 0 auto 16px;"></div>
           <p style="color: var(--text-muted, #64748b); font-size: 15px;">Đang tải danh sách bất động sản từ hệ thống…</p>
         </div>
       </div>
+      <nav class="marketplace-pagination" aria-label="Chuyển trang bài đăng">
+        <button type="button" id="marketplacePreviousPage" class="marketplace-page-button" aria-controls="marketplaceListings" disabled>
+          <span aria-hidden="true">←</span> Trang trước
+        </button>
+        <span id="marketplacePageStatus" class="marketplace-page-status" role="status" aria-live="polite" aria-atomic="true">Đang tải…</span>
+        <button type="button" id="marketplaceNextPage" class="marketplace-page-button marketplace-page-next" aria-controls="marketplaceListings" disabled>
+          Trang sau <span aria-hidden="true">→</span>
+        </button>
+      </nav>
     </div>
   </section>
 
@@ -283,7 +292,8 @@
   <!-- Scripts -->
   <script src="js/api.js"></script>
   <script src="js/auth.js?v=20261111-demand-8"></script>
-  <script src="js/main.js?v=20261111-demand-8"></script>
-  <script src="js/modals.js?v=20261111-avatar-4"></script>
+  <script src="js/main.js?v=20261127-pagination-1"></script>
+  <script src="js/modals.js?v=20261127-booking-sync-1"></script>
+<script src="js/account-notifications.js?v=20261127-booking-sync-1"></script>
 </body>
 </html>

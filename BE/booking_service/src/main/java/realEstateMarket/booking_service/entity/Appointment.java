@@ -5,7 +5,7 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "appointments")
+@Table(name = "appointments",uniqueConstraints=@UniqueConstraint(columnNames={"buyer_profile_id","client_request_id"}))
 @Data
 @Builder
 @NoArgsConstructor
@@ -22,6 +22,8 @@ public class Appointment {
 
     @Column(name = "demand_id", length = 36)
     private String demandId;
+    @Column(name="client_request_id",length=36)
+    private String clientRequestId;
 
     @Column(name = "buyer_profile_id", nullable = false, length = 36)
     private String buyerProfileId; // Người gửi yêu cầu gặp mặt
