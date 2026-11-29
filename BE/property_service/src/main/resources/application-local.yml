@@ -2,4 +2,4 @@ eureka:
   client:
     enabled: false
 cloudinary:
-  url: cloudinary://unused:unused@unused
+  url: ${CLOUDINARY_URL:cloudinary://unused:unused@unused}

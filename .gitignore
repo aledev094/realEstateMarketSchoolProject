@@ -45,6 +45,11 @@ buildNumber.properties
 .DS_Store
 Thumbs.db
 
+# Local environment secrets (never commit)
+.env
+.env.local
+.env.*.local
+
 # Temporary scratch folder
 scratch/
 

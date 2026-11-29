@@ -2,6 +2,11 @@ server:
   port: 8081
 
 spring:
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
   application:
     name: identity-service
 
@@ -22,7 +27,7 @@ spring:
   mail:
     host: smtp.gmail.com
     port: 587
-    username: realestatemarketofficial@gmail.com
+    username: ${SPRING_MAIL_USERNAME:realestatemarketofficial@gmail.com}
     password: ${MAIL_PASSWORD:}
     properties:
       mail.smtp.auth: true

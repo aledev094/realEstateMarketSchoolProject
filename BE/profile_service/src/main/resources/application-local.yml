@@ -3,4 +3,4 @@ eureka:
     enabled: false
 # KYC files are stored locally; Cloudinary is unused in this profile.
 cloudinary:
-  url: cloudinary://unused:unused@unused
+  url: ${CLOUDINARY_URL:cloudinary://unused:unused@unused}

@@ -2,6 +2,11 @@ server:
   port: 8082
 
 spring:
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
   servlet:
     multipart:
       max-file-size: 10MB
@@ -32,4 +37,4 @@ eureka:
     fetch-registry: true
 
 cloudinary:
-  url: cloudinary://(api:sec@name)
+  url: ${CLOUDINARY_URL:cloudinary://unused:unused@unused}
