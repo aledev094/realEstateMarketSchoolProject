@@ -33,28 +33,29 @@ function renderSavedCards(items) {
     return;
   }
 
+  const esc = typeof window.lvEscapeHtml === 'function' ? window.lvEscapeHtml : (v => String(v ?? ''));
   container.innerHTML = items.map(item => `
-    <div class="saved-card" id="saved-card-${item.id}">
+    <div class="saved-card" id="saved-card-${esc(item.id)}">
       <div class="saved-card-thumb-wrap">
-        <img src="${item.thumb}" alt="${item.title}" class="saved-card-thumb" onerror="this.src='pictures/properties/property-1.png'">
-        <span class="saved-card-badge">${item.badge}</span>
-        <button type="button" class="btn-card-heart active" onclick="removeSavedItem('${item.propertyId}', '${item.id}')" title="Bỏ thích">
+        <img src="${esc(item.thumb)}" alt="${esc(item.title)}" class="saved-card-thumb" onerror="this.src='pictures/properties/property-1.png'">
+        <span class="saved-card-badge">${esc(item.badge)}</span>
+        <button type="button" class="btn-card-heart active" data-unsave-prop="${esc(item.propertyId)}" data-unsave-id="${esc(item.id)}" title="Bỏ thích">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5">
             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
           </svg>
         </button>
       </div>
       <div class="saved-card-body">
-        <div class="saved-card-price">${item.price}</div>
-        <h3 class="saved-card-title">${item.title}</h3>
+        <div class="saved-card-price">${esc(item.price)}</div>
+        <h3 class="saved-card-title">${esc(item.title)}</h3>
         <div class="saved-card-location">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
             <circle cx="12" cy="10" r="3"></circle>
           </svg>
-          ${item.location}
+          ${esc(item.location)}
         </div>
-        <div class="saved-card-specs">${item.specs}</div>
+        <div class="saved-card-specs">${esc(item.specs)}</div>
         <div class="saved-card-actions">
           <a href="property-detail.html?id=${encodeURIComponent(item.propertyId)}" class="btn-card-detail">
             Xem chi tiết
@@ -63,7 +64,7 @@ function renderSavedCards(items) {
               <polyline points="12 5 19 12 12 19"></polyline>
             </svg>
           </a>
-          <button type="button" class="btn-card-unfavorite" onclick="removeSavedItem('${item.propertyId}', '${item.id}')">
+          <button type="button" class="btn-card-unfavorite" data-unsave-prop="${esc(item.propertyId)}" data-unsave-id="${esc(item.id)}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5">
               <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
             </svg>
@@ -73,6 +74,9 @@ function renderSavedCards(items) {
       </div>
     </div>
   `).join('');
+  container.querySelectorAll('[data-unsave-prop]').forEach(btn => {
+    btn.addEventListener('click', () => removeSavedItem(btn.dataset.unsaveProp, btn.dataset.unsaveId));
+  });
 }
 
 async function removeSavedItem(propertyId, cardId) {
@@ -127,7 +131,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     user = (typeof getAuthUser === 'function' ? getAuthUser() : null) || JSON.parse(localStorage.getItem('landvista_currentUser') || '{}');
   } catch (e) {}
 
-  if (!user || (!user.accountId && !user.profileId)) {
+  if (!user || (!user.id && !user.accountId && !user.profileId)) {
     renderSavedCards([]);
     return;
   }
@@ -169,7 +173,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           areaNum: Number(prop.area) || 0,
           title: prop.title,
           location: locationStr,
-          specs: `${prop.bedrooms || 0} phòng ngủ • ${prop.area || 0} m² • ${prop.status === 'AVAILABLE' ? 'Đang mở bán' : 'Đã bán'}`,
+          specs: `${prop.area || 0} m² • MT ${prop.frontageWidth || 0}m • ${prop.status === 'AVAILABLE' ? 'Đang mở bán' : 'Đã bán'}`,
           createdAt: saved.createdAt ? new Date(saved.createdAt).getTime() : 0
         };
       } catch (err) {

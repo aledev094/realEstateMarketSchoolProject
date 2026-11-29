@@ -38,3 +38,12 @@ eureka:
 
 cloudinary:
   url: ${CLOUDINARY_URL:cloudinary://unused:unused@unused}
+
+identity-service:
+  url: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+booking-service:
+  url: ${BOOKING_SERVICE_URL:http://localhost:8085}
+notification-service:
+  url: ${NOTIFICATION_SERVICE_URL:http://localhost:8087}
+app:
+  internal-key: ${INTERNAL_API_KEY:landvista-internal-secret-key}

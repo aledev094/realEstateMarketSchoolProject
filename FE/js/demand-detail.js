@@ -47,7 +47,195 @@ async function loadDemandPoster(d){
   const href=sellerProfileLink(p);for(const id of ['demandPoster','demandPosterProfile','contactDemandPoster']){const link=document.getElementById(id);link.href=href;link.removeAttribute('aria-disabled');link.removeAttribute('tabindex');}
   updateDemandMeetingButton();
   setDemandText('#demandPosterVerified',['VERIFIED','APPROVED'].includes(p.kycStatus)?'✓ Đã xác minh danh tính':p.kycStatus==='PENDING'?'Đang chờ xác minh':'Chưa xác minh danh tính');setDemandText('#demandPosterJoined',p.createdAt?'Tham gia từ '+demandDate(p.createdAt):'');
+  renderDemandWorkflowPanel();
  }catch(error){setDemandText('#demandPosterName','Không tải được người đăng');document.getElementById('demandPosterAvatar').src=accountAvatarUrl(null);demandPosterProfile=null;updateDemandMeetingButton();for(const id of ['demandPoster','demandPosterProfile','contactDemandPoster']){const link=document.getElementById(id);link.removeAttribute('href');link.setAttribute('aria-disabled','true');link.tabIndex=-1;}}
+}
+
+async function renderDemandWorkflowPanel() {
+  if (!currentDemand || !demandPosterProfile) return;
+  const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+  const content = document.getElementById('demandDetailContent');
+  if (!content) return;
+
+  let panel = document.getElementById('lvDemandWorkflowPanel');
+  if (!panel) {
+    panel = document.createElement('section');
+    panel.id = 'lvDemandWorkflowPanel';
+    panel.style.cssText = 'background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px;margin:20px 0;';
+    const similar = document.getElementById('similarDemandList')?.closest('section');
+    if (similar) similar.parentNode.insertBefore(panel, similar);
+    else content.append(panel);
+  }
+  panel.replaceChildren();
+
+  const isOwner = Boolean(user && (user.id === demandPosterProfile.accountId || user.profileId === currentDemand.profileId));
+  const isVerifiedSeller = Boolean(user && !isOwner && (user.isSeller || ['VERIFIED', 'APPROVED'].includes(user.kycStatus)));
+
+  if (isOwner) {
+    const header = document.createElement('div');
+    header.style.cssText = 'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;';
+    const h3 = document.createElement('h3');
+    h3.style.margin = '0';
+    h3.textContent = 'Quản lý bài tìm đất & Đề xuất từ người bán';
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+
+    const btnEdit = document.createElement('button');
+    btnEdit.type = 'button';
+    btnEdit.textContent = 'Chỉnh sửa tiêu đề / mô tả';
+    btnEdit.style.cssText = 'border:1px solid #cbd5e1;background:#fff;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600;';
+    btnEdit.onclick = async () => {
+      const nextTitle = prompt('Tiêu đề mới:', currentDemand.title || '');
+      if (nextTitle === null) return;
+      const nextDesc = prompt('Mô tả nhu cầu mới:', currentDemand.description || '');
+      if (nextDesc === null) return;
+      try {
+        await workflowRequest('demand', `demands/${encodeURIComponent(currentDemand.id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ title: nextTitle.trim() || currentDemand.title, description: nextDesc.trim() })
+        });
+        alert('Đã cập nhật bài tìm đất!');
+        await loadDemandDetail();
+      } catch (err) { alert('Không cập nhật được: ' + err.message); }
+    };
+    actions.append(btnEdit);
+
+    if (currentDemand.status === 'ACTIVE') {
+      const btnClose = document.createElement('button');
+      btnClose.type = 'button';
+      btnClose.textContent = 'Đóng bài tìm đất';
+      btnClose.style.cssText = 'border:0;background:#ef4444;color:#fff;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600;';
+      btnClose.onclick = async () => {
+        if (!confirm('Bạn chắc chắn muốn đóng bài tìm mua này?')) return;
+        try {
+          await workflowRequest('demand', `demands/${encodeURIComponent(currentDemand.id)}/close`, { method: 'PATCH' });
+          alert('Đã đóng bài tìm mua.');
+          await loadDemandDetail();
+        } catch (err) { alert('Không thể đóng bài: ' + err.message); }
+      };
+      actions.append(btnClose);
+    }
+
+    header.append(h3, actions);
+    panel.append(header);
+
+    const listBox = document.createElement('div');
+    listBox.textContent = 'Đang tải danh sách đề xuất BĐS…';
+    listBox.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
+    panel.append(listBox);
+
+    try {
+      const proposals = await workflowRequest('demand', `demands/${encodeURIComponent(currentDemand.id)}/proposals`);
+      const items = Array.isArray(proposals) ? proposals : [];
+      listBox.replaceChildren();
+      if (!items.length) {
+        listBox.innerHTML = '<p style="margin:0;color:#64748b;font-size:13.5px;">Chưa có người bán nào gửi đề xuất bất động sản cho yêu cầu này.</p>';
+        return;
+      }
+      items.forEach(pr => {
+        const card = document.createElement('div');
+        card.style.cssText = 'padding:14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;';
+        const top = document.createElement('div');
+        top.style.cssText = 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;';
+        const who = document.createElement('strong');
+        who.textContent = (pr.sellerName || 'Người bán') + (pr.sellerPhone ? ' · SĐT: ' + pr.sellerPhone : '');
+        const badge = document.createElement('span');
+        badge.style.cssText = 'font-size:12px;font-weight:700;color:' + (pr.status === 'ACCEPTED' ? '#059669' : pr.status === 'REJECTED' ? '#dc2626' : '#d97706');
+        badge.textContent = ({ PENDING: 'Chờ duyệt', ACCEPTED: 'Đã chấp nhận', REJECTED: 'Đã từ chối' })[pr.status] || pr.status;
+        top.append(who, badge);
+
+        const note = document.createElement('p');
+        note.style.cssText = 'margin:4px 0 8px;font-size:13.5px;color:#334155;';
+        note.textContent = pr.note || '';
+
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;';
+        if (pr.propertyId) {
+          const propLink = document.createElement('a');
+          propLink.href = 'property-detail.html?id=' + encodeURIComponent(pr.propertyId);
+          propLink.textContent = 'Xem BĐS đề xuất →';
+          propLink.style.cssText = 'color:#059669;font-weight:700;font-size:13px;';
+          row.append(propLink);
+        }
+        if (pr.status === 'PENDING') {
+          for (const [st, lbl] of [['ACCEPTED', 'Chấp nhận đề xuất'], ['REJECTED', 'Từ chối']]) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = lbl;
+            b.style.cssText = st === 'ACCEPTED'
+              ? 'border:0;background:#059669;color:#fff;padding:6px 12px;border-radius:6px;cursor:pointer;font-weight:600;font-size:12.5px;'
+              : 'border:1px solid #cbd5e1;background:#fff;color:#475569;padding:6px 12px;border-radius:6px;cursor:pointer;font-weight:600;font-size:12.5px;';
+            b.onclick = async () => {
+              b.disabled = true;
+              try {
+                await workflowRequest('demand', `demands/proposals/${encodeURIComponent(pr.id)}/status?status=${st}`, { method: 'PATCH' });
+                await loadDemandDetail();
+              } catch (err) { alert('Lỗi phản hồi đề xuất: ' + err.message); b.disabled = false; }
+            };
+            row.append(b);
+          }
+        }
+        card.append(top, note, row);
+        listBox.append(card);
+      });
+    } catch (err) {
+      listBox.textContent = 'Không tải được danh sách đề xuất: ' + err.message;
+    }
+  } else if (isVerifiedSeller && demandIsActive(currentDemand)) {
+    panel.innerHTML = `
+      <h3 style="margin:0 0 8px;font-size:17px;color:#0f172a;">Bạn có bất động sản phù hợp? Gửi đề xuất cho người mua</h3>
+      <p style="margin:0 0 12px;font-size:13px;color:#64748b;">Chọn 1 bài đăng đã được duyệt của bạn kèm lời nhắn để đề xuất trực tiếp.</p>
+      <form id="lvSendProposalForm" style="display:flex;flex-direction:column;gap:10px;">
+        <select id="lvProposalPropertySelect" required style="padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13.5px;">
+          <option value="">Đang tải bài đăng của bạn…</option>
+        </select>
+        <textarea id="lvProposalNote" rows="3" required placeholder="Giới thiệu ngắn gọn vì sao BĐS này phù hợp với yêu cầu của người mua..." style="padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13.5px;"></textarea>
+        <button type="submit" style="align-self:flex-start;border:0;background:#059669;color:#fff;padding:10px 18px;border-radius:8px;font-weight:700;cursor:pointer;">Gửi đề xuất bất động sản</button>
+      </form>`;
+    const select = panel.querySelector('#lvProposalPropertySelect');
+    try {
+      const myProps = await workflowRequest('property', 'properties/my-listings');
+      const eligible = (Array.isArray(myProps) ? myProps : []).filter(p => p.status === 'AVAILABLE');
+      select.replaceChildren();
+      if (!eligible.length) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Bạn chưa có bài đăng AVAILABLE nào để đề xuất.';
+        select.append(opt);
+      } else {
+        eligible.forEach(p => {
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = `${p.title} (${typeof formatPriceVND === 'function' ? formatPriceVND(p.price) : p.price})`;
+          select.append(opt);
+        });
+      }
+    } catch (_) {
+      select.innerHTML = '<option value="">Không tải được danh sách bài đăng của bạn</option>';
+    }
+    panel.querySelector('#lvSendProposalForm').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const propertyId = select.value;
+      const note = panel.querySelector('#lvProposalNote').value.trim();
+      if (!propertyId) { alert('Vui lòng chọn một bài đăng bất động sản đang mở bán.'); return; }
+      const btn = ev.target.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      try {
+        await workflowRequest('demand', `demands/${encodeURIComponent(currentDemand.id)}/proposals`, {
+          method: 'POST',
+          body: JSON.stringify({ propertyId, note })
+        });
+        alert('Đã gửi đề xuất bất động sản thành công! Chủ bài đăng sẽ nhận được thông báo.');
+        ev.target.reset();
+      } catch (err) {
+        alert('Không thể gửi đề xuất: ' + err.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  } else {
+    panel.hidden = true;
+  }
 }
 async function loadSimilarDemands(d){
  const grid=document.getElementById('similarDemandList');grid.replaceChildren();

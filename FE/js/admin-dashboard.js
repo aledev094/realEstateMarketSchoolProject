@@ -167,6 +167,76 @@ document.addEventListener('DOMContentLoaded',()=>{
       if(button.hasAttribute('data-export'))admExport();
     });
   });
-  window.addEventListener('hashchange',admView);admView();loadAdminDashboard();
-  window.addEventListener('focus',loadAdminDashboard);
+  window.addEventListener('hashchange',admView);admView();loadAdminDashboard();loadAdminReports();
+  document.getElementById('btnReloadReports')?.addEventListener('click', loadAdminReports);
+  let lastAdminFocusRefresh = Date.now();
+  window.addEventListener('focus', () => {
+    if (Date.now() - lastAdminFocusRefresh > 15000) {
+      lastAdminFocusRefresh = Date.now();
+      loadAdminDashboard();
+      loadAdminReports();
+    }
+  });
 });
+
+async function loadAdminReports() {
+  const tbody = document.getElementById('adminReportsTableBody');
+  const countEl = document.getElementById('reportsCountBadge');
+  if (!tbody) return;
+  try {
+    const reports = await workflowRequest('profile', 'reports');
+    const list = Array.isArray(reports) ? reports : [];
+    if (countEl) countEl.textContent = list.length;
+    tbody.replaceChildren();
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="color:#64748b;">Chưa có báo cáo tố cáo nào.</td></tr>';
+      return;
+    }
+    const statusMap = { PENDING: 'Chờ xử lý', RESOLVED: 'Đã xử lý', DISMISSED: 'Đã bỏ qua' };
+    list.forEach(rep => {
+      const tr = document.createElement('tr');
+      const targetCell = document.createElement('td');
+      const link = document.createElement('a');
+      link.textContent = rep.reportedEntityId;
+      link.href = rep.reportType === 'PROPERTY'
+        ? 'property-detail.html?id=' + encodeURIComponent(rep.reportedEntityId)
+        : 'user-profile.html?profileId=' + encodeURIComponent(rep.reportedEntityId);
+      targetCell.append(link);
+      const typeCell = document.createElement('td');
+      typeCell.textContent = rep.reportType || 'PROPERTY';
+      const reasonCell = document.createElement('td');
+      reasonCell.textContent = rep.reason || '';
+      const statusCell = document.createElement('td');
+      statusCell.textContent = statusMap[rep.status] || rep.status;
+      const dateCell = document.createElement('td');
+      dateCell.textContent = rep.createdAt ? new Date(rep.createdAt).toLocaleString('vi-VN') : '—';
+      const actionCell = document.createElement('td');
+      if (rep.status === 'PENDING') {
+        for (const [st, lbl] of [['RESOLVED', 'Đã xử lý'], ['DISMISSED', 'Bỏ qua']]) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'adm-btn';
+          btn.style.marginRight = '6px';
+          btn.textContent = lbl;
+          btn.onclick = async () => {
+            btn.disabled = true;
+            try {
+              await workflowRequest('profile', `reports/${encodeURIComponent(rep.id)}/status?status=${st}`, { method: 'PATCH' });
+              await loadAdminReports();
+            } catch (e) {
+              alert('Lỗi cập nhật tố cáo: ' + e.message);
+              btn.disabled = false;
+            }
+          };
+          actionCell.append(btn);
+        }
+      } else {
+        actionCell.textContent = 'Đã đóng';
+      }
+      tr.append(targetCell, typeCell, reasonCell, statusCell, dateCell, actionCell);
+      tbody.append(tr);
+    });
+  } catch (e) {
+    tbody.innerHTML = '<tr><td colspan="6" style="color:#b91c1c;">Không tải được danh sách tố cáo.</td></tr>';
+  }
+}

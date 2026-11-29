@@ -20,7 +20,11 @@ public interface AppointmentRepository extends JpaRepository<Appointment, String
 
     Page<Appointment> findByBuyerProfileIdOrderByCreatedAtDesc(String buyerProfileId, Pageable pageable);
 
+    Page<Appointment> findByBuyerProfileIdAndStatusOrderByCreatedAtDesc(String buyerProfileId, String status, Pageable pageable);
+
     Page<Appointment> findBySellerProfileIdOrderByCreatedAtDesc(String sellerProfileId, Pageable pageable);
+
+    Page<Appointment> findBySellerProfileIdAndStatusOrderByCreatedAtDesc(String sellerProfileId, String status, Pageable pageable);
 
     @Query("SELECT a FROM Appointment a WHERE a.buyerProfileId = :profileId OR a.sellerProfileId = :profileId ORDER BY a.createdAt DESC")
     Page<Appointment> findByProfileId(@Param("profileId") String profileId, Pageable pageable);

@@ -22,7 +22,7 @@ public class SecurityConfig {
                 .cors(org.springframework.security.config.Customizer.withDefaults())
                 .csrf(csrf -> csrf.disable()) // Tắt CSRF vì chúng ta dùng Token
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**").permitAll() // Mở cửa hoàn toàn cho luồng đăng ký/đăng nhập
+                        .requestMatchers("/api/auth/**", "/internal/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .oauth2Login(oauth2 -> oauth2

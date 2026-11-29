@@ -45,6 +45,15 @@ spring:
               - email
               - profile
 
+app:
+  jwt-secret: ${JWT_SECRET:DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan}
+  internal-key: ${INTERNAL_API_KEY:landvista-internal-secret-key}
+  frontend:
+    redirect-url: ${FRONTEND_OAUTH2_REDIRECT_URL:http://localhost:5500/FE/oauth2-redirect.html}
+
+profile-service:
+  url: ${PROFILE_SERVICE_URL:http://localhost:8082}
+
 eureka:
   client:
     service-url:

@@ -33,8 +33,18 @@ public class ReportService {
         return mapToResponse(savedReport);
     }
 
+    public java.util.List<ReportResponse> getAllReports() {
+        return reportRepository.findAll(org.springframework.data.domain.Sort.by("createdAt").descending())
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
     @Transactional
     public ReportResponse updateReportStatus(String reportId, String newStatus) {
+        if (!java.util.Set.of("PENDING", "RESOLVED", "DISMISSED").contains(newStatus)) {
+            throw new IllegalArgumentException("Trạng thái báo cáo không hợp lệ.");
+        }
         Report report = reportRepository.findById(reportId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn báo cáo!"));
 

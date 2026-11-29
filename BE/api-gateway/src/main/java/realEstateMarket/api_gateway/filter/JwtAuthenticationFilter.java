@@ -3,6 +3,7 @@ package realEstateMarket.api_gateway.filter;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -12,11 +13,38 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
+import java.nio.charset.StandardCharsets;
+
 @Component
 public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
 
-    // COPY Y HỆT KHÓA BÍ MẬT TỪ JwtService.java CỦA IDENTITY SANG ĐÂY
-    private static final String SECRET = "DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan";
+    @Value("${app.jwt-secret:DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan}")
+    private String secret;
+
+    private boolean isPublicEndpoint(String path, String method) {
+        if (path.startsWith("/api/auth")
+                || path.startsWith("/oauth2")
+                || path.startsWith("/login/oauth2")) {
+            return true;
+        }
+        if (!"GET".equalsIgnoreCase(method)) {
+            return false;
+        }
+        // Private GET endpoints that MUST require authentication
+        if (path.equals("/api/demands/my-demands")
+                || path.equals("/api/demands/saved")
+                || path.matches("^/api/demands/[^/]+/proposals$")
+                || path.equals("/api/properties/my-listings")) {
+            return false;
+        }
+        return path.startsWith("/api/properties")
+                || path.startsWith("/api/demands")
+                || path.startsWith("/api/profiles")
+                || path.startsWith("/api/reviews")
+                || path.startsWith("/api/uploads")
+                || path.equals("/api/payments/plans")
+                || path.equals("/api/bookings/can-review");
+    }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
@@ -28,57 +56,49 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange);
         }
 
-        boolean isPublic = path.startsWith("/api/auth")
-                || path.startsWith("/oauth2")
-                || path.startsWith("/login/oauth2")
-                || path.startsWith("/internal")
-                || ("GET".equalsIgnoreCase(method) && (
-                        path.startsWith("/api/properties")
-                        || path.startsWith("/api/demands")
-                        || path.startsWith("/api/profiles")
-                        || path.startsWith("/api/reviews")
-                        || path.startsWith("/api/uploads")
-                        || path.equals("/api/payments/plans")
-                   ));
+        // Always strip client-supplied identity headers first to prevent spoofing
+        ServerHttpRequest sanitizedRequest = request.mutate()
+                .headers(headers -> {
+                    headers.remove("X-Account-Id");
+                    headers.remove("X-Account-Role");
+                })
+                .build();
+        ServerWebExchange sanitizedExchange = exchange.mutate().request(sanitizedRequest).build();
 
-        if (!request.getHeaders().containsKey("Authorization")) {
+        boolean isPublic = isPublicEndpoint(path, method);
+
+        String authHeader = request.getHeaders().getFirst("Authorization");
+        if (authHeader == null || authHeader.isBlank()) {
             if (isPublic) {
-                return chain.filter(exchange);
+                return chain.filter(sanitizedExchange);
             }
             exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
             return exchange.getResponse().setComplete();
         }
 
-        String token = request.getHeaders().getOrEmpty("Authorization").get(0);
-        if (token != null && token.startsWith("Bearer ")) {
-            token = token.substring(7);
+        if (authHeader.startsWith("Bearer ")) {
+            String token = authHeader.substring(7);
             try {
-                // 3. Giải mã Token
                 Claims claims = Jwts.parserBuilder()
-                        .setSigningKey(Keys.hmacShaKeyFor(SECRET.getBytes()))
+                        .setSigningKey(Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8)))
                         .build()
                         .parseClaimsJws(token)
                         .getBody();
 
-                // 4. Lấy Role và AccountId từ Token ra
                 String accountId = claims.get("accountId", String.class);
                 String role = claims.get("role", String.class);
 
-                // 5. Gắn Role và AccountId vào Header rồi mới cho đi tiếp vào các Service con
-                ServerHttpRequest modifiedRequest = exchange.getRequest().mutate()
+                ServerHttpRequest modifiedRequest = sanitizedRequest.mutate()
                         .headers(headers -> {
-                            headers.remove("X-Account-Id");
-                            headers.remove("X-Account-Role");
                             if (accountId != null) headers.set("X-Account-Id", accountId);
                             if (role != null) headers.set("X-Account-Role", role);
                         })
                         .build();
 
                 return chain.filter(exchange.mutate().request(modifiedRequest).build());
-
             } catch (Exception e) {
                 if (isPublic) {
-                    return chain.filter(exchange);
+                    return chain.filter(sanitizedExchange);
                 }
                 exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
                 return exchange.getResponse().setComplete();
@@ -86,7 +106,7 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         }
 
         if (isPublic) {
-            return chain.filter(exchange);
+            return chain.filter(sanitizedExchange);
         }
         exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
         return exchange.getResponse().setComplete();
@@ -94,6 +114,6 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
 
     @Override
     public int getOrder() {
-        return -1; // Đảm bảo Filter này chạy đầu tiên
+        return -1;
     }
 }

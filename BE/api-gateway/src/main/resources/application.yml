@@ -2,10 +2,17 @@ server:
   port: 8080
 
 spring:
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
   application:
     name: api-gateway
   cloud:
     gateway:
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials RETAIN_UNIQUE
       globalcors:
         cors-configurations:
           '[/**]':
@@ -15,6 +22,7 @@ spring:
               - "http://localhost:5500"
               - "http://127.0.0.1:5500"
               - "http://localhost:8080"
+              - "${CORS_ALLOWED_ORIGIN:https://landvista.vercel.app}"
               - "null"
             allowedMethods:
               - GET
@@ -40,7 +48,7 @@ spring:
         - id: property-service
           uri: lb://PROPERTY-SERVICE
           predicates:
-            - Path=/api/properties/**, /internal/**
+            - Path=/api/properties/**
 
         - id: demand-service
           uri: lb://DEMAND-SERVICE
@@ -50,7 +58,7 @@ spring:
         - id: booking-service
           uri: lb://BOOKING-SERVICE
           predicates:
-            - Path=/api/bookings/**,/api/booking-notifications/**
+            - Path=/api/bookings/**, /api/booking-notifications/**
 
         - id: notification-service
           uri: lb://NOTIFICATION-SERVICE
@@ -61,6 +69,9 @@ spring:
           uri: lb://PAYMENT-SERVICE
           predicates:
             - Path=/api/payments/**
+
+app:
+  jwt-secret: ${JWT_SECRET:DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan}
 
 eureka:
   client:

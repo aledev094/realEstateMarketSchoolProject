@@ -1,6 +1,11 @@
 server:
   port: 8087
 spring:
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
   application:
     name: notification-service
   datasource:
@@ -18,4 +23,4 @@ eureka:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
 app:
   jwt-secret: ${JWT_SECRET:DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan}
-  internal-key: ${INTERNAL_API_KEY:}
+  internal-key: ${INTERNAL_API_KEY:landvista-internal-secret-key}

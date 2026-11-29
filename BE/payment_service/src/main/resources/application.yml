@@ -1,6 +1,11 @@
 server:
   port: 8086
 spring:
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
   application:
     name: payment-service
   datasource:
@@ -16,16 +21,18 @@ eureka:
   client:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+profile-service:
+  url: ${PROFILE_SERVICE_URL:http://localhost:8082}
 app:
   jwt-secret: ${JWT_SECRET:DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan}
-  internal-key: ${INTERNAL_API_KEY:}
+  internal-key: ${INTERNAL_API_KEY:landvista-internal-secret-key}
   notification:
     url: ${NOTIFICATION_URL:http://localhost:8087}
   demo:
-    enabled: ${PAYMENT_DEMO_ENABLED:false}
-    key: ${PAYMENT_DEMO_KEY:}
+    enabled: ${PAYMENT_DEMO_ENABLED:true}
+    key: ${PAYMENT_DEMO_KEY:landvista-demo-key}
   qr:
     expires-minutes: ${PAYMENT_QR_EXPIRY_MINUTES:30}
   vip:
-    price: ${VIP_PRICE:99000} # Student-project demo proposal: 99,000 VND per 30 days.
+    price: ${VIP_PRICE:99000}
     duration-days: ${VIP_DURATION_DAYS:30}

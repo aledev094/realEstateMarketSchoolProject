@@ -91,6 +91,12 @@ public class Property {
     @Column(name = "is_verified_by_admin")
     private Boolean isVerifiedByAdmin;
 
+    @Column(name = "priority_until")
+    private LocalDateTime priorityUntil;
+
+    @Column(name = "expires_at")
+    private LocalDateTime expiresAt;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 

@@ -42,4 +42,8 @@ public class CreatePropertyRequest {
     private String street;
 
     private String description;
+    private String direction;
+    private String legalStatus;
+    private Integer bedrooms;
+    private Integer bathrooms;
 }

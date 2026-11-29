@@ -23,9 +23,17 @@ public class PropertyResponse {
     private String ward;
     private String street;
     private String description;
+    private String direction;
+    private String legalStatus;
+    private Integer bedrooms;
+    private Integer bathrooms;
     private String status;
     private String moderationReason;
+    private Boolean isVerifiedByAdmin;
+    private LocalDateTime priorityUntil;
+    private LocalDateTime expiresAt;
     private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 
     // Danh sách ảnh đi kèm bài đăng
     private List<ImageResponse> images;

@@ -1,15 +1,17 @@
 package realEstateMarket.profile_service.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClient;
 import realEstateMarket.profile_service.dto.request.ReviewRequest;
 import realEstateMarket.profile_service.dto.response.ReviewResponse;
 import realEstateMarket.profile_service.entity.Review;
 import realEstateMarket.profile_service.repository.ReviewRepository;
-import realEstateMarket.profile_service.client.PropertyServiceClient;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -17,28 +19,51 @@ import java.util.stream.Collectors;
 public class ReviewService {
 
     private final ReviewRepository reviewRepository;
-    private final PropertyServiceClient propertyServiceClient;
+
+    @Value("${booking-service.url:http://localhost:8085}")
+    private String bookingServiceUrl = "http://localhost:8085";
 
     @Transactional
     public ReviewResponse createReview(ReviewRequest request) {
+        if (request.getTargetProfileId() == null || request.getTargetProfileId().isBlank()) {
+            throw new IllegalArgumentException("Thiếu thông tin người được đánh giá.");
+        }
+        if (request.getTargetProfileId().equals(request.getReviewerProfileId())) {
+            throw new IllegalArgumentException("Bạn không thể tự đánh giá chính mình!");
+        }
+        if (request.getRating() == null || request.getRating() < 1 || request.getRating() > 5) {
+            throw new IllegalArgumentException("Số sao đánh giá phải từ 1 đến 5!");
+        }
+        if (request.getComment() == null || request.getComment().isBlank()) {
+            throw new IllegalArgumentException("Vui lòng nhập nội dung nhận xét.");
+        }
+
         // 1. Kiểm tra spam: Chặn nếu Buyer đã từng review Seller này rồi
         if (reviewRepository.existsByReviewerProfileIdAndTargetProfileId(
                 request.getReviewerProfileId(), request.getTargetProfileId())) {
             throw new RuntimeException("Bạn đã đánh giá người dùng này rồi, không thể đánh giá lại!");
         }
 
+        // 2. Xác thực đã có lịch hẹn được xác nhận/hoàn tất qua booking-service
         try {
-            boolean hasMet = true;
-//            boolean hasMet = propertyServiceClient.checkMeetingStatus(
-//                    request.getReviewerProfileId(),
-//                    request.getPropertyId()
-//            );
-            if (!hasMet) {
-                throw new RuntimeException("Bạn chỉ được đánh giá sau khi đã có lịch hẹn gặp thành công qua hệ thống!");
+            Map<?, ?> response = RestClient.create(bookingServiceUrl)
+                    .get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/api/bookings/can-review")
+                            .queryParam("reviewerProfileId", request.getReviewerProfileId())
+                            .queryParam("targetProfileId", request.getTargetProfileId())
+                            .build())
+                    .retrieve()
+                    .body(Map.class);
+            boolean canReview = response != null && Boolean.TRUE.equals(response.get("canReview"));
+            if (!canReview) {
+                throw new RuntimeException("Bạn chỉ được đánh giá sau khi đã có lịch hẹn gặp được xác nhận hoặc hoàn tất qua hệ thống!");
             }
-        } catch (Exception e) {
-            // Đề phòng trường hợp property-service bị sập mạng không phản hồi
-            throw new RuntimeException("Không thể xác thực lịch hẹn. Lỗi từ hệ thống kết nối: " + e.getMessage());
+        } catch (RuntimeException e) {
+            if (e.getMessage() != null && e.getMessage().contains("chỉ được đánh giá")) {
+                throw e;
+            }
+            throw new RuntimeException("Không thể xác thực điều kiện lịch hẹn từ booking-service: " + e.getMessage());
         }
 
         Review review = Review.builder()
@@ -46,7 +71,7 @@ public class ReviewService {
                 .targetProfileId(request.getTargetProfileId())
                 .propertyId(request.getPropertyId())
                 .rating(request.getRating())
-                .comment(request.getComment())
+                .comment(request.getComment().trim())
                 .build();
 
         Review savedReview = reviewRepository.save(review);

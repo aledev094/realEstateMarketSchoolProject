@@ -20,8 +20,15 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!loaded) {
         document.getElementById('editTitle').value = property.title || '';
         document.getElementById('editDescription').value = property.description || '';
-        document.getElementById('editPrice').value = Number(property.price || 0) / 1000000000;
-        form.querySelector('select').value = 'billion';
+        const rawPrice = Number(property.price || 0);
+        const unitSel = form.querySelector('select');
+        if (rawPrice > 0 && rawPrice < 1000000000) {
+          document.getElementById('editPrice').value = rawPrice / 1000000;
+          if (unitSel) unitSel.value = 'million';
+        } else {
+          document.getElementById('editPrice').value = rawPrice / 1000000000;
+          if (unitSel) unitSel.value = 'billion';
+        }
         const lockedValues = [property.propertyType, property.pricingMethod,
           property.area, property.frontageWidth, property.direction,
           property.city, property.district, property.ward, property.street];
@@ -31,6 +38,28 @@ document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('a[href="property-detail.html"]').forEach(link => {
           link.href = 'property-detail.html?id=' + encodeURIComponent(propertyId);
         });
+        // Thay nút xóa giả bằng thao tác trạng thái thật (SOLD / HIDDEN)
+        const dangerBtn = form.querySelector('button[onclick*="openDeleteListingModal"], .btn-danger, .btn-delete-listing');
+        if (dangerBtn && !dangerBtn.dataset.realWired) {
+          dangerBtn.dataset.realWired = 'true';
+          dangerBtn.removeAttribute('onclick');
+          dangerBtn.textContent = property.status === 'SOLD' ? 'Ẩn bài đăng' : 'Đánh dấu Đã bán';
+          dangerBtn.addEventListener('click', async e => {
+            e.preventDefault();
+            const nextStatus = property.status === 'SOLD' ? 'HIDDEN' : 'SOLD';
+            const label = nextStatus === 'SOLD' ? 'Đánh dấu bài đăng này là ĐÃ BÁN?' : 'Ẩn bài đăng này khỏi sàn giao dịch?';
+            if (!confirm(label)) return;
+            dangerBtn.disabled = true;
+            try {
+              await workflowRequest('property', `properties/${encodeURIComponent(propertyId)}/status?status=${nextStatus}`, { method: 'PATCH' });
+              alert('Cập nhật trạng thái bài đăng thành công!');
+              window.location.href = 'profile.html#sales';
+            } catch (err) {
+              alert('Không thể đổi trạng thái: ' + err.message);
+              dangerBtn.disabled = false;
+            }
+          });
+        }
         loaded = true;
       }
       status.hidden = true;

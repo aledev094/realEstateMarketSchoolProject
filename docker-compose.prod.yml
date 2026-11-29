@@ -1,0 +1,228 @@
+# Production / Cloud VPS Docker Compose for LandVista Backend (9 Microservices + MySQL)
+# Usage:
+#   1. Copy .env.example to .env and fill in real credentials + production URLs
+#   2. docker compose -f docker-compose.prod.yml up -d --build
+
+services:
+  mysql-server:
+    image: mysql:8.0
+    container_name: landvista-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
+    volumes:
+      - mysql-prod-data:/var/lib/mysql
+      - ./init_dbs.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_PASSWORD:-root}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  discovery-server:
+    build:
+      context: ./BE
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_DIR: discovery_server
+    container_name: landvista-discovery
+    ports:
+      - "8761:8761"
+    restart: unless-stopped
+
+  identity-service:
+    build:
+      context: ./BE
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_DIR: identity_service
+    container_name: landvista-identity
+    depends_on:
+      mysql-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-server:3306/realestate_identity?useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-root}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-root}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
+      PROFILE_SERVICE_URL: http://profile-service:8082
+      JWT_SECRET: ${JWT_SECRET:-DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-landvista-internal-secret-key}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-placeholder-google-client-id}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-placeholder-google-client-secret}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-realestatemarketofficial@gmail.com}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      FRONTEND_OAUTH2_REDIRECT_URL: ${FRONTEND_OAUTH2_REDIRECT_URL:-http://localhost:5500/oauth2-redirect.html}
+    restart: unless-stopped
+
+  profile-service:
+    build:
+      context: ./BE
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_DIR: profile_service
+    container_name: landvista-profile
+    depends_on:
+      mysql-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-server:3306/realestate_profile?useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-root}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-root}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      BOOKING_SERVICE_URL: http://booking-service:8085
+      NOTIFICATION_SERVICE_URL: http://notification-service:8087
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-landvista-internal-secret-key}
+      CLOUDINARY_URL: ${CLOUDINARY_URL:-cloudinary://unused:unused@unused}
+    restart: unless-stopped
+
+  property-service:
+    build:
+      context: ./BE
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_DIR: property_service
+    container_name: landvista-property
+    depends_on:
+      mysql-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-server:3306/realestate_property?useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-root}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-root}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      PROFILE_SERVICE_URL: http://profile-service:8082
+      PAYMENT_SERVICE_URL: http://payment-service:8086
+      NOTIFICATION_SERVICE_URL: http://notification-service:8087
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-landvista-internal-secret-key}
+      CLOUDINARY_URL: ${CLOUDINARY_URL:-cloudinary://unused:unused@unused}
+    restart: unless-stopped
+
+  demand-service:
+    build:
+      context: ./BE
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_DIR: demand_service
+    container_name: landvista-demand
+    depends_on:
+      mysql-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-server:3306/realestate_demand?useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-root}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-root}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      PROFILE_SERVICE_URL: http://profile-service:8082
+      NOTIFICATION_SERVICE_URL: http://notification-service:8087
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-landvista-internal-secret-key}
+    restart: unless-stopped
+
+  booking-service:
+    build:
+      context: ./BE
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_DIR: booking_service
+    container_name: landvista-booking
+    depends_on:
+      mysql-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-server:3306/realestate_booking?useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-root}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-root}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      PROFILE_SERVICE_URL: http://profile-service:8082
+      PROPERTY_SERVICE_URL: http://property-service:8083
+      DEMAND_SERVICE_URL: http://demand-service:8084
+      NOTIFICATION_SERVICE_URL: http://notification-service:8087
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-landvista-internal-secret-key}
+    restart: unless-stopped
+
+  payment-service:
+    build:
+      context: ./BE
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_DIR: payment_service
+    container_name: landvista-payment
+    depends_on:
+      mysql-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_started
+    environment:
+      PAYMENT_DB_URL: jdbc:mysql://mysql-server:3306/realestate_payment?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+      DB_USERNAME: ${DB_USERNAME:-root}
+      DB_PASSWORD: ${DB_PASSWORD:-root}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
+      NOTIFICATION_SERVICE_URL: http://notification-service:8087
+      PROFILE_SERVICE_URL: http://profile-service:8082
+      JWT_SECRET: ${JWT_SECRET:-DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-landvista-internal-secret-key}
+      PAYMENT_DEMO_ENABLED: ${PAYMENT_DEMO_ENABLED:-true}
+      PAYMENT_DEMO_KEY: ${PAYMENT_DEMO_KEY:-landvista-demo-key}
+    restart: unless-stopped
+
+  notification-service:
+    build:
+      context: ./BE
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_DIR: notification_service
+    container_name: landvista-notification
+    depends_on:
+      mysql-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_started
+    environment:
+      NOTIFICATION_DB_URL: jdbc:mysql://mysql-server:3306/realestate_notification?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+      DB_USERNAME: ${DB_USERNAME:-root}
+      DB_PASSWORD: ${DB_PASSWORD:-root}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:-DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-landvista-internal-secret-key}
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: ./BE
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_DIR: api-gateway
+    container_name: landvista-gateway
+    depends_on:
+      - discovery-server
+      - identity-service
+      - profile-service
+      - property-service
+      - demand-service
+      - booking-service
+      - payment-service
+      - notification-service
+    ports:
+      - "8080:8080"
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:-DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan}
+      CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-https://landvista.vercel.app}
+    restart: unless-stopped
+
+volumes:
+  mysql-prod-data:

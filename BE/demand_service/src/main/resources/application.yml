@@ -2,6 +2,11 @@ server:
   port: 8084
 
 spring:
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
   application:
     name: demand-service
   datasource:
@@ -18,3 +23,12 @@ eureka:
   client:
     service-url:
       defaultZone: http://localhost:8761/eureka/
+
+identity-service:
+  url: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+profile-service:
+  url: ${PROFILE_SERVICE_URL:http://localhost:8082}
+notification-service:
+  url: ${NOTIFICATION_SERVICE_URL:http://localhost:8087}
+app:
+  internal-key: ${INTERNAL_API_KEY:landvista-internal-secret-key}

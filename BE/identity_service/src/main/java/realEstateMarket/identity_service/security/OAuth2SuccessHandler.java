@@ -28,7 +28,7 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
     private final PasswordEncoder passwordEncoder;
     private final ProfileServiceClient profileServiceClient;
 
-    @org.springframework.beans.factory.annotation.Value("${app.frontend.redirect-url:http://localhost:5500/oauth2-redirect.html}")
+    @org.springframework.beans.factory.annotation.Value("${app.frontend.redirect-url:http://localhost:5500/FE/oauth2-redirect.html}")
     private String defaultRedirectUrl;
 
     @Override
@@ -39,6 +39,12 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         String email = oAuth2User.getAttribute("email");
         String name = oAuth2User.getAttribute("name");
 
+        String redirectUrl = System.getenv("FRONTEND_OAUTH2_REDIRECT_URL");
+        if (redirectUrl == null || redirectUrl.isBlank()) {
+            redirectUrl = defaultRedirectUrl;
+        }
+        String delimiter = redirectUrl.contains("?") ? "&" : "?";
+
         // Kiểm tra xem email này đã đăng ký trong DB chưa
         Optional<Account> existingAccountOpt = accountRepository.findByEmailOrPhoneNumber(email, email);
         Account account;
@@ -46,6 +52,11 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         if (existingAccountOpt.isPresent()) {
             // NẾU TÀI KHOẢN ĐÃ TỒN TẠI
             account = existingAccountOpt.get();
+
+            if ("LOCKED".equalsIgnoreCase(account.getStatus())) {
+                getRedirectStrategy().sendRedirect(request, response, redirectUrl + delimiter + "error=Tài+khoản+của+bạn+đã+bị+khóa");
+                return;
+            }
 
             // 1. Nếu trước đó họ đăng ký chay nhưng chưa xác thực email, giờ dùng Google thì tự động Active luôn
             if ("UNVERIFIED".equals(account.getStatus())) {
@@ -84,11 +95,6 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         String token = jwtService.generateToken(account.getPhoneNumber(), account.getEmail(), account.getRole(), account.getId());
 
         // Chuyển hướng người dùng về lại Frontend (kèm theo token trên đường dẫn)
-        String redirectUrl = System.getenv("FRONTEND_OAUTH2_REDIRECT_URL");
-        if (redirectUrl == null || redirectUrl.isBlank()) {
-            redirectUrl = defaultRedirectUrl;
-        }
-        String delimiter = redirectUrl.contains("?") ? "&" : "?";
         String targetUrl = redirectUrl + delimiter + "token=" + token;
 
         getRedirectStrategy().sendRedirect(request, response, targetUrl);

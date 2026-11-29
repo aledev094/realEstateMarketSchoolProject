@@ -20,7 +20,15 @@ public class SellerVerificationService {
 
     private final SellerVerificationRepository verificationRepository;
     private final ProfileRepository profileRepository;
-    // Đã xóa hoàn toàn FptAiService
+
+    @org.springframework.beans.factory.annotation.Value("${identity-service.url:http://localhost:8081}")
+    private String identityUrl = "http://localhost:8081";
+
+    @org.springframework.beans.factory.annotation.Value("${notification-service.url:http://localhost:8087}")
+    private String notificationUrl = "http://localhost:8087";
+
+    @org.springframework.beans.factory.annotation.Value("${app.internal-key:landvista-internal-secret-key}")
+    private String internalKey = "landvista-internal-secret-key";
 
     @Transactional
     public VerificationResponse submitVerification(VerificationRequest request) {
@@ -51,7 +59,10 @@ public class SellerVerificationService {
         verification.setIdCardNumber(request.getIdCardNumber());
         verification.setIdCardFrontUrl(request.getIdCardFrontUrl());
         verification.setIdCardBackUrl(request.getIdCardBackUrl());
-        verification.setSelfieUrl(request.getSelfieUrl());
+        String selfie = (request.getSelfieUrl() != null && !request.getSelfieUrl().isBlank())
+                ? request.getSelfieUrl()
+                : request.getIdCardFrontUrl();
+        verification.setSelfieUrl(selfie);
         verification.setStatus("PENDING");
         verification.setAdminFeedback(null); // Xóa feedback cũ nếu đây là đơn nộp lại do từng bị từ chối
 
@@ -81,20 +92,66 @@ public class SellerVerificationService {
         verification.setAdminFeedback(request.getAdminFeedback());
         SellerVerification savedVerification = verificationRepository.save(verification);
 
-        // Cập nhật trạng thái sang bảng Profile sau khi Admin duyệt
+        // Cập nhật trạng thái sang bảng Profile sau khi Admin duyệt + đồng bộ Role SELLER & gửi thông báo
         if (request.getStatus().equals("APPROVED")) {
             Profile profile = profileRepository.findById(verification.getProfileId())
                     .orElseThrow(() -> new RuntimeException("Lỗi: Không tìm thấy Profile liên kết!"));
             profile.setKycStatus("VERIFIED");
             profileRepository.save(profile);
+            promoteAccountToSeller(profile.getAccountId());
+            notifyUser(profile.getAccountId(),
+                    "Yêu cầu xác thực người bán đã được duyệt!",
+                    "Ban quản trị đã phê duyệt hồ sơ CCCD của bạn. Bạn đã có quyền đăng tin bán bất động sản trên LandVista.",
+                    "KYC",
+                    savedVerification.getId());
         } else if (request.getStatus().equals("REJECTED")) {
             Profile profile = profileRepository.findById(verification.getProfileId())
                     .orElseThrow(() -> new RuntimeException("Lỗi: Không tìm thấy Profile liên kết!"));
             profile.setKycStatus("UNVERIFIED");
             profileRepository.save(profile);
+            notifyUser(profile.getAccountId(),
+                    "Hồ sơ xác thực người bán bị từ chối",
+                    "Lý do: " + request.getAdminFeedback() + ". Bạn có thể cập nhật ảnh và gửi lại hồ sơ mới.",
+                    "KYC",
+                    savedVerification.getId());
         }
 
         return mapToResponse(savedVerification);
+    }
+
+    private void promoteAccountToSeller(String accountId) {
+        if (accountId == null || accountId.isBlank() || internalKey == null || internalKey.isBlank()) return;
+        try {
+            org.springframework.web.client.RestClient.create(identityUrl)
+                    .patch()
+                    .uri("/internal/accounts/{id}/role?role=SELLER", accountId)
+                    .header("X-Internal-Key", internalKey)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (Exception ignored) {
+            // Best-effort sync (e.g. offline/unit test)
+        }
+    }
+
+    private void notifyUser(String accountId, String title, String message, String type, String relatedId) {
+        if (accountId == null || accountId.isBlank() || internalKey == null || internalKey.isBlank()) return;
+        try {
+            org.springframework.web.client.RestClient.create(notificationUrl)
+                    .post()
+                    .uri("/internal/notifications")
+                    .header("X-Internal-Key", internalKey)
+                    .body(java.util.Map.of(
+                            "accountId", accountId,
+                            "title", title,
+                            "message", message,
+                            "notificationType", type,
+                            "relatedId", relatedId == null ? "" : relatedId
+                    ))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (Exception ignored) {
+            // Best-effort notification delivery
+        }
     }
 
     public List<VerificationResponse> all() { return verificationRepository.findAll(org.springframework.data.domain.Sort.by("createdAt").descending()).stream().map(this::mapToResponse).toList(); }

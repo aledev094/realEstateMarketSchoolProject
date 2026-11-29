@@ -290,9 +290,9 @@ async function loadMarketplaceStatistics() {
   const statAgents = document.getElementById('statTrustedAgents');
 
   try {
-    const [propsRes, profilesRes] = await Promise.allSettled([
+    const [propsRes, statsRes] = await Promise.allSettled([
       workflowRequest('property', 'properties?page=0&size=1'),
-      workflowRequest('profile', 'profiles')
+      workflowRequest('profile', 'profiles/stats')
     ]);
 
     if (statListings && propsRes.status === 'fulfilled') {
@@ -300,9 +300,8 @@ async function loadMarketplaceStatistics() {
       statListings.textContent = totalProps > 0 ? `${totalProps}+ tin` : 'Đang mở bán';
     }
 
-    if (statAgents && profilesRes.status === 'fulfilled') {
-      const profiles = Array.isArray(profilesRes.value) ? profilesRes.value : [];
-      const verifiedSellers = profiles.filter(p => ['VERIFIED', 'APPROVED'].includes(p.kycStatus)).length;
+    if (statAgents && statsRes.status === 'fulfilled') {
+      const verifiedSellers = statsRes.value?.verifiedSellers || 0;
       statAgents.textContent = verifiedSellers > 0 ? `${verifiedSellers}+ đối tác` : 'Đã xác thực';
     }
   } catch (err) {
@@ -323,15 +322,18 @@ function formatPropertyTypeBadge(type) {
 }
 
 function renderSaleCardHtml(p) {
-  const thumb = (p.images && p.images.length > 0) ? p.images[0].imageUrl : 'pictures/properties/property-1.png';
-  const formattedPrice = typeof formatPriceVND === 'function' ? formatPriceVND(p.price) : p.price;
-  const locationStr = [p.street, p.ward, p.district, p.city].filter(Boolean).join(', ');
+  const esc = typeof window.lvEscapeHtml === 'function' ? window.lvEscapeHtml : (v => String(v ?? ''));
+  const thumb = esc((p.images && p.images.length > 0) ? p.images[0].imageUrl : 'pictures/properties/property-1.png');
+  const formattedPrice = esc(typeof formatPriceVND === 'function' ? formatPriceVND(p.price) : p.price);
+  const locationStr = esc([p.street, p.ward, p.district, p.city].filter(Boolean).join(', '));
+  const safeTitle = esc(p.title);
+  const isVip = p.priorityUntil && new Date(p.priorityUntil) > new Date();
 
   return `
     <article class="property-card" data-category="sale" data-id="${listingText(p.id)}" data-owner-profile="${listingText(p.profileId)}" data-owner-account="${listingText(p.sellerAccountId)}">
       <div class="card-image-box">
-        <img src="${thumb}" alt="${p.title}" loading="lazy" onerror="this.src='pictures/properties/property-1.png'">
-        <span class="card-badge">${formatPropertyTypeBadge(p.propertyType)}</span>
+        <img src="${thumb}" alt="${safeTitle}" loading="lazy" onerror="this.src='pictures/properties/property-1.png'">
+        <span class="card-badge">${esc(formatPropertyTypeBadge(p.propertyType))}${isVip ? ' · VIP' : ''}</span>
         <button class="card-fav-btn" aria-label="Add to favorites">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
@@ -340,7 +342,7 @@ function renderSaleCardHtml(p) {
       </div>
       <div class="card-body">
         <div class="card-price">${formattedPrice}</div>
-        <h3 class="card-title"><a href="property-detail.html?id=${encodeURIComponent(p.id)}">${p.title}</a></h3>
+        <h3 class="card-title"><a href="property-detail.html?id=${encodeURIComponent(p.id)}">${safeTitle}</a></h3>
         <div class="card-location">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>

@@ -104,6 +104,18 @@ public class AuthController {
         }
     }
 
+    @PostMapping("/change-password")
+    public ResponseEntity<AuthResponse> changePassword(
+            @RequestHeader("Authorization") String authorization,
+            @RequestBody ChangePasswordRequest request) {
+        try {
+            var actor = current(authorization);
+            return ResponseEntity.ok(authService.changePassword(actor.getId(), request.getCurrentPassword(), request.getNewPassword()));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(AuthResponse.builder().message(e.getMessage()).build());
+        }
+    }
+
     @PostMapping("/change-email")
     public ResponseEntity<AuthResponse> changeEmail(@RequestBody ChangeEmailRequest request) {
         try {

@@ -61,10 +61,11 @@ const modalsHTML = `
       </div>
       <form onsubmit="handleEditProfileSubmit(event)" class="lv-modal-body">
         <div style="display: flex; align-items: center; gap: 18px; padding-bottom: 12px; border-bottom: 1px solid #f1f5f9;">
-          <img src="pictures/profile/user-avatar.png" alt="Avatar" style="width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 2px solid #10b981;">
+          <img id="editProfileAvatarPreview" src="pictures/profile/user-avatar.png" alt="Avatar" style="width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 2px solid #10b981;">
           <div>
             <div style="font-size: 14px; font-weight: 600; margin-bottom: 4px;">Ảnh đại diện</div>
-            <button type="button" class="btn-modal-cancel" style="padding: 6px 14px; font-size: 12.5px;" onclick="alert('Đang chọn tệp ảnh mới...')">Thay ảnh</button>
+            <input type="file" id="editProfileAvatarFile" accept="image/*" style="display:none;" onchange="if(this.files&&this.files[0]){const p=document.getElementById('editProfileAvatarPreview');if(p)p.src=URL.createObjectURL(this.files[0]);}">
+            <button type="button" class="btn-modal-cancel" style="padding: 6px 14px; font-size: 12.5px;" onclick="document.getElementById('editProfileAvatarFile')?.click()">Thay ảnh</button>
           </div>
         </div>
         <div class="modal-form-group" style="margin-top: 14px;">
@@ -379,7 +380,7 @@ function openPostPropertyModal() {
 }
 
 function openPostDemandModal() {
-  window.location.href = 'search.html';
+  window.location.href = 'post-demand.html';
 }
 
 function openScheduleModal() {
@@ -873,37 +874,46 @@ function handleScheduleSubmit(e) {
   alert('Đã gửi yêu cầu đặt lịch hẹn tới chủ bài đăng thành công!');
 }
 
-function handleEditProfileSubmit(e) {
+async function handleEditProfileSubmit(e) {
   e.preventDefault();
-  const name = document.getElementById('editProfileName')?.value.trim();
-  const email = document.getElementById('editProfileEmail')?.value.trim();
+  const fullName = document.getElementById('editProfileName')?.value.trim();
   const phone = document.getElementById('editProfilePhone')?.value.trim();
   const bio = document.getElementById('editProfileBio')?.value.trim();
-
-  let user = {};
-  try {
-    user = (typeof getAuthUser === 'function' ? getAuthUser() : null) || JSON.parse(localStorage.getItem('landvista_currentUser') || '{}');
-  } catch (e) {
-    user = {};
+  const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
+  if (!user || !user.id) {
+    alert('Vui lòng đăng nhập lại để cập nhật hồ sơ.');
+    return;
   }
-  user.name = name || user.name;
-  user.email = email || user.email;
-  user.phone = phone || user.phone;
-  user.bio = bio || user.bio;
-  localStorage.setItem('landvista_currentUser', JSON.stringify(user));
+  const btn = e.target?.querySelector('button[type="submit"]');
+  if (btn) btn.disabled = true;
+  try {
+    const payload = {};
+    if (fullName) payload.fullName = fullName;
+    if (phone) payload.phone = phone;
+    if (bio !== undefined) payload.bio = bio;
 
-  // Update page display if on profile.html
-  const nameDisplay = document.querySelector('.profile-name-row h1');
-  if (nameDisplay && name) nameDisplay.textContent = name;
+    const fileInput = document.getElementById('editProfileAvatarFile');
+    if (fileInput && fileInput.files && fileInput.files[0]) {
+      const fd = new FormData();
+      fd.append('file', fileInput.files[0]);
+      const up = await workflowRequest('profile', 'uploads/image', { method: 'POST', body: fd });
+      const avatarUrl = typeof up === 'string' ? up : (up?.url || up?.imageUrl || '');
+      if (avatarUrl) payload.avatarUrl = avatarUrl;
+    }
 
-  const emailDisplay = document.querySelector('.contact-item:nth-child(1) span');
-  if (emailDisplay && email) emailDisplay.textContent = email;
-
-  const phoneDisplay = document.querySelector('.contact-item:nth-child(2) span');
-  if (phoneDisplay && phone) phoneDisplay.textContent = phone;
-
-  closeModal('modalEditProfile');
-  alert('Cập nhật hồ sơ cá nhân thành công!');
+    await workflowRequest('profile', 'profiles/account/' + encodeURIComponent(user.id), {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    });
+    if (typeof refreshWorkflowSession === 'function') await refreshWorkflowSession();
+    window.dispatchEvent(new Event('account-refreshed'));
+    closeModal('modalEditProfile');
+    alert('Cập nhật hồ sơ cá nhân thành công!');
+  } catch (err) {
+    alert('Không thể cập nhật hồ sơ: ' + (err.message || 'Lỗi máy chủ'));
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 function handleCreateReviewSubmit(e) {

@@ -138,22 +138,86 @@ function initHeaderState() {
   });
 }
 
-// 2. Thao tác Lưu tin & Chia sẻ
+// 2. Thao tác Lưu tin (API thật), Chia sẻ & Tố cáo
 function initActionButtons() {
   const btnSave = document.getElementById('btnSaveFavorite');
+  const propId = new URLSearchParams(window.location.search).get('id');
+
+  async function syncSaveButtonState() {
+    if (!btnSave || !propId || typeof isAuthenticated !== 'function' || !isAuthenticated()) return;
+    const user = getAuthUser();
+    if (!user?.profileId) return;
+    try {
+      const saved = await workflowRequest('profile', 'saved-properties/profile/' + encodeURIComponent(user.profileId));
+      const isSaved = Array.isArray(saved) && saved.some(s => s.propertyId === propId);
+      btnSave.classList.toggle('active', isSaved);
+      const label = btnSave.querySelector('.action-label');
+      if (label) label.innerText = isSaved ? 'Đã lưu tin' : 'Lưu tin';
+    } catch (_) {}
+  }
+
   if (btnSave) {
-    btnSave.addEventListener('click', function () {
-      this.classList.toggle('active');
-      const isSaved = this.classList.contains('active');
-      const label = this.querySelector('.action-label');
-      if (isSaved) {
-        if (label) label.innerText = 'Đã lưu tin';
-        alert('Đã thêm mảnh đất này vào danh sách bài đăng đã lưu!');
-      } else {
-        if (label) label.innerText = 'Lưu tin';
+    syncSaveButtonState();
+    btnSave.addEventListener('click', async function () {
+      if (typeof isAuthenticated === 'function' && !isAuthenticated()) {
+        requireAuth(window.location.href);
+        return;
+      }
+      if (!propId) return;
+      const user = getAuthUser();
+      const wasSaved = this.classList.contains('active');
+      this.disabled = true;
+      try {
+        if (wasSaved) {
+          await workflowRequest('profile', `saved-properties?propertyId=${encodeURIComponent(propId)}`, { method: 'DELETE' });
+          this.classList.remove('active');
+          const label = this.querySelector('.action-label');
+          if (label) label.innerText = 'Lưu tin';
+        } else {
+          await workflowRequest('profile', 'saved-properties', {
+            method: 'POST',
+            body: JSON.stringify({ profileId: user?.profileId || user?.id, propertyId: propId })
+          });
+          this.classList.add('active');
+          const label = this.querySelector('.action-label');
+          if (label) label.innerText = 'Đã lưu tin';
+        }
+      } catch (err) {
+        alert('Không thể cập nhật trạng thái lưu tin: ' + (err.message || 'Lỗi máy chủ'));
+      } finally {
+        this.disabled = false;
       }
     });
   }
+
+  // Nút tố cáo bài đăng
+  document.querySelectorAll('.report-link').forEach(link => {
+    link.addEventListener('click', async e => {
+      e.preventDefault();
+      if (typeof isAuthenticated === 'function' && !isAuthenticated()) {
+        requireAuth(window.location.href);
+        return;
+      }
+      if (!propId) return;
+      const reason = prompt('Nhập lý do tố cáo bài đăng này (VD: Thông tin sai sự thật, lừa đảo, ảnh giả...):');
+      if (!reason || !reason.trim()) return;
+      try {
+        await workflowRequest('profile', 'reports', {
+          method: 'POST',
+          body: JSON.stringify({
+            reportedEntityId: propId,
+            reportType: 'PROPERTY',
+            reason: reason.trim()
+          })
+        });
+        alert('Đã gửi báo cáo tố cáo thành công! Ban quản trị sẽ xem xét và xử lý sớm.');
+      } catch (err) {
+        alert('Không thể gửi báo cáo: ' + (err.message || 'Lỗi máy chủ'));
+      }
+    });
+  });
+
+  if (propId) initPropertyComments(propId);
 
   const btnShare = document.getElementById('btnShareProperty');
   if (btnShare) {
@@ -514,7 +578,15 @@ async function renderListingSeller(data) {
     }
 
     const verifiedTag = document.querySelector('.seller-verified-tag');
-    if (verifiedTag) verifiedTag.hidden = false;
+    if (verifiedTag) verifiedTag.hidden = !['VERIFIED', 'APPROVED'].includes(listingSeller.kycStatus);
+
+    // Cập nhật liên kết Google Maps theo đúng địa chỉ bài đăng
+    const fullAddr = [data.street, data.ward, data.district, data.city].filter(Boolean).join(', ');
+    if (fullAddr) {
+      document.querySelectorAll('a[href*="maps.google.com"]').forEach(a => {
+        a.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(fullAddr);
+      });
+    }
 
     const sellerInput = document.querySelectorAll('#bookingModal input[disabled]')[1];
     if (sellerInput) sellerInput.value = `${sellerFullName} (${sellerPhone})`;
@@ -523,9 +595,94 @@ async function renderListingSeller(data) {
   }
 }
 
+function initPropertyComments(propertyId) {
+  const relatedGrid = document.getElementById('relatedPropertiesGrid');
+  const anchor = relatedGrid ? relatedGrid.closest('section') || relatedGrid.parentElement : document.querySelector('main');
+  if (!anchor || document.getElementById('lvPropertyCommentsSection')) return;
+
+  const section = document.createElement('section');
+  section.id = 'lvPropertyCommentsSection';
+  section.style.cssText = 'background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:22px;margin:24px 0;';
+  section.innerHTML = `
+    <h3 style="margin:0 0 12px;font-size:18px;color:#0f172a;">Bình luận &amp; Hỏi đáp về bất động sản</h3>
+    <form id="lvCommentForm" style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+      <input type="text" id="lvCommentInput" placeholder="Đặt câu hỏi hoặc để lại bình luận về mảnh đất này..." style="flex:1;min-width:220px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;">
+      <button type="submit" style="background:#059669;color:#fff;border:0;padding:10px 18px;border-radius:8px;font-weight:700;cursor:pointer;">Gửi bình luận</button>
+    </form>
+    <div id="lvCommentsList" style="display:flex;flex-direction:column;gap:10px;">
+      <p style="color:#64748b;font-size:13px;margin:0;">Đang tải bình luận…</p>
+    </div>`;
+  anchor.parentNode.insertBefore(section, anchor);
+
+  async function loadComments() {
+    const listEl = document.getElementById('lvCommentsList');
+    if (!listEl) return;
+    try {
+      const comments = await workflowRequest('property', `properties/${encodeURIComponent(propertyId)}/comments`);
+      const arr = Array.isArray(comments) ? comments : [];
+      listEl.replaceChildren();
+      if (!arr.length) {
+        listEl.innerHTML = '<p style="color:#64748b;font-size:13px;margin:0;">Chưa có bình luận nào. Hãy là người đầu tiên đặt câu hỏi!</p>';
+        return;
+      }
+      const authors = await Promise.all(arr.map(async c => {
+        try { return await workflowRequest('profile', 'profiles/' + encodeURIComponent(c.profileId)); }
+        catch (_) { return null; }
+      }));
+      arr.forEach((c, idx) => {
+        const card = document.createElement('div');
+        card.style.cssText = 'padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;';
+        const header = document.createElement('div');
+        header.style.cssText = 'display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;';
+        const name = document.createElement('strong');
+        name.textContent = authors[idx]?.fullName || 'Thành viên LandVista';
+        const time = document.createElement('span');
+        time.style.color = '#94a3b8';
+        time.textContent = c.createdAt ? new Date(c.createdAt).toLocaleString('vi-VN') : '';
+        header.append(name, time);
+        const body = document.createElement('p');
+        body.style.cssText = 'margin:0;font-size:13.5px;color:#334155;';
+        body.textContent = c.content || '';
+        card.append(header, body);
+        listEl.append(card);
+      });
+    } catch (_) {
+      listEl.innerHTML = '<p style="color:#64748b;font-size:13px;margin:0;">Chưa tải được bình luận.</p>';
+    }
+  }
+
+  section.querySelector('#lvCommentForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    if (typeof isAuthenticated === 'function' && !isAuthenticated()) {
+      requireAuth(window.location.href);
+      return;
+    }
+    const input = document.getElementById('lvCommentInput');
+    const content = input?.value.trim();
+    if (!content) return;
+    const btn = ev.target.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
+    try {
+      await workflowRequest('property', `properties/${encodeURIComponent(propertyId)}/comments`, {
+        method: 'POST',
+        body: JSON.stringify({ content })
+      });
+      input.value = '';
+      await loadComments();
+    } catch (err) {
+      alert('Không thể gửi bình luận: ' + err.message);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  loadComments();
+}
+
 async function loadRelatedProperties(currentProp) {
   const container = document.getElementById('relatedPropertiesGrid');
   if (!container || !currentProp) return;
+  const esc = typeof window.lvEscapeHtml === 'function' ? window.lvEscapeHtml : (v => String(v ?? ''));
 
   try {
     const res = await workflowRequest('property', `properties/filter?city=${encodeURIComponent(currentProp.city || '')}&status=AVAILABLE&page=0&size=4`);
@@ -537,19 +694,21 @@ async function loadRelatedProperties(currentProp) {
     }
 
     container.innerHTML = list.map(p => {
-      const thumb = (p.images && p.images.length > 0) ? p.images[0].imageUrl : 'pictures/properties/property-1.png';
-      const formattedPrice = typeof formatPriceVND === 'function' ? formatPriceVND(p.price) : p.price;
+      const thumb = esc((p.images && p.images.length > 0) ? p.images[0].imageUrl : 'pictures/properties/property-1.png');
+      const formattedPrice = esc(typeof formatPriceVND === 'function' ? formatPriceVND(p.price) : p.price);
+      const safeTitle = esc(p.title);
+      const safeCity = esc(p.city || '');
       return `
         <div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; overflow:hidden; display:flex; flex-direction:column;">
           <a href="property-detail.html?id=${encodeURIComponent(p.id)}" style="height:140px; display:block; overflow:hidden;">
-            <img src="${thumb}" alt="${p.title}" style="width:100%; height:100%; object-fit:cover;" onerror="this.src='pictures/properties/property-1.png'">
+            <img src="${thumb}" alt="${safeTitle}" style="width:100%; height:100%; object-fit:cover;" onerror="this.src='pictures/properties/property-1.png'">
           </a>
           <div style="padding:12px; display:flex; flex-direction:column; flex:1;">
             <div style="color:#059669; font-weight:700; font-size:15px; margin-bottom:4px;">${formattedPrice}</div>
             <h4 style="margin:0 0 6px; font-size:13.5px; line-height:1.4;">
-              <a href="property-detail.html?id=${encodeURIComponent(p.id)}" style="color:#0f172a; text-decoration:none;">${p.title}</a>
+              <a href="property-detail.html?id=${encodeURIComponent(p.id)}" style="color:#0f172a; text-decoration:none;">${safeTitle}</a>
             </h4>
-            <div style="font-size:12px; color:#64748b; margin-top:auto;">${p.area || 0} m² · ${p.city || ''}</div>
+            <div style="font-size:12px; color:#64748b; margin-top:auto;">${Number(p.area || 0)} m² · ${safeCity}</div>
           </div>
         </div>
       `;

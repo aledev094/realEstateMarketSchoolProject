@@ -176,6 +176,10 @@ public class AuthService {
                 .map(token -> accountRepository.findById(token.getAccountId())
                         .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản!")))
                 .map(account -> {
+                    if ("LOCKED".equalsIgnoreCase(account.getStatus())) {
+                        refreshTokenRepository.deleteByAccountId(account.getId());
+                        throw new RuntimeException("Tài khoản của bạn đã bị khóa!");
+                    }
                     // Cấp lại Access Token mới
                     String newToken = jwtService.generateToken(account.getPhoneNumber(), account.getEmail(), account.getRole(), account.getId());
                     return AuthResponse.builder()
@@ -185,6 +189,34 @@ public class AuthService {
                             .build();
                 })
                 .orElseThrow(() -> new RuntimeException("Refresh token không hợp lệ!"));
+    }
+
+    @Transactional
+    public AuthResponse changePassword(String accountId, String currentPassword, String newPassword) {
+        if (currentPassword == null || currentPassword.isBlank()) {
+            throw new RuntimeException("Vui lòng nhập mật khẩu hiện tại!");
+        }
+        if (newPassword == null || newPassword.length() < 6) {
+            throw new RuntimeException("Mật khẩu mới phải có ít nhất 6 ký tự!");
+        }
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản!"));
+        if ("LOCKED".equalsIgnoreCase(account.getStatus())) {
+            throw new RuntimeException("Tài khoản đã bị khóa!");
+        }
+        if (!passwordEncoder.matches(currentPassword, account.getPasswordHash())) {
+            throw new RuntimeException("Mật khẩu hiện tại không chính xác!");
+        }
+        account.setPasswordHash(passwordEncoder.encode(newPassword));
+        accountRepository.save(account);
+        refreshTokenRepository.deleteByAccountId(account.getId());
+        String freshToken = jwtService.generateToken(account.getPhoneNumber(), account.getEmail(), account.getRole(), account.getId());
+        RefreshToken freshRefresh = createRefreshToken(account);
+        return AuthResponse.builder()
+                .token(freshToken)
+                .refreshToken(freshRefresh.getToken())
+                .message("Đổi mật khẩu thành công!")
+                .build();
     }
 
     public AuthResponse forgotPassword(String email) {

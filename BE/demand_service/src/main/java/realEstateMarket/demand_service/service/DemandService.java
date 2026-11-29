@@ -35,15 +35,28 @@ public class DemandService {
     private final DemandProposalRepository demandProposalRepository;
     private final ProfileClient profileClient;
 
+    @org.springframework.beans.factory.annotation.Value("${notification-service.url:http://localhost:8087}")
+    private String notificationUrl = "http://localhost:8087";
+
+    @org.springframework.beans.factory.annotation.Value("${app.internal-key:landvista-internal-secret-key}")
+    private String internalKey = "landvista-internal-secret-key";
+
     /**
      * Tạo bài đăng tìm mua bất động sản mới.
-     * Mọi người dùng đã đăng ký đều có quyền đăng tin tìm mua.
+     * Mọi người dùng đã đăng ký đều có quyền đăng tin tìm mua (tối đa 15 tin đang hoạt động).
      */
     @Transactional
     public DemandResponse createDemand(CreateDemandRequest request, String accountId, String directProfileId) {
         String profileId = resolveProfileId(accountId, directProfileId);
 
+        if (demandRepository.countByProfileIdAndStatus(profileId, "ACTIVE") >= 15) {
+            throw new IllegalStateException("Bạn đã đạt giới hạn tối đa 15 bài đăng tìm đất đang hoạt động. Vui lòng đóng bớt bài cũ trước khi đăng mới.");
+        }
+
         validateBounds(request.getMinPrice(), request.getMaxPrice(), request.getMinArea(), request.getMaxArea(), request.getMinFrontage());
+        java.time.LocalDateTime expiresAt = request.getExpiresAt() != null
+                ? request.getExpiresAt()
+                : java.time.LocalDateTime.now().plusDays(30);
         Demand demand = Demand.builder()
                 .profileId(profileId)
                 .title(request.getTitle())
@@ -65,12 +78,22 @@ public class DemandService {
                 .maxArea(request.getMaxArea())
                 .desiredBedrooms(request.getDesiredBedrooms())
                 .desiredBathrooms(request.getDesiredBathrooms())
-                .expiresAt(request.getExpiresAt())
+                .expiresAt(expiresAt)
                 .status("ACTIVE")
                 .build();
 
         Demand saved = demandRepository.save(demand);
         return mapToDemandResponse(saved);
+    }
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 3600000)
+    @Transactional
+    public void autoCloseExpiredDemands() {
+        List<Demand> expired = demandRepository.findByStatusAndExpiresAtBefore("ACTIVE", java.time.LocalDateTime.now());
+        for (Demand d : expired) {
+            d.setStatus("CLOSED");
+            demandRepository.save(d);
+        }
     }
 
     /**
@@ -177,7 +200,14 @@ public class DemandService {
             demand.setDesiredBathrooms(request.getDesiredBathrooms());
         }
         if (request.getStatus() != null) {
-            demand.setStatus(request.getStatus().toUpperCase());
+            String nextStatus = request.getStatus().trim().toUpperCase();
+            if (java.util.Set.of("HIDDEN", "REMOVED", "REJECTED").contains(demand.getStatus())) {
+                throw new RuntimeException("Bài đăng đang bị Quản trị viên ẩn hoặc gỡ bỏ, không thể tự mở lại!");
+            }
+            if (!java.util.Set.of("ACTIVE", "CLOSED", "MATCHED").contains(nextStatus)) {
+                throw new IllegalArgumentException("Trạng thái cập nhật không hợp lệ.");
+            }
+            demand.setStatus(nextStatus);
         }
         if (request.getExpiresAt() != null) {
             demand.setExpiresAt(request.getExpiresAt());
@@ -244,6 +274,11 @@ public class DemandService {
                 .build();
 
         DemandProposal saved = demandProposalRepository.save(proposal);
+        notifyProfile(demand.getProfileId(),
+                "Có đề xuất bất động sản mới!",
+                "Một người bán vừa gửi đề xuất bất động sản phù hợp cho bài tìm đất \"" + demand.getTitle() + "\".",
+                "DEMAND_PROPOSAL",
+                demand.getId());
         return mapToProposalResponse(saved);
     }
 
@@ -293,7 +328,36 @@ public class DemandService {
             demandRepository.save(demand);
         }
 
+        notifyProfile(proposal.getSellerProfileId(),
+                "ACCEPTED".equals(upperStatus) ? "Đề xuất BĐS của bạn đã được chấp nhận!" : "Đề xuất BĐS đã bị từ chối",
+                "Chủ bài tìm đất \"" + demand.getTitle() + "\" đã phản hồi đề xuất của bạn: " + upperStatus + ".",
+                "DEMAND_PROPOSAL",
+                demand.getId());
+
         return mapToProposalResponse(updated);
+    }
+
+    public void notifyProfile(String profileId, String title, String message, String type, String relatedId) {
+        if (profileId == null || internalKey == null || internalKey.isBlank()) return;
+        try {
+            UserProfileResponse profile = profileClient.getProfileById(profileId);
+            if (profile == null || profile.getAccountId() == null) return;
+            org.springframework.web.client.RestClient.create(notificationUrl)
+                    .post()
+                    .uri("/internal/notifications")
+                    .header("X-Internal-Key", internalKey)
+                    .body(java.util.Map.of(
+                            "accountId", profile.getAccountId(),
+                            "title", title,
+                            "message", message,
+                            "notificationType", type,
+                            "relatedId", relatedId == null ? "" : relatedId
+                    ))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (Exception ignored) {
+            // Best-effort notification delivery
+        }
     }
 
     // --- Helper Methods ---

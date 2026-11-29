@@ -3,32 +3,30 @@
  * Connects Frontend directly to Spring Boot Backend via API Gateway & Microservices
  */
 
-const API_CONFIG = {
-  GATEWAY_URL: 'http://localhost:8080/api',
-  DIRECT_PORTS: {
-    auth: 'http://localhost:8081/api',
-    identity: 'http://localhost:8081/api',
-    profile: 'http://localhost:8082/api',
-    profiles: 'http://localhost:8082/api',
-    verifications: 'http://localhost:8082/api',
-    'saved-properties': 'http://localhost:8082/api',
-    reviews: 'http://localhost:8082/api',
-    uploads: 'http://localhost:8082/api',
-    property: 'http://localhost:8083/api',
-    properties: 'http://localhost:8083/api',
-    demand: 'http://localhost:8084/api',
-    demands: 'http://localhost:8084/api',
-    booking: 'http://localhost:8085/api',
-    bookings: 'http://localhost:8085/api',
-    payment: 'http://localhost:8086/api',
-    payments: 'http://localhost:8086/api',
-    notification: 'http://localhost:8087/api',
-    notifications: 'http://localhost:8087/api'
+const _lvCfg = window.LANDVISTA_CONFIG || {
+  isLocal: true,
+  gatewayOrigin: 'http://localhost:8080',
+  gatewayApi: 'http://localhost:8080/api',
+  directPorts: {
+    auth: 8081, identity: 8081,
+    profile: 8082, profiles: 8082, verifications: 8082, 'saved-properties': 8082, reviews: 8082, uploads: 8082, reports: 8082,
+    property: 8083, properties: 8083,
+    demand: 8084, demands: 8084,
+    booking: 8085, bookings: 8085, 'booking-notifications': 8085,
+    payment: 8086, payments: 8086,
+    notification: 8087, notifications: 8087
   }
 };
 
+const API_CONFIG = {
+  GATEWAY_URL: _lvCfg.gatewayApi,
+  DIRECT_PORTS: Object.fromEntries(
+    Object.entries(_lvCfg.directPorts).map(([k, port]) => [k, `http://localhost:${port}/api`])
+  )
+};
+
 /**
- * Smart fetcher with automatic Gateway -> Direct Service fallback
+ * Smart fetcher with automatic Gateway -> Direct Service fallback (ONLY on network errors, never duplicating 4xx/5xx mutations)
  */
 async function apiFetch(domain, endpoint, options = {}) {
   const token = localStorage.getItem('landvista_token');
@@ -38,30 +36,28 @@ async function apiFetch(domain, endpoint, options = {}) {
     ...(options.headers || {})
   };
 
-  const reqOptions = {
-    ...options,
-    headers
-  };
-
+  const reqOptions = { ...options, headers };
   const cleanEndpoint = String(endpoint || '').startsWith('/') ? endpoint : (endpoint ? '/' + endpoint : '');
 
-  // 1. Primary: Try through unified API Gateway (Port 8080)
+  // 1. Primary: Try through unified API Gateway
   try {
     const gatewayUrl = `${API_CONFIG.GATEWAY_URL}/${domain}${cleanEndpoint}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4000);
+    const timer = setTimeout(() => controller.abort(), 5000);
     const res = await fetch(gatewayUrl, { ...reqOptions, signal: controller.signal });
     clearTimeout(timer);
     if (res.ok) {
       const text = await res.text();
       try { return JSON.parse(text); } catch (_) { return text; }
     }
+    // Gateway responded with an HTTP error (4xx/5xx): do NOT retry directly to avoid duplicate mutations
+    return null;
   } catch (err) {
-    // Gateway is offline or timed out, fallback to direct service port
+    // Network error / Gateway offline -> fallback to direct port in local dev
   }
 
-  // 2. Direct Service Fallback (e.g. Property Service on 8083, Profile on 8082)
-  const directBase = API_CONFIG.DIRECT_PORTS[domain];
+  // 2. Direct Service Fallback (local dev only)
+  const directBase = _lvCfg.isLocal ? API_CONFIG.DIRECT_PORTS[domain] : null;
   if (directBase) {
     try {
       const directUrl = `${directBase}/${domain}${cleanEndpoint}`;
@@ -136,18 +132,21 @@ async function apiCreateProperty(property, images, documents, accountId) {
 
   let response;
   try {
-    response = await fetch('http://localhost:8080/api/properties', {
+    response = await fetch(`${API_CONFIG.GATEWAY_URL}/properties`, {
       method: 'POST',
       headers,
       body: form
     });
   } catch (_) {
-    // Fallback to direct property service
-    response = await fetch('http://localhost:8083/api/properties', {
-      method: 'POST',
-      headers,
-      body: form
-    });
+    if (_lvCfg.isLocal) {
+      response = await fetch('http://localhost:8083/api/properties', {
+        method: 'POST',
+        headers,
+        body: form
+      });
+    } else {
+      throw new Error('Không thể kết nối máy chủ.');
+    }
   }
   if (!response.ok) throw new Error((await response.text()) || 'Không thể lưu bài đăng và tệp đính kèm.');
   return await response.json();
@@ -276,33 +275,15 @@ async function apiApproveProperty(propertyId) {
   });
 }
 
-async function apiModerateProperty(id, status) {
-  const token = localStorage.getItem('landvista_token');
-  const headers = token ? { Authorization: 'Bearer ' + token } : {};
-  let res;
-  try {
-    res = await fetch(`http://localhost:8080/api/properties/${encodeURIComponent(id)}/moderation?status=${encodeURIComponent(status)}`, {
-      method: 'PATCH',
-      headers
-    });
-  } catch (_) {
-    res = await fetch(`http://localhost:8083/api/properties/${encodeURIComponent(id)}/moderation?status=${encodeURIComponent(status)}`, {
-      method: 'PATCH',
-      headers
-    });
-  }
-  if (!res.ok) throw new Error((await res.text()) || 'Không cập nhật được trạng thái trên máy chủ.');
-  return res.json();
+async function apiModerateProperty(id, status, reason = '') {
+  return await workflowRequest('property', `properties/${encodeURIComponent(id)}/moderation?status=${encodeURIComponent(status)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ reason: reason || '' })
+  });
 }
 
-async function apiChangePropertyStatus(propertyId, status, accountId) {
-  const token = localStorage.getItem('landvista_token');
-  const headers = {
-    ...(accountId ? { 'X-Account-Id': accountId } : {}),
-    ...(token ? { Authorization: `Bearer ${token}` } : {})
-  };
-  return await apiFetch('properties', `/${propertyId}/status?status=${status}`, {
-    method: 'PATCH',
-    headers
+async function apiChangePropertyStatus(propertyId, status) {
+  return await workflowRequest('property', `properties/${encodeURIComponent(propertyId)}/status?status=${encodeURIComponent(status)}`, {
+    method: 'PATCH'
   });
 }

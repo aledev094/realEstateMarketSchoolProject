@@ -107,12 +107,17 @@ public class BookingService {
         String profileId = resolveProfileId(accountId, directProfileId);
         Page<Appointment> appointmentPage;
 
+        String normalizedStatus = (status != null && !status.isBlank()) ? status.trim().toUpperCase() : null;
         if ("BUYER".equalsIgnoreCase(role)) {
-            appointmentPage = appointmentRepository.findByBuyerProfileIdOrderByCreatedAtDesc(profileId, pageable);
+            appointmentPage = normalizedStatus != null
+                    ? appointmentRepository.findByBuyerProfileIdAndStatusOrderByCreatedAtDesc(profileId, normalizedStatus, pageable)
+                    : appointmentRepository.findByBuyerProfileIdOrderByCreatedAtDesc(profileId, pageable);
         } else if ("SELLER".equalsIgnoreCase(role)) {
-            appointmentPage = appointmentRepository.findBySellerProfileIdOrderByCreatedAtDesc(profileId, pageable);
-        } else if (status != null && !status.isBlank()) {
-            appointmentPage = appointmentRepository.findByProfileIdAndStatus(profileId, status.trim().toUpperCase(), pageable);
+            appointmentPage = normalizedStatus != null
+                    ? appointmentRepository.findBySellerProfileIdAndStatusOrderByCreatedAtDesc(profileId, normalizedStatus, pageable)
+                    : appointmentRepository.findBySellerProfileIdOrderByCreatedAtDesc(profileId, pageable);
+        } else if (normalizedStatus != null) {
+            appointmentPage = appointmentRepository.findByProfileIdAndStatus(profileId, normalizedStatus, pageable);
         } else {
             appointmentPage = appointmentRepository.findByProfileId(profileId, pageable);
         }

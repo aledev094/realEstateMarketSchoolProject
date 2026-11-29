@@ -26,6 +26,19 @@ public class AccountSessionClient {
         if (account == null || !"ADMIN".equals(account.get("role"))) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
     }
 
+    public boolean isAdmin(String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer ") || authorization.substring(7).isBlank()) {
+            return false;
+        }
+        try {
+            Map<?, ?> account = client.get().uri("/api/auth/session")
+                    .header("Authorization", authorization).retrieve().body(Map.class);
+            return account != null && "ADMIN".equals(account.get("role"));
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     public String requireAccountId(String authorization) {
         if (authorization == null || !authorization.startsWith("Bearer ") || authorization.substring(7).isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập.");

@@ -12,4 +12,7 @@ public interface ProfileClient {
     // Giả định bên profile-service bạn đã có API GET /api/profiles/account/{accountId}
     @GetMapping("/api/profiles/account/{accountId}")
     UserProfileResponse getProfileByAccountId(@PathVariable("accountId") String accountId);
+
+    @GetMapping("/api/profiles/{id}")
+    UserProfileResponse getProfileById(@PathVariable("id") String id);
 }

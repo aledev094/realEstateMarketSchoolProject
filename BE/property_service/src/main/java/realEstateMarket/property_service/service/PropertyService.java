@@ -42,6 +42,12 @@ public class PropertyService {
     private final ProfileClient profileClient;
     private final PropertyCommentRepository propertyCommentRepository;
 
+    @org.springframework.beans.factory.annotation.Value("${notification-service.url:http://localhost:8087}")
+    private String notificationUrl = "http://localhost:8087";
+
+    @org.springframework.beans.factory.annotation.Value("${app.internal-key:landvista-internal-secret-key}")
+    private String internalKey = "landvista-internal-secret-key";
+
     @Transactional
     public PropertyResponse createProperty(CreatePropertyRequest request, List<MultipartFile> files, List<MultipartFile> documents, String accountId) {
 
@@ -50,13 +56,29 @@ public class PropertyService {
             throw new RuntimeException("Không tìm thấy hồ sơ người dùng hợp lệ!");
         }
 
-        if (!"VERIFIED".equals(userProfile.getKycStatus())) {
+        if (!"VERIFIED".equals(userProfile.getKycStatus()) && !"APPROVED".equals(userProfile.getKycStatus())) {
             throw new RuntimeException("Tài khoản của bạn chưa được Admin phê duyệt. Không thể đăng tin!");
+        }
+
+        if (userProfile.getMaxPostLimit() != null && userProfile.getMaxPostLimit() > 0) {
+            long activeCount = propertyRepository.countByProfileIdAndStatusIn(
+                    userProfile.getId(), List.of("PENDING", "AVAILABLE"));
+            if (activeCount >= userProfile.getMaxPostLimit()) {
+                throw new IllegalStateException("Bạn đã đạt giới hạn " + userProfile.getMaxPostLimit() + " tin đang hoạt động. Vui lòng nâng cấp gói VIP để đăng thêm!");
+            }
         }
 
         if (files == null || files.isEmpty()) throw new IllegalArgumentException("Vui lòng tải lên ít nhất 1 ảnh bất động sản.");
         uploadService.validate(files, false);
         uploadService.validate(documents, true);
+
+        int durationDays = (userProfile.getPostDurationDays() != null && userProfile.getPostDurationDays() > 0)
+                ? userProfile.getPostDurationDays() : 30;
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        java.time.LocalDateTime priorityUntil = null;
+        if ("SILVER".equalsIgnoreCase(userProfile.getAccountTier())) priorityUntil = now.plusDays(7);
+        else if ("GOLD".equalsIgnoreCase(userProfile.getAccountTier())) priorityUntil = now.plusDays(30);
+        else if ("DIAMOND".equalsIgnoreCase(userProfile.getAccountTier()) || "VIP_PRO".equalsIgnoreCase(userProfile.getAccountTier())) priorityUntil = now.plusDays(60);
 
         // 1. Lưu thông tin text vào bảng properties
         Property property = Property.builder()
@@ -73,6 +95,12 @@ public class PropertyService {
                 .ward(request.getWard())
                 .street(request.getStreet())
                 .description(request.getDescription())
+                .direction(request.getDirection())
+                .legalStatus(request.getLegalStatus())
+                .bedrooms(request.getBedrooms())
+                .bathrooms(request.getBathrooms())
+                .priorityUntil(priorityUntil)
+                .expiresAt(now.plusDays(durationDays))
                 .build();
 
         Property savedProperty = propertyRepository.save(property);
@@ -140,8 +168,16 @@ public class PropertyService {
                 .ward(property.getWard())
                 .street(property.getStreet())
                 .description(property.getDescription())
+                .direction(property.getDirection())
+                .legalStatus(property.getLegalStatus())
+                .bedrooms(property.getBedrooms())
+                .bathrooms(property.getBathrooms())
                 .status(property.getStatus()).moderationReason(property.getModerationReason())
+                .isVerifiedByAdmin(property.getIsVerifiedByAdmin())
+                .priorityUntil(property.getPriorityUntil())
+                .expiresAt(property.getExpiresAt())
                 .createdAt(property.getCreatedAt())
+                .updatedAt(property.getUpdatedAt())
                 .documents(documentRepository.findByPropertyIdOrderByPositionAsc(property.getId()).stream()
                         .map(doc -> PropertyResponse.DocumentResponse.builder()
                                 .id(doc.getId()).name(doc.getName()).documentUrl(doc.getDocumentUrl())
@@ -173,7 +209,10 @@ public class PropertyService {
         if (request.getArea() != null) property.setArea(request.getArea());
         if (request.getStreet() != null) property.setStreet(request.getStreet());
         if (request.getDescription() != null) property.setDescription(request.getDescription());
-        if (request.getStatus() != null) property.setStatus(request.getStatus());
+        if (request.getStatus() != null) {
+            validateSellerStatusTransition(property, request.getStatus());
+            property.setStatus(request.getStatus());
+        }
 
         Property updatedProperty = propertyRepository.save(property);
         List<PropertyImage> images = propertyImageRepository.findByPropertyId(id);
@@ -181,7 +220,39 @@ public class PropertyService {
         return mapToResponse(updatedProperty, images);
     }
 
-    // 2. Hàm lấy danh sách BĐS (Phân trang) cho trang chủ
+    private void validateSellerStatusTransition(Property property, String newStatus) {
+        if (!java.util.Set.of("SOLD", "HIDDEN", "AVAILABLE").contains(newStatus)) {
+            throw new IllegalArgumentException("Người bán chỉ được chuyển trạng thái sang SOLD, HIDDEN hoặc AVAILABLE (nếu bài đã được duyệt).");
+        }
+        if ("AVAILABLE".equals(newStatus) && !Boolean.TRUE.equals(property.getIsVerifiedByAdmin())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "Bài đăng chưa được Quản trị viên phê duyệt, không thể tự mở hiển thị!");
+        }
+        if (java.util.Set.of("REJECTED", "REMOVED").contains(property.getStatus())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "Bài đăng đã bị Quản trị viên từ chối hoặc gỡ bỏ!");
+        }
+    }
+
+    // 2. Hàm lấy danh sách BĐS công khai (Chỉ AVAILABLE, ưu tiên VIP lên đầu)
+    public org.springframework.data.domain.Page<PropertyResponse> getPublicProperties(org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Pageable sorted = org.springframework.data.domain.PageRequest.of(
+                pageable.getPageNumber(),
+                pageable.getPageSize(),
+                org.springframework.data.domain.Sort.by(
+                        org.springframework.data.domain.Sort.Order.desc("priorityUntil"),
+                        org.springframework.data.domain.Sort.Order.desc("createdAt")
+                )
+        );
+        return propertyRepository.findByStatus("AVAILABLE", sorted).map(property -> {
+            List<PropertyImage> images = propertyImageRepository.findByPropertyId(property.getId());
+            return mapToResponse(property, images);
+        });
+    }
+
+    // Hàm lấy tất cả BĐS cho Admin kiểm duyệt
     public org.springframework.data.domain.Page<PropertyResponse> getAllProperties(org.springframework.data.domain.Pageable pageable) {
         return propertyRepository.findAll(pageable).map(property -> {
             List<PropertyImage> images = propertyImageRepository.findByPropertyId(property.getId());
@@ -241,8 +312,40 @@ public class PropertyService {
             property.setStatus(status);
             property.setIsVerifiedByAdmin("AVAILABLE".equals(status));
             propertyRepository.save(property);
+            notifyModeration(property, status, reason);
         }
         return mapToResponse(property, propertyImageRepository.findByPropertyId(id));
+    }
+
+    private void notifyModeration(Property property, String status, String reason) {
+        if (internalKey == null || internalKey.isBlank()) return;
+        try {
+            UserProfileResponse owner = profileClient.getProfileById(property.getProfileId());
+            if (owner == null || owner.getAccountId() == null) return;
+            String title = switch (status) {
+                case "AVAILABLE" -> "Tin bán đất đã được duyệt!";
+                case "REJECTED" -> "Tin bán đất bị từ chối";
+                case "HIDDEN" -> "Tin bán đất tạm thời bị ẩn";
+                default -> "Tin bán đất đã bị gỡ bỏ";
+            };
+            String msg = "Bài đăng \"" + property.getTitle() + "\" đã chuyển trạng thái sang " + status
+                    + (reason != null && !reason.isBlank() ? (". Lý do: " + reason.trim()) : ".");
+            org.springframework.web.client.RestClient.create(notificationUrl)
+                    .post()
+                    .uri("/internal/notifications")
+                    .header("X-Internal-Key", internalKey)
+                    .body(Map.of(
+                            "accountId", owner.getAccountId(),
+                            "title", title,
+                            "message", msg,
+                            "notificationType", "PROPERTY",
+                            "relatedId", property.getId()
+                    ))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (Exception ignored) {
+            // Best-effort notification delivery
+        }
     }
 
     // --- 2. HÀM CHO SELLER: THAY ĐỔI TRẠNG THÁI (SOLD / HIDDEN) ---
@@ -256,6 +359,7 @@ public class PropertyService {
             throw new RuntimeException("Bạn không có quyền đổi trạng thái bài đăng này!");
         }
 
+        validateSellerStatusTransition(property, newStatus);
         property.setStatus(newStatus);
         Property saved = propertyRepository.save(property);
 

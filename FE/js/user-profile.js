@@ -173,51 +173,140 @@ function initBookingModal() {
     if (e.target === modal) closeModal();
   });
 
-  form?.addEventListener('submit', (e) => {
+  form?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (typeof isAuthenticated === 'function' && !isAuthenticated()) {
+      requireAuth(window.location.href);
+      return;
+    }
     const date = document.getElementById('bookingDate')?.value;
     const time = document.getElementById('bookingTime')?.value;
-    const purpose = document.getElementById('bookingPurpose')?.value;
-    const note = document.getElementById('bookingNote')?.value;
+    const purpose = document.getElementById('bookingPurpose')?.value || '';
+    const note = document.getElementById('bookingNote')?.value || '';
 
     if (!date || !time) {
       alert('Vui lòng chọn ngày và giờ hẹn!');
       return;
     }
 
-    let appointments = [];
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
     try {
-      appointments = JSON.parse(localStorage.getItem('landvista_appointments') || '[]');
+      const appointmentTime = `${date}T${time}:00`;
+      const firstProp = Array.isArray(window.__viewedSellerListings) && window.__viewedSellerListings[0]
+        ? window.__viewedSellerListings[0].id : null;
+      await workflowRequest('booking', 'bookings', {
+        method: 'POST',
+        body: JSON.stringify({
+          propertyId: firstProp,
+          sellerProfileId: viewedSeller.id,
+          appointmentTime,
+          meetingLocation: purpose || 'Thỏa thuận với người bán',
+          notes: note,
+          clientRequestId: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : ('req-' + Date.now())
+        })
+      });
+      localStorage.setItem('landvista_booking_update', Date.now().toString());
+      window.dispatchEvent(new Event('booking-changed'));
+      closeModal();
+      alert(
+        'GỬI YÊU CẦU GẶP MẶT THÀNH CÔNG!\n\n' +
+        `• Người nhận: ${viewedSeller.fullName}\n` +
+        `• Thời gian: ${time} ngày ${date}\n` +
+        `• Mục đích: ${purpose}\n\n` +
+        'Yêu cầu đã được lưu lên hệ thống. Chủ đất sẽ nhận thông báo và phản hồi sớm nhất.'
+      );
     } catch (err) {
-      appointments = [];
+      alert('Không thể gửi lịch hẹn: ' + (err.message || 'Vui lòng thử lại.'));
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
-
-    const newAppointment = {
-      id: 'apt_' + Date.now(),
-      propertyTitle: 'Tất cả các tin đăng của chủ đất',
-      sellerName: viewedSeller.fullName,
-      sellerAccountId: viewedSeller.accountId,
-      sellerProfileId: viewedSeller.id,
-      date: date,
-      time: time,
-      purpose: purpose,
-      note: note,
-      status: 'PENDING',
-      createdAt: new Date().toISOString()
-    };
-
-    appointments.unshift(newAppointment);
-    localStorage.setItem('landvista_appointments', JSON.stringify(appointments));
-
-    closeModal();
-    alert(
-      '🎉 GỬI YÊU CẦU GẶP MẶT THÀNH CÔNG!\n\n' +
-      `• Người nhận: ${viewedSeller.fullName}\n` +
-      `• Thời gian: ${time} ngày ${date}\n` +
-      `• Mục đích: ${purpose}\n\n` +
-      'Yêu cầu của bạn đã được ghi nhận. Chủ đất sẽ liên hệ và xác nhận với bạn sớm nhất.'
-    );
   });
+}
+
+function maskEmail(email) {
+  if (!email) return 'Chưa cập nhật email';
+  const parts = String(email).split('@');
+  if (parts.length !== 2) return email;
+  const local = parts[0];
+  return (local.length <= 3 ? local.charAt(0) + '***' : local.substring(0, 3) + '***') + '@' + parts[1];
+}
+
+function initReviewFeature() {
+  const btnOpen = document.getElementById('btnOpenReviewModal');
+  const modal = document.getElementById('reviewModal');
+  const form = document.getElementById('createReviewForm');
+  if (!btnOpen || !viewedSeller) return;
+
+  btnOpen.removeAttribute('onclick');
+  btnOpen.onclick = async () => {
+    if (typeof isAuthenticated === 'function' && !isAuthenticated()) {
+      requireAuth(window.location.href);
+      return;
+    }
+    const me = typeof getAuthUser === 'function' ? getAuthUser() : null;
+    if (!me?.profileId) {
+      alert('Vui lòng đăng nhập lại để gửi đánh giá.');
+      return;
+    }
+    if (me.profileId === viewedSeller.id) {
+      alert('Bạn không thể tự đánh giá chính mình.');
+      return;
+    }
+    try {
+      const check = await workflowRequest('booking',
+        `bookings/can-review?reviewerProfileId=${encodeURIComponent(me.profileId)}&targetProfileId=${encodeURIComponent(viewedSeller.id)}`);
+      if (!check?.canReview) {
+        if (typeof openReviewWarningModal === 'function') openReviewWarningModal();
+        else alert(check?.reason || 'Bạn chỉ được đánh giá sau khi có lịch hẹn gặp được xác nhận hoặc hoàn tất với người bán này.');
+        return;
+      }
+      if (modal) {
+        modal.classList.add('open');
+        modal.style.display = 'flex';
+      }
+    } catch (err) {
+      alert('Không kiểm tra được điều kiện đánh giá: ' + err.message);
+    }
+  };
+
+  if (modal) {
+    modal.querySelectorAll('.modal-close-btn, [data-close-review], #btnCancelReview').forEach(b => {
+      b.onclick = () => { modal.classList.remove('open'); modal.style.display = 'none'; };
+    });
+  }
+
+  if (form && !form.dataset.boundReal) {
+    form.dataset.boundReal = 'true';
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const ratingEl = form.querySelector('input[name="rating"]:checked, select[name="rating"], #reviewRating');
+      const commentEl = form.querySelector('textarea, #reviewComment');
+      const rating = Number(ratingEl?.value || 5);
+      const comment = commentEl?.value?.trim() || '';
+      if (!comment) { alert('Vui lòng nhập nhận xét.'); return; }
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      try {
+        await workflowRequest('profile', 'reviews', {
+          method: 'POST',
+          body: JSON.stringify({
+            targetProfileId: viewedSeller.id,
+            rating,
+            comment
+          })
+        });
+        alert('Cảm ơn bạn đã gửi đánh giá!');
+        form.reset();
+        if (modal) { modal.classList.remove('open'); modal.style.display = 'none'; }
+        await loadSellerReviews();
+      } catch (err) {
+        alert('Chưa gửi được đánh giá: ' + err.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
 }
 
 
@@ -249,7 +338,9 @@ async function loadViewedSeller() {
   const image=document.querySelector('.profile-avatar-large');image.src=accountAvatarUrl({avatar:viewedSeller.avatarUrl});image.alt=name;image.onerror=()=>{image.onerror=null;image.src=accountAvatarUrl(null);};
   document.querySelector('.profile-user-role').textContent=viewedSeller.bio||'Hồ sơ người bán';
   const contacts=document.querySelectorAll('.profile-contacts-row .contact-pill-item span');
-  if(contacts[0])contacts[0].textContent=viewedSeller.email||'Chưa cập nhật email';
+  const me = typeof getAuthUser === 'function' ? getAuthUser() : null;
+  const isSelfViewer = me && (me.id === viewedSeller.accountId || me.profileId === viewedSeller.id);
+  if(contacts[0])contacts[0].textContent=isSelfViewer?(viewedSeller.email||'Chưa cập nhật email'):maskEmail(viewedSeller.email);
   if(contacts[2])contacts[2].textContent=viewedSeller.createdAt?'Tham gia từ '+new Date(viewedSeller.createdAt).toLocaleDateString('vi-VN'):'Chưa cập nhật ngày tham gia';
   const verified=['VERIFIED','APPROVED'].includes(viewedSeller.kycStatus);
   document.querySelector('.profile-user-role').textContent=viewedSeller.bio||(verified?'Hồ sơ người bán':viewedSeller.kycStatus==='PENDING'?'Đang chờ xác minh người bán':'Hồ sơ người dùng');
@@ -260,7 +351,7 @@ async function loadViewedSeller() {
   const reviewTitle=document.querySelector('#reviewModal .modal-title');if(reviewTitle)reviewTitle.textContent='Viết đánh giá cho '+name;
   if(body)body.hidden=false;
   document.querySelector('#btnOpenBookingModal').disabled=false;
-  initContactRequest();initBookingModal();
+  initContactRequest();initBookingModal();initReviewFeature();
   await Promise.all([loadSellerListings(),loadSellerReviews()]);
  }catch(error){
   const heading=document.querySelector('.profile-user-name');if(heading)heading.textContent='Không tải được hồ sơ';
@@ -276,6 +367,7 @@ async function loadSellerListings(){
  const list=document.querySelector('.listings-stack');
  try{
   const properties=await accountListings(viewedSeller);
+  window.__viewedSellerListings = properties;
   list.replaceChildren();
   const badge=document.querySelector('.section-count-badge');if(badge)badge.textContent=properties.filter(p=>p.status!=='SOLD').length+' tin đang bán';
   for(const p of properties){
@@ -300,7 +392,21 @@ async function loadSellerReviews(){
   document.querySelector('.rating-stars-row').textContent=average===null?'Chưa có đánh giá':'★'.repeat(Math.round(average));
   document.querySelector('.rating-count-sub').textContent=reviews.length+' lượt đánh giá';
   const section=container.closest('.section-card');const summary=section.querySelector('.section-header-row > div');if(summary)summary.textContent=average===null?'':'★ '+average.toFixed(1)+' / 5.0';section.querySelector('.section-count-badge').textContent=reviews.length+' nhận xét';
-  for(const review of reviews){const item=document.createElement('div');item.className='review-item-card';const text=document.createElement('p');text.className='review-comment-text';text.textContent=review.comment||'';item.append(text);container.append(item);}
+  const reviewers = await Promise.all(reviews.map(async r => {
+   try { return await workflowRequest('profile', 'profiles/' + encodeURIComponent(r.reviewerProfileId)); }
+   catch (_) { return null; }
+  }));
+  for(let i=0;i<reviews.length;i++){
+   const review=reviews[i], reviewer=reviewers[i];
+   const item=document.createElement('div');item.className='review-item-card';
+   const meta=document.createElement('div');meta.style='display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px;';
+   const who=document.createElement('strong');who.textContent=reviewer?.fullName||'Người dùng LandVista';
+   const stars=document.createElement('span');stars.style='color:#f59e0b;font-weight:700;';stars.textContent='★'.repeat(Math.max(1,Math.min(5,Number(review.rating||5))))+' ('+(review.rating||5)+'/5)';
+   meta.append(who,stars);
+   const text=document.createElement('p');text.className='review-comment-text';text.textContent=review.comment||'';
+   const date=document.createElement('small');date.style='color:#94a3b8;font-size:11px;';date.textContent=review.createdAt?new Date(review.createdAt).toLocaleDateString('vi-VN'):'';
+   item.append(meta,text,date);container.append(item);
+  }
   if(!reviews.length)container.textContent='Chưa có đánh giá cho người bán này.';
  }catch(error){container.textContent='Không tải được đánh giá.';document.querySelector('.rating-score-num').textContent='—';document.querySelector('.rating-count-sub').textContent='Chưa tải được đánh giá';}
 }

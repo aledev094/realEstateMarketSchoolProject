@@ -73,7 +73,7 @@ async function renderOwnReviews(reviews,current){
  const authors=await Promise.all(reviews.map(async r=>{try{return await workflowRequest('profile','profiles/'+encodeURIComponent(r.reviewerProfileId));}catch(_){return null;}}));if(!current())return;
  for(let index=0;index<reviews.length;index++){const r=reviews[index],author=authors[index];const card=profileCard(author?.fullName||'Người dùng',new Date(r.createdAt).toLocaleDateString('vi-VN')+' · '+r.rating+'/5');card.classList.add('review-item-card');const comment=document.createElement('p');comment.className='review-comment';comment.textContent=r.comment||'';card.append(comment);list.append(card);}
  if(!reviews.length)list.textContent='Chưa có đánh giá cho tài khoản này.';
- const link=document.querySelector('.link-view-all-reviews');if(link){link.hidden=!reviews.length;link.textContent='Xem tất cả '+reviews.length+' đánh giá →';link.href='#reviews';}
+ const link=document.querySelector('.link-view-all-reviews');if(link){link.hidden=!reviews.length;link.textContent='Xem tất cả '+reviews.length+' đánh giá →';link.href='#section-trust';}
 }
 function profileAppointmentSubtitle(text){const list=document.querySelector('.appointment-list');const panel=list?.closest('.sub-panel');const p=panel?.querySelector('.panel-title-box p');if(p)p.textContent=text;}
 let appointmentProfile=null;let appointmentRefreshVersion=0;
@@ -110,7 +110,34 @@ function renderOwnDemands(items){
  }
  if(!items.length)list.textContent='Bạn chưa có yêu cầu tìm mua.';applyProfileFilter('demand');
 }
-function renderOwnFavorites(items){const grid=document.querySelector('.favorites-grid');grid.replaceChildren();profileBadge('favorites',items.length);for(const item of items)grid.append(profileCard('Bài đã lưu '+item.propertyId,'Đã lưu ngày '+new Date(item.createdAt).toLocaleDateString('vi-VN'),'property-detail.html?id='+encodeURIComponent(item.propertyId)));if(!items.length)grid.textContent='Bạn chưa lưu bài đăng nào.';}
+async function renderOwnFavorites(items){
+ const grid=document.querySelector('.favorites-grid');if(!grid)return;
+ grid.replaceChildren();
+ let savedDemands=[];
+ try{const res=await workflowRequest('demand','demands/saved');if(Array.isArray(res))savedDemands=res;}catch(_){}
+ profileBadge('favorites',items.length+savedDemands.length);
+ const resolvedProps=await Promise.all(items.map(async item=>{
+  try{const p=await workflowRequest('property','properties/'+encodeURIComponent(item.propertyId));return {item,p};}
+  catch(_){return {item,p:null};}
+ }));
+ for(const {item,p} of resolvedProps){
+  const title=p?.title||('Bất động sản #'+String(item.propertyId).slice(0,8));
+  const sub=(p?profileMoney(p.price)+' · '+[p.district,p.city].filter(Boolean).join(', '):'Đã lưu ngày '+new Date(item.createdAt).toLocaleDateString('vi-VN'));
+  const card=profileCard(title,sub,'property-detail.html?id='+encodeURIComponent(item.propertyId));
+  const rm=document.createElement('button');rm.type='button';rm.textContent='Bỏ lưu';rm.className='btn-header-outline';rm.style='margin-top:8px;font-size:12px;padding:4px 10px';
+  rm.onclick=async()=>{try{await workflowRequest('profile','saved-properties?propertyId='+encodeURIComponent(item.propertyId),{method:'DELETE'});initProfileUserData();}catch(e){alert('Không thể bỏ lưu: '+e.message);}};
+  card.append(rm);
+  grid.append(card);
+ }
+ for(const d of savedDemands){
+  const card=profileCard('[Tìm đất] '+(d.title||'Yêu cầu tìm mua'),(d.formattedPrice||'Thỏa thuận')+' · '+(d.desiredCity||''),'demand-detail.html?id='+encodeURIComponent(d.id));
+  const rm=document.createElement('button');rm.type='button';rm.textContent='Bỏ lưu';rm.className='btn-header-outline';rm.style='margin-top:8px;font-size:12px;padding:4px 10px';
+  rm.onclick=async()=>{try{await workflowRequest('demand','demands/'+encodeURIComponent(d.id)+'/save',{method:'DELETE'});initProfileUserData();}catch(e){alert('Không thể bỏ lưu: '+e.message);}};
+  card.append(rm);
+  grid.append(card);
+ }
+ if(!items.length&&!savedDemands.length)grid.textContent='Bạn chưa lưu bài đăng nào.';
+}
 function applyProfileFilter(kind){const button=document.querySelector('.filter-'+kind+'-btn.active');const filter=button?.dataset.filter||'active';const selector=kind==='sale'?'[data-sale-status]':'[data-demand-status]';document.querySelectorAll(selector).forEach(card=>{const status=kind==='sale'?card.dataset.saleStatus:card.dataset.demandStatus;const show=kind==='sale'?(filter==='all'?true:filter==='sold'?status==='SOLD':['AVAILABLE','APPROVED'].includes(status)):(filter==='active'?status==='ACTIVE':status!=='ACTIVE');card.hidden=!show;});}
 // 2. Xử lý các nút Hành động Đăng tin bán và Đăng yêu cầu
 function initActionButtons() {
@@ -253,7 +280,73 @@ function initFavoriteButtons() {
 
 window.addEventListener('account-refreshed',initProfileUserData);
 
-window.addEventListener('focus',initProfileUserData);
+let lastProfileFocusRefresh = Date.now();
+window.addEventListener('focus', () => {
+  if (Date.now() - lastProfileFocusRefresh > 15000) {
+    lastProfileFocusRefresh = Date.now();
+    initProfileUserData();
+  }
+});
+
+// Modal Đổi mật khẩu & Đổi Email gắn vào nút Cài đặt trên profile.html
+function openAccountSecurityModal() {
+  let modal = document.getElementById('lvAccountSecurityModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'lvAccountSecurityModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;z-index:9999;padding:16px;';
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:14px;max-width:460px;width:100%;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.2);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <h3 style="margin:0;font-size:18px;color:#0f172a;">Cài đặt bảo mật tài khoản</h3>
+          <button type="button" id="lvSecClose" style="border:0;background:transparent;font-size:22px;cursor:pointer;color:#64748b;">&times;</button>
+        </div>
+        <form id="lvChangePwdForm" style="margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid #e2e8f0;">
+          <h4 style="margin:0 0 10px;font-size:14px;color:#334155;">Đổi mật khẩu</h4>
+          <input type="password" id="lvCurPwd" placeholder="Mật khẩu hiện tại" required style="width:100%;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:8px;box-sizing:border-box;">
+          <input type="password" id="lvNewPwd" placeholder="Mật khẩu mới (tối thiểu 6 ký tự)" required minlength="6" style="width:100%;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:8px;box-sizing:border-box;">
+          <input type="password" id="lvConfPwd" placeholder="Xác nhận mật khẩu mới" required style="width:100%;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:10px;box-sizing:border-box;">
+          <button type="submit" style="width:100%;padding:10px;border:0;border-radius:8px;background:#10b981;color:#fff;font-weight:700;cursor:pointer;">Cập nhật mật khẩu</button>
+        </form>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <a href="upgrade-account.html" style="color:#059669;font-weight:700;font-size:13px;text-decoration:none;">Quản lý Ví &amp; Gói VIP →</a>
+          <button type="button" id="lvSecCancel" style="border:1px solid #cbd5e1;background:#fff;padding:7px 14px;border-radius:8px;cursor:pointer;">Đóng</button>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+    const close = () => { modal.style.display = 'none'; };
+    modal.querySelector('#lvSecClose').onclick = close;
+    modal.querySelector('#lvSecCancel').onclick = close;
+    modal.addEventListener('click', ev => { if (ev.target === modal) close(); });
+    modal.querySelector('#lvChangePwdForm').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const currentPassword = modal.querySelector('#lvCurPwd').value;
+      const newPassword = modal.querySelector('#lvNewPwd').value;
+      const conf = modal.querySelector('#lvConfPwd').value;
+      if (newPassword !== conf) { alert('Mật khẩu xác nhận không khớp!'); return; }
+      try {
+        const res = await workflowRequest('identity', 'auth/change-password', {
+          method: 'POST',
+          body: JSON.stringify({ currentPassword, newPassword })
+        });
+        if (res?.token) localStorage.setItem('landvista_token', res.token);
+        if (res?.refreshToken) localStorage.setItem('landvista_refreshToken', res.refreshToken);
+        alert(res?.message || 'Đổi mật khẩu thành công!');
+        ev.target.reset();
+        close();
+      } catch (err) {
+        alert('Không thể đổi mật khẩu: ' + err.message);
+      }
+    });
+  }
+  modal.style.display = 'flex';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('button[title*="Cài đặt"], .btn-settings, #btnAccountSettings').forEach(btn => {
+    btn.addEventListener('click', e => { e.preventDefault(); openAccountSecurityModal(); });
+  });
+});
 
 async function refreshOwnAppointments(){
  const user=getAuthUser(),profile=appointmentProfile,token=localStorage.getItem('landvista_token'),version=++appointmentRefreshVersion;

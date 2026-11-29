@@ -8,6 +8,7 @@ import realEstateMarket.notification_service.security.TokenAccount;
 import realEstateMarket.notification_service.service.NotificationService;
 import java.util.Map;
 
+@CrossOrigin(originPatterns = "*")
 @RestController @RequiredArgsConstructor
 @RequestMapping("/api/notifications")
 public class NotificationController {

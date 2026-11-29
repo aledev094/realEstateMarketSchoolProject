@@ -31,10 +31,22 @@ public class PaymentController {
     @org.springframework.beans.factory.annotation.Value("${app.vip.duration-days:30}")
     private long configuredDays;
 
+    @org.springframework.beans.factory.annotation.Value("${app.demo.enabled:true}")
+    private boolean demoEnabled;
+
     @PostMapping("/topups")
     public TransactionResponse topup(@RequestHeader(value="Authorization",required=false) String bearer,
                                      @Valid @RequestBody TopupRequest request) {
         return service.createTopup(actor.requireAccount(bearer),request);
+    }
+
+    @PostMapping("/topups/{id}/confirm-demo")
+    public TransactionResponse confirmTopupDemo(@RequestHeader(value="Authorization",required=false) String bearer,
+                                                @PathVariable String id) {
+        if (!demoEnabled) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Chế độ xác nhận nạp tiền demo đang tắt.");
+        }
+        return service.confirmOwnedDemo(actor.requireAccount(bearer), id);
     }
     @PostMapping("/vip-purchases")
     public TransactionResponse vip(@RequestHeader(value="Authorization",required=false) String bearer,

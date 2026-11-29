@@ -8,4 +8,7 @@ public class UserProfileResponse {
     private String accountId;
     private String fullName;
     private String kycStatus;
+    private String accountTier;
+    private Integer maxPostLimit;
+    private Integer postDurationDays;
 }

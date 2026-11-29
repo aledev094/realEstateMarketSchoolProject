@@ -27,6 +27,8 @@ public class PaymentService {
     @Value("${app.vip.price:99000}") private BigDecimal vipPrice;
     @Value("${app.vip.duration-days:30}") private long vipDurationDays;
     @Value("${app.qr.expires-minutes:30}") private long qrExpiryMinutes;
+    @Value("${profile-service.url:http://localhost:8082}") private String profileServiceUrl = "http://localhost:8082";
+    @Value("${app.internal-key:landvista-internal-secret-key}") private String internalKey = "landvista-internal-secret-key";
 
     @Transactional
     public TransactionResponse createTopup(String accountId, TopupRequest request) {
@@ -107,7 +109,41 @@ public class PaymentService {
             .transactionReference(reference).transactionType("VIP_UPGRADE").paymentMethod("WALLET")
             .description(plan.name()).status("SUCCESS").completedAt(now).build());
         emit(tx,"VIP_UPGRADED","Nâng cấp tài khoản thành công",plan.name()+" đã được kích hoạt.");
+        syncProfileTier(accountId, plan);
         return TransactionResponse.of(tx);
+    }
+
+    private void syncProfileTier(String accountId, AccountPlan plan) {
+        if (accountId == null || internalKey == null || internalKey.isBlank()) return;
+        int maxPosts = switch (plan.code()) {
+            case "SILVER" -> 10;
+            case "GOLD" -> 25;
+            case "DIAMOND" -> 50;
+            default -> 5;
+        };
+        int durationDays = plan.durationMonths() * 30;
+        try {
+            org.springframework.web.client.RestClient.create(profileServiceUrl)
+                    .post()
+                    .uri("/internal/profiles/account/{accountId}/tier", accountId)
+                    .header("X-Internal-Key", internalKey)
+                    .body(java.util.Map.of(
+                            "accountTier", plan.code(),
+                            "maxPostLimit", maxPosts,
+                            "postDurationDays", durationDays
+                    ))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (Exception ignored) {
+            // Best-effort sync (e.g. offline/unit test)
+        }
+    }
+
+    @Transactional
+    public TransactionResponse confirmOwnedDemo(String accountId, String id) {
+        Transaction owned = transactions.findByIdAndAccountId(id, accountId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy giao dịch."));
+        return confirmDemo(owned.getId());
     }
 
     @Transactional

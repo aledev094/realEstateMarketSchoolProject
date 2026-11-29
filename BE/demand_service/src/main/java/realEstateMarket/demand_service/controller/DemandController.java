@@ -2,17 +2,28 @@ package realEstateMarket.demand_service.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.server.ResponseStatusException;
 import realEstateMarket.demand_service.dto.request.CreateDemandRequest;
 import realEstateMarket.demand_service.dto.request.CreateProposalRequest;
 import realEstateMarket.demand_service.dto.request.UpdateDemandRequest;
+import realEstateMarket.demand_service.dto.response.DemandResponse;
+import realEstateMarket.demand_service.repository.DemandRepository;
+import realEstateMarket.demand_service.service.DemandSaveService;
 import realEstateMarket.demand_service.service.DemandService;
 
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @CrossOrigin(originPatterns = "*")
 @RestController
@@ -21,55 +32,114 @@ import java.math.BigDecimal;
 public class DemandController {
 
     private final DemandService demandService;
-    private final realEstateMarket.demand_service.repository.DemandRepository demandRepository;
+    private final DemandRepository demandRepository;
+    private final DemandSaveService demandSaves;
+
+    @Value("${identity-service.url:http://localhost:8081}")
+    private String identityServiceUrl = "http://localhost:8081";
+
+    private Map<?, ?> authenticatedSession(String token) {
+        if (token == null || !token.startsWith("Bearer ") || token.substring(7).isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Cần đăng nhập lại");
+        }
+        try {
+            Map<?, ?> account = RestClient.create(identityServiceUrl)
+                    .get()
+                    .uri("/api/auth/session")
+                    .header("Authorization", token)
+                    .retrieve()
+                    .body(Map.class);
+            if (account == null || account.get("id") == null) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Phiên đăng nhập không hợp lệ");
+            }
+            return account;
+        } catch (ResponseStatusException e) {
+            throw e;
+        } catch (Exception error) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Cần đăng nhập lại");
+        }
+    }
+
+    private String authenticatedAccount(String token) {
+        return authenticatedSession(token).get("id").toString();
+    }
+
     @PatchMapping("/{id}/moderation")
-    @org.springframework.transaction.annotation.Transactional
-    public Object moderate(@PathVariable String id, @RequestParam String status, @RequestHeader("Authorization") String token, @RequestBody(required=false) java.util.Map<String,String> body) {
-        var actor = org.springframework.web.client.RestClient.create("http://localhost:8081").get().uri("/api/auth/session").header("Authorization",token).retrieve().body(java.util.Map.class);
-        if (actor == null || !"ADMIN".equals(actor.get("role"))) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN);
-        var item = demandRepository.findById(id).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND));
+    @Transactional
+    public Object moderate(
+            @PathVariable String id,
+            @RequestParam String status,
+            @RequestHeader("Authorization") String token,
+            @RequestBody(required = false) Map<String, String> body) {
+        Map<?, ?> actor = authenticatedSession(token);
+        if (!"ADMIN".equals(actor.get("role"))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        var item = demandRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         String previous = item.getStatus();
-        boolean allowed = status.equals(previous) || switch(status) {
+        boolean allowed = status.equals(previous) || switch (status) {
             case "HIDDEN" -> "ACTIVE".equals(previous);
             case "ACTIVE" -> "HIDDEN".equals(previous) || "PENDING".equals(previous);
-            case "REMOVED" -> java.util.Set.of("ACTIVE","HIDDEN","CLOSED").contains(previous);
+            case "REMOVED" -> Set.of("ACTIVE", "HIDDEN", "CLOSED").contains(previous);
             case "REJECTED" -> "PENDING".equals(previous);
             default -> false;
         };
-        if (!allowed) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.CONFLICT, "Trạng thái đã thay đổi. Hãy tải lại.");
+        if (!allowed) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Trạng thái đã thay đổi. Hãy tải lại.");
+        }
         if (!status.equals(previous)) {
             String reason = body == null ? "" : body.getOrDefault("reason", "").trim();
-            if (!"ACTIVE".equals(status) && reason.isBlank()) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST,"Vui lòng nhập lý do.");
-            item.setStatus(status); item.setModerationReason(reason); demandRepository.save(item);
+            if (!"ACTIVE".equals(status) && reason.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng nhập lý do.");
+            }
+            item.setStatus(status);
+            item.setModerationReason(reason);
+            demandRepository.save(item);
+            demandService.notifyProfile(
+                    item.getProfileId(),
+                    "Tin tìm đất đã được cập nhật trạng thái: " + status,
+                    "Bài tìm đất \"" + item.getTitle() + "\" đã chuyển sang " + status + (reason.isBlank() ? "." : ". Lý do: " + reason),
+                    "DEMAND",
+                    item.getId()
+            );
         }
         return demandService.getDemandById(id);
     }
 
-    private final realEstateMarket.demand_service.service.DemandSaveService demandSaves;
-    private String authenticatedAccount(String token) {
-        try {
-            var account = org.springframework.web.client.RestClient.create("http://localhost:8081").get().uri("/api/auth/session").header("Authorization", token).retrieve().body(java.util.Map.class);
-            return account.get("id").toString();
-        } catch (Exception error) { throw new org.springframework.web.server.ResponseStatusException(HttpStatus.UNAUTHORIZED, "Cần đăng nhập lại"); }
+    @GetMapping("/saved")
+    public List<DemandResponse> listSaved(@RequestHeader("Authorization") String token) {
+        String accountId = authenticatedAccount(token);
+        return demandSaves.savedDemandIds(accountId).stream()
+                .map(id -> {
+                    try { return demandService.getDemandById(id); }
+                    catch (Exception ignored) { return null; }
+                })
+                .filter(java.util.Objects::nonNull)
+                .toList();
     }
 
     @GetMapping("/{id}/saved")
-    public java.util.Map<String,Boolean> saved(@PathVariable String id,@RequestHeader("Authorization") String token){return java.util.Map.of("saved",demandSaves.saved(authenticatedAccount(token),id));}
-    @PostMapping("/{id}/save")
-    public java.util.Map<String,Boolean> save(@PathVariable String id,@RequestHeader("Authorization") String token){demandSaves.save(authenticatedAccount(token),id);return java.util.Map.of("saved",true);}
-    @DeleteMapping("/{id}/save")
-    public java.util.Map<String,Boolean> unsave(@PathVariable String id,@RequestHeader("Authorization") String token){demandSaves.remove(authenticatedAccount(token),id);return java.util.Map.of("saved",false);}
+    public Map<String, Boolean> saved(@PathVariable String id, @RequestHeader("Authorization") String token) {
+        return Map.of("saved", demandSaves.saved(authenticatedAccount(token), id));
+    }
 
-    /**
-     * 1. Đăng bài tìm mua / nhu cầu bất động sản
-     * Mọi người dùng đã đăng ký đều có quyền đăng
-     */
+    @PostMapping("/{id}/save")
+    public Map<String, Boolean> save(@PathVariable String id, @RequestHeader("Authorization") String token) {
+        demandSaves.save(authenticatedAccount(token), id);
+        return Map.of("saved", true);
+    }
+
+    @DeleteMapping("/{id}/save")
+    public Map<String, Boolean> unsave(@PathVariable String id, @RequestHeader("Authorization") String token) {
+        demandSaves.remove(authenticatedAccount(token), id);
+        return Map.of("saved", false);
+    }
+
     @PostMapping
     public ResponseEntity<?> createDemand(
             @Valid @RequestBody CreateDemandRequest request,
-            @RequestHeader("Authorization") String token,
-            @RequestHeader(value = "X-Account-Id", required = false) String accountId,
-            @RequestParam(value = "profileId", required = false) String profileId) {
+            @RequestHeader("Authorization") String token) {
         String authenticatedId = authenticatedAccount(token);
         try {
             return ResponseEntity.status(HttpStatus.CREATED)
@@ -79,9 +149,6 @@ public class DemandController {
         }
     }
 
-    /**
-     * 2. Xem chi tiết bài đăng tìm kiếm
-     */
     @GetMapping("/{id}")
     public ResponseEntity<?> getDemandDetail(@PathVariable String id) {
         try {
@@ -91,9 +158,6 @@ public class DemandController {
         }
     }
 
-    /**
-     * 3. Tìm kiếm, lọc và phân trang bài đăng tìm mua (hiển thị trên trang chủ và trang danh sách)
-     */
     @GetMapping
     public ResponseEntity<?> filterDemands(
             @RequestParam(required = false) String keyword,
@@ -107,110 +171,100 @@ public class DemandController {
             @RequestParam(required = false) Double maxArea,
             @RequestParam(required = false, defaultValue = "ACTIVE") String status,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "10") int size,
+            @RequestHeader(value = "Authorization", required = false) String token) {
         try {
-            Pageable pageable = org.springframework.data.domain.PageRequest.of(
-                    page, size, Sort.by("createdAt").descending()
-            );
+            String effectiveStatus = status;
+            if ((status == null || status.isBlank() || !"ACTIVE".equalsIgnoreCase(status))) {
+                boolean isAdmin = false;
+                if (token != null && token.startsWith("Bearer ")) {
+                    try { isAdmin = "ADMIN".equals(authenticatedSession(token).get("role")); }
+                    catch (Exception ignored) {}
+                }
+                if (!isAdmin) effectiveStatus = "ACTIVE";
+            }
+            Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
             return ResponseEntity.ok(demandService.filterDemands(
-                    keyword, city, district, ward, propertyType, minPrice, maxPrice, minArea, maxArea, status, pageable
+                    keyword, city, district, ward, propertyType, minPrice, maxPrice, minArea, maxArea, effectiveStatus, pageable
             ));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
-    /**
-     * 4. Lấy danh sách các bài tìm mua của người dùng hiện tại
-     */
     @GetMapping("/my-demands")
     public ResponseEntity<?> getMyDemands(
-            @RequestHeader(value = "X-Account-Id", required = false) String accountId,
-            @RequestParam(value = "profileId", required = false) String profileId,
+            @RequestHeader("Authorization") String token,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
+        String accountId = authenticatedAccount(token);
         try {
-            Pageable pageable = org.springframework.data.domain.PageRequest.of(page, size);
-            return ResponseEntity.ok(demandService.getMyDemands(accountId, profileId, pageable));
+            Pageable pageable = PageRequest.of(page, size);
+            return ResponseEntity.ok(demandService.getMyDemands(accountId, null, pageable));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
-    /**
-     * 5. Cập nhật nội dung bài đăng tìm mua
-     */
     @PutMapping("/{id}")
     public ResponseEntity<?> updateDemand(
             @PathVariable String id,
             @RequestBody UpdateDemandRequest request,
-            @RequestHeader(value = "X-Account-Id", required = false) String accountId,
-            @RequestParam(value = "profileId", required = false) String profileId) {
+            @RequestHeader("Authorization") String token) {
+        String accountId = authenticatedAccount(token);
         try {
-            return ResponseEntity.ok(demandService.updateDemand(id, request, accountId, profileId));
+            return ResponseEntity.ok(demandService.updateDemand(id, request, accountId, null));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
-    /**
-     * 6. Đóng bài đăng tìm mua (khi đã mua được hoặc không còn nhu cầu)
-     */
     @PatchMapping("/{id}/close")
     public ResponseEntity<?> closeDemand(
             @PathVariable String id,
-            @RequestHeader(value = "X-Account-Id", required = false) String accountId,
-            @RequestParam(value = "profileId", required = false) String profileId) {
+            @RequestHeader("Authorization") String token) {
+        String accountId = authenticatedAccount(token);
         try {
-            return ResponseEntity.ok(demandService.closeDemand(id, accountId, profileId));
+            return ResponseEntity.ok(demandService.closeDemand(id, accountId, null));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
-    /**
-     * 7. Người bán gửi đề xuất BĐS cho bài tìm mua
-     */
     @PostMapping("/{id}/proposals")
     public ResponseEntity<?> createProposal(
             @PathVariable("id") String demandId,
             @Valid @RequestBody CreateProposalRequest request,
-            @RequestHeader(value = "X-Account-Id", required = false) String accountId,
-            @RequestParam(value = "profileId", required = false) String profileId) {
+            @RequestHeader("Authorization") String token) {
+        String accountId = authenticatedAccount(token);
         try {
             return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(demandService.createProposal(demandId, request, accountId, profileId));
+                    .body(demandService.createProposal(demandId, request, accountId, null));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
-    /**
-     * 8. Chủ bài đăng xem danh sách đề xuất gửi tới bài đăng của mình
-     */
     @GetMapping("/{id}/proposals")
     public ResponseEntity<?> getProposals(
             @PathVariable("id") String demandId,
-            @RequestHeader(value = "X-Account-Id", required = false) String accountId,
-            @RequestParam(value = "profileId", required = false) String profileId) {
+            @RequestHeader("Authorization") String token) {
+        String accountId = authenticatedAccount(token);
         try {
-            return ResponseEntity.ok(demandService.getProposalsByDemandId(demandId, accountId, profileId));
+            return ResponseEntity.ok(demandService.getProposalsByDemandId(demandId, accountId, null));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
-    /**
-     * 9. Chủ bài đăng duyệt đề xuất (ACCEPTED / REJECTED)
-     */
     @PatchMapping("/proposals/{proposalId}/status")
     public ResponseEntity<?> updateProposalStatus(
             @PathVariable String proposalId,
             @RequestParam String status,
-            @RequestHeader(value = "X-Account-Id", required = false) String accountId,
-            @RequestParam(value = "profileId", required = false) String profileId) {
+            @RequestHeader("Authorization") String token) {
+        String accountId = authenticatedAccount(token);
         try {
-            return ResponseEntity.ok(demandService.updateProposalStatus(proposalId, status, accountId, profileId));
+            return ResponseEntity.ok(demandService.updateProposalStatus(proposalId, status, accountId, null));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }

@@ -1,34 +1,47 @@
-// Central API Request Handler - routes primarily through API Gateway (Port 8080)
-async function workflowRequest(service, endpoint, options = {}) {
+// Central API Request Handler - routes through API Gateway with auto token refresh & local fallback
+async function workflowRequest(service, endpoint, options = {}, _retried = false) {
+  const cfg = window.LANDVISTA_CONFIG || {
+    isLocal: true,
+    gatewayApi: 'http://localhost:8080/api',
+    directPorts: { identity: 8081, profile: 8082, property: 8083, demand: 8084, booking: 8085, payment: 8086, notification: 8087 }
+  };
   const token = localStorage.getItem('landvista_token');
   const headers = {
     ...(token ? { Authorization: 'Bearer ' + token } : {}),
     ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...options.headers
   };
-  
-  const cleanEndpoint = String(endpoint || '').replace(/^\/+/, '');
-  const servicePorts = {
-    identity: 8081,
-    profile: 8082,
-    property: 8083,
-    demand: 8084,
-    booking: 8085,
-    payment: 8086,
-    notification: 8087
-  };
 
+  const cleanEndpoint = String(endpoint || '').replace(/^\/+/, '');
   let response;
-  // 1. Primary: Try through unified API Gateway (Port 8080)
   try {
-    response = await fetch('http://localhost:8080/api/' + cleanEndpoint, { ...options, headers });
+    response = await fetch(`${cfg.gatewayApi}/${cleanEndpoint}`, { ...options, headers });
   } catch (gwErr) {
-    // 2. Direct Service Fallback if API Gateway is temporarily offline
-    const directPort = servicePorts[service] || 8080;
+    const directPort = cfg.isLocal ? cfg.directPorts[service] : null;
+    if (!directPort) throw new Error('Không kết nối được máy chủ. Vui lòng thử lại sau.');
     try {
       response = await fetch(`http://localhost:${directPort}/api/${cleanEndpoint}`, { ...options, headers });
     } catch (_) {
       throw new Error('Không kết nối được máy chủ. Vui lòng kiểm tra lại dịch vụ.');
+    }
+  }
+
+  // Automatic refresh token retry once on 401
+  if (response.status === 401 && !_retried && !cleanEndpoint.startsWith('auth/')) {
+    const refreshToken = localStorage.getItem('landvista_refreshToken');
+    if (refreshToken) {
+      try {
+        const refreshed = await workflowRequest('identity', 'auth/refresh', {
+          method: 'POST',
+          body: JSON.stringify({ refreshToken })
+        }, true);
+        if (refreshed && refreshed.token) {
+          localStorage.setItem('landvista_token', refreshed.token);
+          return workflowRequest(service, endpoint, options, true);
+        }
+      } catch (_) {
+        // Refresh failed; fall through to original 401 handling
+      }
     }
   }
 
@@ -373,58 +386,103 @@ function initGoogleAuth() {
   const googleBtns = document.querySelectorAll('.btn-social-google');
   googleBtns.forEach(btn => {
     btn.addEventListener('click', () => {
-      window.location.href = 'http://localhost:8080/oauth2/authorization/google';
+      const url = window.LANDVISTA_CONFIG?.oauth2GoogleUrl || 'http://localhost:8080/oauth2/authorization/google';
+      window.location.href = url;
     });
   });
 }
 
-// Quên mật khẩu & Khôi phục mật khẩu qua Email
+// Quên mật khẩu & Khôi phục mật khẩu qua Email (Modal UI bảo mật, không dùng prompt chữ thường)
 function initForgotPassword() {
   const forgotLinks = document.querySelectorAll('a[href="#forgot"], #btnForgotPassword');
-  forgotLinks.forEach(link => {
-    link.addEventListener('click', async (e) => {
-      e.preventDefault();
-      const email = prompt('Vui lòng nhập địa chỉ email tài khoản của bạn để nhận mã khôi phục mật khẩu:');
-      if (!email || !email.trim()) return;
+  if (!forgotLinks.length) return;
 
+  function ensureForgotModal() {
+    let modal = document.getElementById('lvForgotPasswordModal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'lvForgotPasswordModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;z-index:9999;padding:16px;';
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:14px;max-width:440px;width:100%;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.2);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h3 style="margin:0;font-size:18px;color:#0f172a;">Khôi phục mật khẩu</h3>
+          <button type="button" id="lvForgotClose" style="border:0;background:transparent;font-size:22px;cursor:pointer;color:#64748b;">&times;</button>
+        </div>
+        <div id="lvForgotStep1">
+          <p style="font-size:13px;color:#475569;margin:0 0 14px;">Nhập email đăng ký tài khoản LandVista để nhận mã khôi phục mật khẩu.</p>
+          <input type="email" id="lvForgotEmail" placeholder="VD: ban@gmail.com" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:12px;box-sizing:border-box;">
+          <div id="lvForgotErr1" style="color:#dc2626;font-size:12px;margin-bottom:10px;"></div>
+          <button type="button" id="lvForgotSendBtn" style="width:100%;padding:11px;border:0;border-radius:8px;background:#10b981;color:#fff;font-weight:700;cursor:pointer;">Gửi mã khôi phục qua Email</button>
+        </div>
+        <div id="lvForgotStep2" style="display:none;">
+          <p style="font-size:13px;color:#059669;margin:0 0 12px;">Mã khôi phục đã được gửi! Hãy kiểm tra hộp thư (kể cả Spam) và nhập thông tin bên dưới.</p>
+          <input type="text" id="lvForgotToken" placeholder="Mã khôi phục (Token code)" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:10px;box-sizing:border-box;">
+          <input type="password" id="lvForgotNewPwd" placeholder="Mật khẩu mới (tối thiểu 6 ký tự)" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:10px;box-sizing:border-box;">
+          <input type="password" id="lvForgotConfirmPwd" placeholder="Xác nhận mật khẩu mới" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:12px;box-sizing:border-box;">
+          <div id="lvForgotErr2" style="color:#dc2626;font-size:12px;margin-bottom:10px;"></div>
+          <button type="button" id="lvForgotResetBtn" style="width:100%;padding:11px;border:0;border-radius:8px;background:#0f172a;color:#fff;font-weight:700;cursor:pointer;">Đặt lại mật khẩu</button>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+
+    const close = () => { modal.style.display = 'none'; };
+    modal.querySelector('#lvForgotClose').onclick = close;
+    modal.addEventListener('click', ev => { if (ev.target === modal) close(); });
+
+    modal.querySelector('#lvForgotSendBtn').onclick = async () => {
+      const email = modal.querySelector('#lvForgotEmail').value.trim();
+      const err1 = modal.querySelector('#lvForgotErr1');
+      const btn = modal.querySelector('#lvForgotSendBtn');
+      err1.textContent = '';
+      if (!email) { err1.textContent = 'Vui lòng nhập email.'; return; }
+      btn.disabled = true; btn.textContent = 'Đang gửi mã...';
       try {
-        const res = await workflowRequest('identity', 'auth/forgot-password', {
-          method: 'POST',
-          body: JSON.stringify({ email: email.trim() })
-        });
-        alert(res.message || 'Mã khôi phục đã được gửi vào email của bạn. Vui lòng kiểm tra hộp thư!');
-
-        const tokenCode = prompt('Nhập mã khôi phục (verification code) đã nhận được qua email:');
-        if (!tokenCode || !tokenCode.trim()) return;
-
-        const newPassword = prompt('Nhập mật khẩu mới:');
-        if (!newPassword || newPassword.length < 6) {
-          alert('Mật khẩu mới phải có ít nhất 6 ký tự!');
-          return;
-        }
-
-        const confirmNew = prompt('Xác nhận lại mật khẩu mới:');
-        if (newPassword !== confirmNew) {
-          alert('Mật khẩu xác nhận không trùng khớp!');
-          return;
-        }
-
-        const resetRes = await workflowRequest('identity', 'auth/reset-password', {
-          method: 'POST',
-          body: JSON.stringify({ tokenCode: tokenCode.trim(), newPassword: newPassword })
-        });
-
-        alert(resetRes.message || 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay.');
-        const emailInput = document.getElementById('loginEmail');
-        if (emailInput) emailInput.value = email.trim();
-        const pwdInput = document.getElementById('loginPassword');
-        if (pwdInput) {
-          pwdInput.value = newPassword;
-          pwdInput.focus();
-        }
-      } catch (err) {
-        alert('Lỗi: ' + (err.message || 'Không thể thực hiện yêu cầu'));
+        await workflowRequest('identity', 'auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) });
+        modal.querySelector('#lvForgotStep1').style.display = 'none';
+        modal.querySelector('#lvForgotStep2').style.display = 'block';
+      } catch (e) {
+        err1.textContent = e.message || 'Không gửi được mã khôi phục.';
+      } finally {
+        btn.disabled = false; btn.textContent = 'Gửi mã khôi phục qua Email';
       }
+    };
+
+    modal.querySelector('#lvForgotResetBtn').onclick = async () => {
+      const tokenCode = modal.querySelector('#lvForgotToken').value.trim();
+      const newPassword = modal.querySelector('#lvForgotNewPwd').value;
+      const confirmPwd = modal.querySelector('#lvForgotConfirmPwd').value;
+      const err2 = modal.querySelector('#lvForgotErr2');
+      const btn = modal.querySelector('#lvForgotResetBtn');
+      err2.textContent = '';
+      if (!tokenCode) { err2.textContent = 'Vui lòng nhập mã khôi phục.'; return; }
+      if (newPassword.length < 6) { err2.textContent = 'Mật khẩu mới tối thiểu 6 ký tự.'; return; }
+      if (newPassword !== confirmPwd) { err2.textContent = 'Mật khẩu xác nhận không khớp.'; return; }
+      btn.disabled = true; btn.textContent = 'Đang xử lý...';
+      try {
+        await workflowRequest('identity', 'auth/reset-password', { method: 'POST', body: JSON.stringify({ tokenCode, newPassword }) });
+        alert('Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay.');
+        const emailInput = document.getElementById('loginEmail');
+        if (emailInput) emailInput.value = modal.querySelector('#lvForgotEmail').value.trim();
+        close();
+      } catch (e) {
+        err2.textContent = e.message || 'Đặt lại mật khẩu thất bại.';
+      } finally {
+        btn.disabled = false; btn.textContent = 'Đặt lại mật khẩu';
+      }
+    };
+    return modal;
+  }
+
+  forgotLinks.forEach(link => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      const modal = ensureForgotModal();
+      modal.querySelector('#lvForgotStep1').style.display = 'block';
+      modal.querySelector('#lvForgotStep2').style.display = 'none';
+      modal.querySelector('#lvForgotErr1').textContent = '';
+      modal.querySelector('#lvForgotErr2').textContent = '';
+      modal.style.display = 'flex';
     });
   });
 }
@@ -563,7 +621,11 @@ function initGlobalAuthGuards() {
       'post-property.html',
       'post-demand.html',
       'edit-property.html',
-      'seller-verification.html'
+      'seller-verification.html',
+      'upgrade-account.html',
+      'admin.html',
+      'admin-kyc-detail.html',
+      'admin-history.html'
     ];
     const isPrivatePage = privatePages.some(page => pathname.endsWith(page));
     if (isPrivatePage) {
@@ -572,8 +634,13 @@ function initGlobalAuthGuards() {
   } else {
     // KHI ĐÃ ĐĂNG NHẬP:
     const user = getAuthUser() || {};
-    const avatarBtns = document.querySelectorAll('.user-avatar-btn, .header-user-btn');
     const pathname = window.location.pathname.toLowerCase();
+    const adminPages = ['admin.html', 'admin-kyc-detail.html', 'admin-history.html'];
+    if (adminPages.some(p => pathname.endsWith(p)) && user.role !== 'ADMIN') {
+      window.location.href = 'index.html';
+      return;
+    }
+    const avatarBtns = document.querySelectorAll('.user-avatar-btn, .header-user-btn');
     const isMyProfilePage = (pathname.endsWith('/profile.html') || pathname.endsWith('profile.html')) && !pathname.includes('user-profile') && !pathname.includes('another-user');
     const isAdminPage = user.role === 'ADMIN' && document.body.classList.contains('admin-body');
 

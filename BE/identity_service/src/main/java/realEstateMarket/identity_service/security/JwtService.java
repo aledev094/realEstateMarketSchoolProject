@@ -12,12 +12,12 @@ import java.util.Map;
 
 @Service
 public class JwtService {
-    // Khóa bí mật (phải đủ dài). Thực tế nên để trong file application.yml
-    private static final String SECRET = "DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan";
+    @org.springframework.beans.factory.annotation.Value("${app.jwt-secret:DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan}")
+    private String secret = "DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan";
     private static final long EXPIRATION_TIME = 86400000; // 1 ngày (tính bằng milliseconds)
 
     private Key getSignKey() {
-        return Keys.hmacShaKeyFor(SECRET.getBytes());
+        return Keys.hmacShaKeyFor(secret.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     public String accountId(String authorization) {

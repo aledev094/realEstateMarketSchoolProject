@@ -151,8 +151,8 @@ CREATE TABLE `reports` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `profiles` (`id`, `account_id`, `full_name`, `email`, `phone_number`, `avatar_url`, `kyc_status`, `account_tier`, `max_post_limit`) VALUES
-('prof-admin-01', 'acc-admin-01', 'Quản Trị Viên Hệ Thống', 'admin@landvista.com', '0901000001', 'pictures/profile/user-avatar.png', 'VERIFIED', 'ENTERPRISE', 999),
-('prof-seller-01', 'acc-seller-01', 'Nguyễn Thị Minh Anh (Chủ đất Đà Nẵng)', 'minhanh.nguyen@gmail.com', '0905123456', 'pictures/profile/user-avatar.png', 'VERIFIED', 'VIP_PRO', 20),
+('prof-admin-01', 'acc-admin-01', 'Quản Trị Viên Hệ Thống', 'admin@landvista.com', '0901000001', 'pictures/profile/user-avatar.png', 'VERIFIED', 'DIAMOND', 999),
+('prof-seller-01', 'acc-seller-01', 'Nguyễn Thị Minh Anh (Chủ đất Đà Nẵng)', 'minhanh.nguyen@gmail.com', '0905123456', 'pictures/profile/user-avatar.png', 'VERIFIED', 'DIAMOND', 50),
 ('prof-seller-02', 'acc-seller-02', 'Trần Thị Bình', 'tranthib@gmail.com', '0903000003', 'pictures/profile/user-avatar.png', 'PENDING', 'FREE', 5),
 ('prof-buyer-01', 'acc-buyer-01', 'Lê Quan Cường (Nhà Đầu Tư)', 'lequanc@gmail.com', '0904000004', 'pictures/profile/user-avatar.png', 'UNVERIFIED', 'FREE', 3);
 
@@ -171,6 +171,7 @@ INSERT INTO `saved_properties` (`id`, `profile_id`, `property_id`) VALUES
 CREATE DATABASE IF NOT EXISTS `realestate_property` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE `realestate_property`;
 
+DROP TABLE IF EXISTS `property_documents`;
 DROP TABLE IF EXISTS `property_comments`;
 DROP TABLE IF EXISTS `property_images`;
 DROP TABLE IF EXISTS `properties`;
@@ -197,8 +198,11 @@ CREATE TABLE `properties` (
   `is_furnished` BOOLEAN DEFAULT FALSE,
   `latitude` DOUBLE,
   `longitude` DOUBLE,
-  `status` VARCHAR(20) NOT NULL DEFAULT 'AVAILABLE', -- 'PENDING', 'AVAILABLE', 'SOLD', 'HIDDEN'
+  `status` VARCHAR(20) NOT NULL DEFAULT 'AVAILABLE', -- 'PENDING', 'AVAILABLE', 'SOLD', 'HIDDEN', 'REJECTED', 'REMOVED'
   `is_verified_by_admin` BOOLEAN DEFAULT FALSE,
+  `moderation_reason` TEXT,
+  `priority_until` DATETIME,
+  `expires_at` DATETIME,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -265,6 +269,7 @@ INSERT INTO `property_images` (`id`, `property_id`, `image_url`, `is_thumbnail`)
 CREATE DATABASE IF NOT EXISTS `realestate_demand` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE `realestate_demand`;
 
+DROP TABLE IF EXISTS `demand_saves`;
 DROP TABLE IF EXISTS `demand_proposals`;
 DROP TABLE IF EXISTS `demands`;
 
@@ -292,7 +297,8 @@ CREATE TABLE `demands` (
   `max_area` DOUBLE,
   `desired_bedrooms` INT,
   `desired_bathrooms` INT,
-  `status` VARCHAR(20) DEFAULT 'ACTIVE', -- 'ACTIVE', 'MATCHED', 'CLOSED'
+  `status` VARCHAR(20) DEFAULT 'ACTIVE', -- 'ACTIVE', 'MATCHED', 'CLOSED', 'HIDDEN', 'REJECTED', 'REMOVED'
+  `moderation_reason` TEXT,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `expires_at` DATETIME, -- Tự động đóng bài đăng sau thời gian này (Cronjob)
   PRIMARY KEY (`id`),
@@ -337,6 +343,7 @@ INSERT INTO `demand_proposals` (`id`, `demand_id`, `seller_profile_id`, `propert
 CREATE DATABASE IF NOT EXISTS `realestate_booking` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE `realestate_booking`;
 
+DROP TABLE IF EXISTS `booking_notices`;
 DROP TABLE IF EXISTS `appointments`;
 
 CREATE TABLE `appointments` (
@@ -345,6 +352,7 @@ CREATE TABLE `appointments` (
   `demand_id` VARCHAR(36),
   `buyer_profile_id` VARCHAR(36) NOT NULL,
   `seller_profile_id` VARCHAR(36) NOT NULL,
+  `client_request_id` VARCHAR(100),
   `appointment_time` DATETIME NOT NULL,
   `status` VARCHAR(20) NOT NULL DEFAULT 'PENDING', -- 'PENDING', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'COMPLETED'
   `notes` TEXT,
@@ -354,9 +362,22 @@ CREATE TABLE `appointments` (
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_app_buyer_client_req` (`buyer_profile_id`, `client_request_id`),
   INDEX `idx_app_buyer` (`buyer_profile_id`),
   INDEX `idx_app_seller_time` (`seller_profile_id`, `appointment_time`),
   INDEX `idx_app_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `booking_notices` (
+  `id` VARCHAR(36) NOT NULL,
+  `account_id` VARCHAR(36) NOT NULL,
+  `booking_id` VARCHAR(36),
+  `title` VARCHAR(255) NOT NULL,
+  `message` TEXT NOT NULL,
+  `is_read` BOOLEAN NOT NULL DEFAULT FALSE,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_bnotice_acc` (`account_id`, `is_read`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `appointments` (`id`, `property_id`, `buyer_profile_id`, `seller_profile_id`, `appointment_time`, `status`, `meeting_location`, `notes`) VALUES
@@ -384,8 +405,10 @@ CREATE TABLE `wallets` (
 CREATE TABLE `vip_memberships` (
   `id` VARCHAR(36) NOT NULL,
   `account_id` VARCHAR(36) NOT NULL,
+  `plan_code` VARCHAR(30) DEFAULT 'VIP',
   `started_at` DATETIME NOT NULL,
   `expires_at` DATETIME NOT NULL,
+  `priority_until` DATETIME,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_vip_account` (`account_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -394,13 +417,18 @@ CREATE TABLE `transactions` (
   `id` VARCHAR(36) NOT NULL,
   `account_id` VARCHAR(36) NOT NULL,
   `amount` DECIMAL(18,2) NOT NULL,
-  `payment_method` VARCHAR(50) NOT NULL, -- 'VNPAY', 'MOMO', 'PAYPAL'
+  `payment_method` VARCHAR(50) NOT NULL, -- 'DEMO_QR', 'WALLET', 'VNPAY', 'MOMO'
   `status` VARCHAR(20) NOT NULL DEFAULT 'PENDING', -- 'PENDING', 'SUCCESS', 'FAILED'
   `transaction_reference` VARCHAR(100),
   `transaction_type` VARCHAR(50) NOT NULL, -- 'DEPOSIT', 'POST_FEE', 'VIP_UPGRADE'
+  `plan_code` VARCHAR(30),
   `description` VARCHAR(255),
+  `qr_payload` TEXT,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `completed_at` DATETIME,
+  `expires_at` DATETIME,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_tx_reference` (`transaction_reference`),
   INDEX `idx_tx_account` (`account_id`),
   INDEX `idx_tx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -409,8 +437,11 @@ INSERT INTO `wallets` (`id`, `account_id`, `balance`) VALUES
 ('w-01', 'acc-seller-01', 500000.00),
 ('w-02', 'acc-buyer-01', 1000000.00);
 
-INSERT INTO `transactions` (`id`, `account_id`, `amount`, `payment_method`, `status`, `transaction_reference`, `transaction_type`, `description`) VALUES
-('tx-01', 'acc-seller-01', 500000.00, 'VNPAY', 'SUCCESS', 'VNP20241028001', 'VIP_UPGRADE', 'Nâng cấp tài khoản Môi giới VIP_PRO 1 tháng');
+INSERT INTO `vip_memberships` (`id`, `account_id`, `plan_code`, `started_at`, `expires_at`, `priority_until`) VALUES
+('vip-01', 'acc-seller-01', 'DIAMOND', NOW(), DATE_ADD(NOW(), INTERVAL 6 MONTH), DATE_ADD(NOW(), INTERVAL 60 DAY));
+
+INSERT INTO `transactions` (`id`, `account_id`, `amount`, `payment_method`, `status`, `transaction_reference`, `transaction_type`, `plan_code`, `description`, `completed_at`) VALUES
+('tx-01', 'acc-seller-01', 500000.00, 'WALLET', 'SUCCESS', 'PLAN-SEED-DIAMOND-01', 'VIP_UPGRADE', 'DIAMOND', 'Nâng cấp Gói Kim cương 6 tháng', NOW());
 
 
 -- ====================================================================
@@ -426,6 +457,7 @@ CREATE TABLE `notifications` (
   `account_id` VARCHAR(36) NOT NULL,
   `title` VARCHAR(255) NOT NULL,
   `message` TEXT NOT NULL,
+  `notification_type` VARCHAR(40) DEFAULT 'SYSTEM',
   `is_read` BOOLEAN NOT NULL DEFAULT FALSE,
   `related_id` VARCHAR(36),
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -433,8 +465,8 @@ CREATE TABLE `notifications` (
   INDEX `idx_notif_acc_read` (`account_id`, `is_read`, `created_at` DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `notifications` (`id`, `account_id`, `title`, `message`, `is_read`, `related_id`) VALUES
-('notif-01', 'acc-seller-01', 'Lịch hẹn xem nhà mới!', 'Khách hàng Lê Quan Cường đã đặt lịch hẹn xem căn nhà Đỗ Xuân Hợp.', FALSE, 'app-01'),
-('notif-02', 'acc-seller-01', 'Hồ sơ môi giới đã được duyệt!', 'Ban quản trị đã phê duyệt hồ sơ xác thực của bạn. Bạn đã có quyền đăng tin.', TRUE, 'verif-01');
+INSERT INTO `notifications` (`id`, `account_id`, `title`, `message`, `notification_type`, `is_read`, `related_id`) VALUES
+('notif-01', 'acc-seller-01', 'Lịch hẹn xem nhà mới!', 'Khách hàng Lê Quan Cường đã đặt lịch hẹn xem căn nhà Đỗ Xuân Hợp.', 'BOOKING', FALSE, 'app-01'),
+('notif-02', 'acc-seller-01', 'Hồ sơ môi giới đã được duyệt!', 'Ban quản trị đã phê duyệt hồ sơ xác thực của bạn. Bạn đã có quyền đăng tin.', 'KYC', TRUE, 'verif-01');
 
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
