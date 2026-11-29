@@ -30,7 +30,7 @@ spring:
         - id: identity-service
           uri: lb://IDENTITY-SERVICE
           predicates:
-            - Path=/api/auth/**
+            - Path=/api/auth/**, /oauth2/**, /login/oauth2/**
 
         - id: profile-service
           uri: lb://PROFILE-SERVICE

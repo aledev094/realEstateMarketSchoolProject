@@ -311,6 +311,8 @@ document.addEventListener('DOMContentLoaded', () => {
   updateAdminNav();
   initPasswordToggles();
   initFormSubmissions();
+  initGoogleAuth();
+  initForgotPassword();
   preserveRedirectInAuthLinks();
   initGlobalAuthGuards();
 });
@@ -361,6 +363,67 @@ function initPasswordToggles() {
           </svg>
         `;
         btn.title = 'Hiện mật khẩu';
+      }
+    });
+  });
+}
+
+// Đăng nhập Google OAuth2
+function initGoogleAuth() {
+  const googleBtns = document.querySelectorAll('.btn-social-google');
+  googleBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      window.location.href = 'http://localhost:8080/oauth2/authorization/google';
+    });
+  });
+}
+
+// Quên mật khẩu & Khôi phục mật khẩu qua Email
+function initForgotPassword() {
+  const forgotLinks = document.querySelectorAll('a[href="#forgot"], #btnForgotPassword');
+  forgotLinks.forEach(link => {
+    link.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const email = prompt('Vui lòng nhập địa chỉ email tài khoản của bạn để nhận mã khôi phục mật khẩu:');
+      if (!email || !email.trim()) return;
+
+      try {
+        const res = await workflowRequest('identity', 'auth/forgot-password', {
+          method: 'POST',
+          body: JSON.stringify({ email: email.trim() })
+        });
+        alert(res.message || 'Mã khôi phục đã được gửi vào email của bạn. Vui lòng kiểm tra hộp thư!');
+
+        const tokenCode = prompt('Nhập mã khôi phục (verification code) đã nhận được qua email:');
+        if (!tokenCode || !tokenCode.trim()) return;
+
+        const newPassword = prompt('Nhập mật khẩu mới:');
+        if (!newPassword || newPassword.length < 6) {
+          alert('Mật khẩu mới phải có ít nhất 6 ký tự!');
+          return;
+        }
+
+        const confirmNew = prompt('Xác nhận lại mật khẩu mới:');
+        if (newPassword !== confirmNew) {
+          alert('Mật khẩu xác nhận không trùng khớp!');
+          return;
+        }
+
+        const resetRes = await workflowRequest('identity', 'auth/reset-password', {
+          method: 'POST',
+          body: JSON.stringify({ tokenCode: tokenCode.trim(), newPassword: newPassword })
+        });
+
+        alert(resetRes.message || 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay.');
+        const emailInput = document.getElementById('loginEmail');
+        if (emailInput) emailInput.value = email.trim();
+        const pwdInput = document.getElementById('loginPassword');
+        if (pwdInput) {
+          pwdInput.value = newPassword;
+          pwdInput.focus();
+        }
+      } catch (err) {
+        alert('Lỗi: ' + (err.message || 'Không thể thực hiện yêu cầu'));
       }
     });
   });

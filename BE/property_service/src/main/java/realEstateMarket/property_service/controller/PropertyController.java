@@ -23,16 +23,20 @@ public class PropertyController {
     private final PropertyService propertyService;
     private final realEstateMarket.property_service.client.AccountSessionClient accountSessionClient;
 
-    // Dùng @ModelAttribute để có thể nhận cả JSON/Text và List<File> trong cùng 1 request form-data
+    // 1. TẠO BÀI ĐĂNG (Chỉ SELLER hoặc ADMIN mới được làm)
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> createProperty(
             @ModelAttribute CreatePropertyRequest request,
             @RequestParam(value = "images", required = false) List<MultipartFile> images,
             @RequestParam(value = "documents", required = false) List<MultipartFile> documents,
-            // Hứng accountId từ Gateway (hoặc trích xuất từ JWT)
-            @RequestHeader("X-Account-Id") String accountId) {
+            @RequestHeader(value = "X-Account-Id", required = false) String accountId,
+            @RequestHeader(value = "X-Account-Role", required = false) String role) {
         try {
-            // Truyền accountId vào Service
+            if (role != null && !role.equals("SELLER") && !role.equals("ADMIN")) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body("Lỗi phân quyền: Chỉ tài khoản SELLER mới được phép đăng bài bán/cho thuê!");
+            }
+
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(propertyService.createProperty(request, images, documents, accountId));
         } catch (Exception e) {
@@ -40,6 +44,7 @@ public class PropertyController {
         }
     }
 
+    // 2. LẤY CHI TIẾT BĐS (Ai cũng xem được -> Không cần Header)
     @GetMapping("/{id}")
     public ResponseEntity<?> getPropertyDetail(@PathVariable String id) {
         try {
@@ -49,7 +54,7 @@ public class PropertyController {
         }
     }
 
-    // Lấy danh sách phân trang (Ví dụ: GET /api/properties?page=0&size=10)
+    // 3. LẤY DANH SÁCH BĐS (Ai cũng xem được -> Không cần Header)
     @GetMapping
     public ResponseEntity<?> getAllProperties(
             @RequestParam(defaultValue = "0") int page,
@@ -71,7 +76,8 @@ public class PropertyController {
     public java.util.List<realEstateMarket.property_service.dto.response.PropertyResponse> myListings(@RequestHeader("Authorization") String token) {
         return propertyService.ownProperties(accountSessionClient.requireAccountId(token));
     }
-    // Cập nhật BĐS
+
+    // 4. CẬP NHẬT BÀI ĐĂNG (Chỉ SELLER/ADMIN)
     @PutMapping("/{id}")
     public ResponseEntity<?> updateProperty(
             @PathVariable String id,
@@ -87,8 +93,7 @@ public class PropertyController {
         }
     }
 
-
-
+    // 5. LỌC BẤT ĐỘNG SẢN (Ai cũng dùng được -> Không cần Header)
     @GetMapping("/filter")
     public ResponseEntity<?> filterProperties(
             @RequestParam(required = false) String city,
@@ -99,15 +104,12 @@ public class PropertyController {
             @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(required = false) Double minArea,
             @RequestParam(required = false) Double maxArea,
-            @RequestParam(required = false) String status, // Bạn có thể để null để lấy tất cả, hoặc set "AVAILABLE"
+            @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-
         try {
-            // Sắp xếp bài đăng mới nhất lên đầu tiên
             org.springframework.data.domain.Pageable pageable =
                     org.springframework.data.domain.PageRequest.of(page, size, Sort.by("createdAt").descending());
-
             return ResponseEntity.ok(propertyService.filterProperties(
                     city, district, ward, propertyType, minPrice, maxPrice, minArea, maxArea, status, pageable));
         } catch (Exception e) {
@@ -115,11 +117,16 @@ public class PropertyController {
         }
     }
 
-    // 1. Dành cho Admin duyệt bài
+    // 6. DUYỆT BÀI ĐĂNG (ĐỘC QUYỀN CỦA ADMIN)
     @PatchMapping("/{id}/approve")
-    public ResponseEntity<?> approveProperty(@PathVariable String id) {
+    public ResponseEntity<?> approveProperty(
+            @PathVariable String id,
+            @RequestHeader(value = "X-Account-Role", required = false) String role) {
         try {
-            // (Thực tế sau này sẽ có check Role Admin thông qua Gateway/JWT)
+            if (!"ADMIN".equals(role)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body("Lỗi phân quyền: Chức năng duyệt bài chỉ dành cho Ban Quản Trị (ADMIN)!");
+            }
             return ResponseEntity.ok(propertyService.approveProperty(id));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
@@ -138,26 +145,36 @@ public class PropertyController {
         catch (IllegalArgumentException | IllegalStateException e) { return ResponseEntity.badRequest().body(e.getMessage()); }
     }
 
-    // 2. Dành cho Seller đổi trạng thái bài (VD: truyền chuỗi "SOLD" vào param)
+    // 7. THAY ĐỔI TRẠNG THÁI (SOLD/HIDDEN) - Dành cho người đăng bài
     @PatchMapping("/{id}/status")
     public ResponseEntity<?> changeStatus(
             @PathVariable String id,
             @RequestParam String status,
-            @RequestHeader("X-Account-Id") String accountId) {
+            @RequestHeader(value = "X-Account-Id", required = false) String accountId,
+            @RequestHeader(value = "X-Account-Role", required = false) String role) {
         try {
+            if (role != null && !role.equals("SELLER") && !role.equals("ADMIN")) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body("Lỗi phân quyền: Không có quyền thay đổi trạng thái!");
+            }
             return ResponseEntity.ok(propertyService.changePropertyStatus(id, status, accountId));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
-    // 3. User thêm bình luận vào bài đăng
+    // 8. THÊM BÌNH LUẬN (Bắt buộc phải đăng nhập, BUYER hay SELLER đều được)
     @PostMapping("/{id}/comments")
     public ResponseEntity<?> addComment(
             @PathVariable String id,
             @RequestBody CommentRequest request,
-            @RequestHeader("X-Account-Id") String accountId) {
+            @RequestHeader(value = "X-Account-Id", required = false) String accountId,
+            @RequestHeader(value = "X-Account-Role", required = false) String role) {
         try {
+            if (accountId == null || role == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body("Vui lòng đăng nhập để bình luận!");
+            }
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(propertyService.addComment(id, request, accountId));
         } catch (Exception e) {
@@ -165,7 +182,7 @@ public class PropertyController {
         }
     }
 
-    // 4. Lấy danh sách bình luận của bài đăng
+    // 9. LẤY DANH SÁCH BÌNH LUẬN (Ai cũng xem được)
     @GetMapping("/{id}/comments")
     public ResponseEntity<?> getComments(@PathVariable String id) {
         return ResponseEntity.ok(propertyService.getComments(id));

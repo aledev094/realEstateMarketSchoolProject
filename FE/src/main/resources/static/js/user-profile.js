@@ -8,10 +8,65 @@ document.addEventListener('DOMContentLoaded', () => {
   loadViewedSeller();
 });
 
+function maskPhone(phone) {
+  if (!phone) return 'Chưa cập nhật số điện thoại';
+  const clean = phone.trim();
+  if (clean.length < 7) return clean;
+  return clean.substring(0, 4) + ' *** *** (Đã ẩn)';
+}
+
 function initContactRequest() {
- const button=document.getElementById('btnRequestContact'),phone=document.getElementById('userProfilePhoneText');
- if(phone)phone.textContent=viewedSeller.phone||'Chưa cập nhật số điện thoại';
- if(button){button.disabled=!viewedSeller.phone;button.textContent='Gọi người bán';button.onclick=()=>{if(viewedSeller.phone)location.href='tel:'+viewedSeller.phone.replace(/[^+0-9]/g,'');};}
+  const button = document.getElementById('btnRequestContact'),
+        phone = document.getElementById('userProfilePhoneText'),
+        btnText = document.getElementById('btnRequestContactText');
+  if (!button || !phone) return;
+  if (!viewedSeller || !viewedSeller.phone) {
+    phone.textContent = 'Chưa cập nhật số điện thoại';
+    button.disabled = true;
+    if (btnText) btnText.textContent = 'Chưa có số';
+    return;
+  }
+
+  const currentUser = typeof getAuthUser === 'function' ? getAuthUser() : null;
+  const isSelf = currentUser && (currentUser.id === viewedSeller.accountId || currentUser.profileId === viewedSeller.id);
+
+  if (isSelf) {
+    phone.textContent = viewedSeller.phone;
+    button.disabled = false;
+    if (btnText) btnText.textContent = 'Gọi người bán';
+    button.onclick = () => {
+      location.href = 'tel:' + viewedSeller.phone.replace(/[^+0-9]/g, '');
+    };
+    return;
+  }
+
+  let isRevealed = false;
+  phone.textContent = maskPhone(viewedSeller.phone);
+  button.disabled = false;
+  if (btnText) btnText.textContent = 'Hiện số điện thoại';
+  button.title = 'Bấm để xem số điện thoại người bán';
+
+  button.onclick = () => {
+    if (typeof isAuthenticated === 'function' && !isAuthenticated()) {
+      if (confirm('Vui lòng đăng nhập để xem số điện thoại người bán. Bạn có muốn đăng nhập ngay?')) {
+        if (typeof requireAuth === 'function') {
+          requireAuth(window.location.href);
+        } else {
+          location.href = 'login.html?redirect=' + encodeURIComponent(window.location.href);
+        }
+      }
+      return;
+    }
+
+    if (!isRevealed) {
+      isRevealed = true;
+      phone.textContent = viewedSeller.phone;
+      if (btnText) btnText.textContent = 'Gọi: ' + viewedSeller.phone;
+      button.title = 'Bấm để gọi người bán';
+    } else {
+      location.href = 'tel:' + viewedSeller.phone.replace(/[^+0-9]/g, '');
+    }
+  };
 }
 
 // 1. Đồng bộ trạng thái Header

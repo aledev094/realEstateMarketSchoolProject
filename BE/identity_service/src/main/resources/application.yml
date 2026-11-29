@@ -23,11 +23,22 @@ spring:
     host: smtp.gmail.com
     port: 587
     username: realestatemarketofficial@gmail.com
-    password: pass
+    password:
     properties:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
       mail.smtp.starttls.required: true
+
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id:
+            client-secret:
+            scope:
+              - email
+              - profile
 
 eureka:
   client:
