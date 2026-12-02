@@ -53,7 +53,9 @@ async function apiFetch(domain, endpoint, options = {}) {
     // Gateway responded with an HTTP error (4xx/5xx): do NOT retry directly to avoid duplicate mutations
     return null;
   } catch (err) {
-    // Network error / Gateway offline -> fallback to direct port in local dev
+    // A failed response does not prove that the write never reached the server.
+    if (!['GET','HEAD','OPTIONS'].includes(String(options.method || 'GET').toUpperCase())) throw new Error('Chưa nhận được xác nhận. Hãy kiểm tra dữ liệu đã lưu trước khi gửi lại.');
+    // Read-only fallback is safe.
   }
 
   // 2. Direct Service Fallback (local dev only)
@@ -78,17 +80,12 @@ async function apiFetch(domain, endpoint, options = {}) {
  * Format currency to Vietnamese standard (Tỷ / Triệu)
  */
 function formatPriceVND(amount) {
-  if (!amount && amount !== 0) return 'Thỏa thuận';
+  if (amount === null || amount === undefined || amount === '') return 'Thỏa thuận';
   const num = Number(amount);
-  if (num >= 1000000000) {
-    const billions = num / 1000000000;
-    return `${billions % 1 === 0 ? billions : billions.toFixed(1).replace('.', ',')} tỷ đồng`;
-  }
-  if (num >= 1000000) {
-    const millions = num / 1000000;
-    return `${millions % 1 === 0 ? millions : millions.toFixed(0)} triệu đồng`;
-  }
-  return `${num.toLocaleString('vi-VN')} đ`;
+  if (!Number.isFinite(num)) return 'Thỏa thuận';
+  if (num >= 1000000000) return `${(num / 1000000000).toLocaleString('vi-VN', {maximumFractionDigits: 9})} tỷ đồng`;
+  if (num >= 1000000) return `${(num / 1000000).toLocaleString('vi-VN', {maximumFractionDigits: 6})} triệu đồng`;
+  return `${num.toLocaleString('vi-VN', {maximumFractionDigits: 2})} đ`;
 }
 
 /**
@@ -118,7 +115,7 @@ async function apiFilterProperties(params = {}) {
  */
 async function apiCreateProperty(property, images, documents, accountId) {
   const form = new FormData();
-  ['title','propertyType','pricingMethod','price','priceType','area','frontageWidth','direction','city','district','ward','street','description'].forEach(key => {
+  ['title','propertyType','pricingMethod','price','priceType','area','frontageWidth','direction','city','district','ward','street','description','latitude','longitude'].forEach(key => {
     if (property[key] != null) form.append(key, property[key]);
   });
   (images || []).forEach(file => form.append('images', file, file.name));
@@ -138,15 +135,7 @@ async function apiCreateProperty(property, images, documents, accountId) {
       body: form
     });
   } catch (_) {
-    if (_lvCfg.isLocal) {
-      response = await fetch('http://localhost:8083/api/properties', {
-        method: 'POST',
-        headers,
-        body: form
-      });
-    } else {
-      throw new Error('Không thể kết nối máy chủ.');
-    }
+    throw new Error('Chưa nhận được xác nhận từ máy chủ. Kiểm tra bài đăng trong hồ sơ trước khi thử lại.');
   }
   if (!response.ok) throw new Error((await response.text()) || 'Không thể lưu bài đăng và tệp đính kèm.');
   return await response.json();

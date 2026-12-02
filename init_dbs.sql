@@ -1,5 +1,5 @@
 -- ====================================================================
--- REAL ESTATE MARKETPLACE - COMPLETE DATABASE DEFINITION & SEED DATA
+-- LANDVISTA - LOCAL CLASSROOM DATABASE SCHEMA AND CLEAN START
 -- Optimized for High Score J2EE Microservices Architecture
 -- ====================================================================
 
@@ -60,7 +60,7 @@ CREATE TABLE `refresh_tokens` (
 INSERT INTO `accounts` (`id`, `email`, `phone_number`, `password_hash`, `role`, `status`) VALUES
 ('acc-admin-01', 'admin@landvista.com', '0901000001', '$2a$10$H9Q9yhNq5sZDLax0PY23pumEBaWjppf0bpxRiW4DU2giB8tQIlpSy', 'ADMIN', 'ACTIVE'),
 ('acc-seller-01', 'minhanh.nguyen@gmail.com', '0905123456', '$2a$10$H9Q9yhNq5sZDLax0PY23pumEBaWjppf0bpxRiW4DU2giB8tQIlpSy', 'SELLER', 'ACTIVE'),
-('acc-seller-02', 'tranthib@gmail.com', '0903000003', '$2a$10$H9Q9yhNq5sZDLax0PY23pumEBaWjppf0bpxRiW4DU2giB8tQIlpSy', 'SELLER', 'ACTIVE'),
+('acc-seller-02', 'tranthib@gmail.com', '0903000003', '$2a$10$H9Q9yhNq5sZDLax0PY23pumEBaWjppf0bpxRiW4DU2giB8tQIlpSy', 'BUYER', 'ACTIVE'),
 ('acc-buyer-01', 'lequanc@gmail.com', '0904000004', '$2a$10$H9Q9yhNq5sZDLax0PY23pumEBaWjppf0bpxRiW4DU2giB8tQIlpSy', 'BUYER', 'ACTIVE');
 
 
@@ -151,18 +151,12 @@ CREATE TABLE `reports` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `profiles` (`id`, `account_id`, `full_name`, `email`, `phone_number`, `avatar_url`, `kyc_status`, `account_tier`, `max_post_limit`) VALUES
-('prof-admin-01', 'acc-admin-01', 'Quản Trị Viên Hệ Thống', 'admin@landvista.com', '0901000001', 'pictures/profile/user-avatar.png', 'VERIFIED', 'DIAMOND', 999),
-('prof-seller-01', 'acc-seller-01', 'Nguyễn Thị Minh Anh (Chủ đất Đà Nẵng)', 'minhanh.nguyen@gmail.com', '0905123456', 'pictures/profile/user-avatar.png', 'VERIFIED', 'DIAMOND', 50),
-('prof-seller-02', 'acc-seller-02', 'Trần Thị Bình', 'tranthib@gmail.com', '0903000003', 'pictures/profile/user-avatar.png', 'PENDING', 'FREE', 5),
+('prof-admin-01', 'acc-admin-01', 'Quản Trị Viên Hệ Thống', 'admin@landvista.com', '0901000001', 'pictures/profile/user-avatar.png', 'VERIFIED', 'FREE', 999),
+('prof-seller-01', 'acc-seller-01', 'Nguyễn Thị Minh Anh (Chủ đất Đà Nẵng)', 'minhanh.nguyen@gmail.com', '0905123456', 'pictures/profile/user-avatar.png', 'VERIFIED', 'FREE', 3),
+('prof-seller-02', 'acc-seller-02', 'Trần Thị Bình', 'tranthib@gmail.com', '0903000003', 'pictures/profile/user-avatar.png', 'UNVERIFIED', 'FREE', 3),
 ('prof-buyer-01', 'acc-buyer-01', 'Lê Quan Cường (Nhà Đầu Tư)', 'lequanc@gmail.com', '0904000004', 'pictures/profile/user-avatar.png', 'UNVERIFIED', 'FREE', 3);
 
-INSERT INTO `seller_verifications` (`id`, `profile_id`, `id_card_front_url`, `id_card_back_url`, `id_card_number`, `selfie_url`, `status`, `admin_feedback`) VALUES
-('verif-01', 'prof-seller-01', 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=400', 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=400', '079201009988', 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300', 'APPROVED', 'Hồ sơ đầy đủ, thông tin trùng khớp.'),
-('verif-02', 'prof-seller-02', 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=400', 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=400', '079201007766', 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300', 'PENDING', NULL);
 
-INSERT INTO `saved_properties` (`id`, `profile_id`, `property_id`) VALUES
-('saved-01', 'prof-buyer-01', 'prop-01'),
-('saved-02', 'prof-buyer-01', 'prop-02');
 
 
 -- ====================================================================
@@ -249,18 +243,7 @@ CREATE TABLE IF NOT EXISTS `property_documents` (
   INDEX `idx_pdoc_property` (`property_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `properties` (`id`, `profile_id`, `title`, `property_type`, `pricing_method`, `price`, `price_type`, `frontage_width`, `area`, `city`, `district`, `ward`, `street`, `description`, `bedrooms`, `bathrooms`, `status`, `is_verified_by_admin`) VALUES
-('prop-01', 'prof-seller-01', 'Đất nền 150 m² tại Hòa Xuân, Cẩm Lệ, Đà Nẵng', 'ĐẤT THỔ CƯ', 'TOTAL', 3450000000.00, 'FIXED', 10.0, 150.0, 'Đà Nẵng', 'Quận Cẩm Lệ', 'Phường Hòa Xuân', 'Đường Nguyễn Phước Lan', 'Đất thổ cư Hòa Xuân vị trí đắc địa, hướng Đông Nam mát mẻ, đường 7,5m vỉa hè 3m, gần trường học và trung tâm thương mại. Sổ đỏ cá nhân chính chủ.', 0, 0, 'AVAILABLE', TRUE),
-('prop-02', 'prof-seller-01', 'Lô đất góc 2 mặt tiền khu sinh thái Cẩm Lệ', 'ĐẤT THỔ CƯ', 'TOTAL', 4200000000.00, 'FIXED', 12.0, 180.0, 'Đà Nẵng', 'Quận Cẩm Lệ', 'Phường Hòa Xuân', 'KĐT Sinh Thái Cẩm Lệ', 'Lô góc hai mặt tiền đường thông thoáng, diện tích 180m2, pháp lý sổ hồng riêng, thích hợp xây dựng biệt thự vườn hoặc kinh doanh cafe.', 0, 0, 'AVAILABLE', TRUE),
-('prop-03', 'prof-seller-01', 'Đất thổ cư Hòa Xuân gần sông Cẩm Lệ (100 m²)', 'ĐẤT THỔ CƯ', 'TOTAL', 2150000000.00, 'NEGOTIABLE', 5.0, 100.0, 'Đà Nẵng', 'Quận Cẩm Lệ', 'Phường Hòa Xuân', 'Đường Nguyễn Phước Lan', 'Đất vuông vắn gần bờ sông thoáng mát, an ninh tốt, đã hoàn tất thủ tục sang tên sổ đỏ.', 0, 0, 'SOLD', TRUE),
-('prop-04', 'prof-seller-01', 'Nhà cấp 4 có gác lửng giá rẻ đường Nguyễn Duy Trinh', 'ĐẤT + NHÀ', 'TOTAL', 2650000000.00, 'FIXED', 4.0, 60.0, 'Hồ Chí Minh', 'Thành phố Thủ Đức', 'Long Trường', 'Hẻm Nguyễn Duy Trinh', 'Phù hợp cho gia đình trẻ an cư lạc nghiệp, khu vực không ngập nước.', 2, 1, 'AVAILABLE', TRUE);
 
-INSERT INTO `property_images` (`id`, `property_id`, `image_url`, `is_thumbnail`) VALUES
-('img-01', 'prop-01', 'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?w=800', TRUE),
-('img-02', 'prop-01', 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=800', FALSE),
-('img-03', 'prop-02', 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=800', TRUE),
-('img-04', 'prop-03', 'https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800', TRUE),
-('img-05', 'prop-04', 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?w=800', TRUE);
 
 
 -- ====================================================================
@@ -329,12 +312,7 @@ CREATE TABLE IF NOT EXISTS `demand_saves` (
   INDEX `idx_dsave_account` (`account_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `demands` (`id`, `profile_id`, `title`, `description`, `min_price`, `max_price`, `desired_property_type`, `desired_city`, `desired_district`, `min_area`, `max_area`, `status`, `expires_at`) VALUES
-('demand-01', 'prof-buyer-01', 'Cần mua đất thổ cư tầm giá 3 - 3.5 tỷ tại Quận 9 cũ hoặc Thủ Đức', 'Yêu cầu đường hẻm xe hơi, sổ đỏ pháp lý rõ ràng, không dính quy hoạch lộ giới.', 3000000000.00, 3500000000.00, 'ĐẤT THỔ CƯ', 'Hồ Chí Minh', 'Thành phố Thủ Đức', 70.0, 100.0, 'ACTIVE', DATE_ADD(NOW(), INTERVAL 15 DAY)),
-('demand-02', 'prof-seller-01', 'Cần tìm mua đất thổ cư tại Đà Nẵng tài chính dưới 2 tỷ', 'Tìm lô đất diện tích từ 80 - 120m2, khu vực Hòa Xuân hoặc Cẩm Lệ, đường quy hoạch 5.5m trở lên, sổ đỏ chính chủ.', 1500000000.00, 2000000000.00, 'ĐẤT THỔ CƯ', 'Đà Nẵng', 'Cẩm Lệ', 80.0, 120.0, 'ACTIVE', DATE_ADD(NOW(), INTERVAL 20 DAY));
 
-INSERT INTO `demand_proposals` (`id`, `demand_id`, `seller_profile_id`, `property_id`, `note`, `status`) VALUES
-('prop-submit-01', 'demand-01', 'prof-seller-01', 'prop-02', 'Em có lô đất 85m2 hẻm 44 đường Làng Tăng Phú giá 3.2 tỷ đúng như yêu cầu của anh. Anh xem qua nhé!', 'PENDING');
 
 
 -- ====================================================================
@@ -380,8 +358,6 @@ CREATE TABLE `booking_notices` (
   INDEX `idx_bnotice_acc` (`account_id`, `is_read`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `appointments` (`id`, `property_id`, `buyer_profile_id`, `seller_profile_id`, `appointment_time`, `status`, `meeting_location`, `notes`) VALUES
-('app-01', 'prop-01', 'prof-buyer-01', 'prof-seller-01', DATE_ADD(NOW(), INTERVAL 2 DAY), 'CONFIRMED', 'Tại cổng căn nhà 128 Đỗ Xuân Hợp, Phước Long B', 'Khách muốn xem trực tiếp vị trí tầng 2 và sổ hồng gốc.');
 
 
 -- ====================================================================
@@ -433,15 +409,8 @@ CREATE TABLE `transactions` (
   INDEX `idx_tx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `wallets` (`id`, `account_id`, `balance`) VALUES
-('w-01', 'acc-seller-01', 500000.00),
-('w-02', 'acc-buyer-01', 1000000.00);
 
-INSERT INTO `vip_memberships` (`id`, `account_id`, `plan_code`, `started_at`, `expires_at`, `priority_until`) VALUES
-('vip-01', 'acc-seller-01', 'DIAMOND', NOW(), DATE_ADD(NOW(), INTERVAL 6 MONTH), DATE_ADD(NOW(), INTERVAL 60 DAY));
 
-INSERT INTO `transactions` (`id`, `account_id`, `amount`, `payment_method`, `status`, `transaction_reference`, `transaction_type`, `plan_code`, `description`, `completed_at`) VALUES
-('tx-01', 'acc-seller-01', 500000.00, 'WALLET', 'SUCCESS', 'PLAN-SEED-DIAMOND-01', 'VIP_UPGRADE', 'DIAMOND', 'Nâng cấp Gói Kim cương 6 tháng', NOW());
 
 
 -- ====================================================================
@@ -465,8 +434,183 @@ CREATE TABLE `notifications` (
   INDEX `idx_notif_acc_read` (`account_id`, `is_read`, `created_at` DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `notifications` (`id`, `account_id`, `title`, `message`, `notification_type`, `is_read`, `related_id`) VALUES
-('notif-01', 'acc-seller-01', 'Lịch hẹn xem nhà mới!', 'Khách hàng Lê Quan Cường đã đặt lịch hẹn xem căn nhà Đỗ Xuân Hợp.', 'BOOKING', FALSE, 'app-01'),
-('notif-02', 'acc-seller-01', 'Hồ sơ môi giới đã được duyệt!', 'Ban quản trị đã phê duyệt hồ sơ xác thực của bạn. Bạn đã có quyền đăng tin.', 'KYC', TRUE, 'verif-01');
 
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+
+-- CLEAN DEMO SEED (same as demo/demo-data.sql; local fresh-volume initialization only).
+-- LandVista CLEAN LOCAL DEMO. No payments, VIP, interactions or pending KYC. Run via guarded reset.
+SET NAMES utf8mb4;
+SET SESSION sql_mode = CONCAT_WS(',', @@SESSION.sql_mode, 'NO_BACKSLASH_ESCAPES');
+USE realestate_property;
+START TRANSACTION;
+SET @demo_hash = (SELECT password_hash FROM realestate_identity.accounts WHERE id='acc-admin-01');
+DELETE FROM realestate_booking.booking_notices;
+DELETE FROM realestate_booking.appointments;
+DELETE FROM realestate_demand.demand_saves;
+DELETE FROM realestate_demand.demand_proposals;
+DELETE FROM realestate_demand.demands;
+DELETE FROM realestate_profile.saved_properties;
+DELETE FROM realestate_profile.reviews;
+DELETE FROM realestate_profile.reports;
+DELETE FROM realestate_property.property_documents;
+DELETE FROM realestate_property.property_comments;
+DELETE FROM realestate_property.property_images;
+DELETE FROM realestate_property.properties;
+DELETE FROM realestate_notification.notifications;
+DELETE FROM realestate_payment.transactions;
+DELETE FROM realestate_payment.vip_memberships;
+DELETE FROM realestate_payment.wallets;
+DELETE FROM realestate_profile.seller_verifications;
+DELETE FROM realestate_identity.refresh_tokens;
+DELETE FROM realestate_identity.verification_tokens;
+UPDATE realestate_identity.accounts SET role='ADMIN', status='ACTIVE' WHERE id='acc-admin-01';
+UPDATE realestate_profile.profiles SET full_name='Quản Trị Viên Hệ Thống', avatar_url='pictures/profile/demo-admin.png', kyc_status='VERIFIED', account_tier='FREE', max_post_limit=999, post_duration_days=15, bio=NULL, date_of_birth=NULL WHERE id='prof-admin-01';
+UPDATE realestate_identity.accounts SET role='SELLER', status='ACTIVE' WHERE id='acc-seller-01';
+UPDATE realestate_profile.profiles SET full_name='Nguyễn Thị Minh Anh (Chủ đất Đà Nẵng)', avatar_url='pictures/profile/demo-minh-anh.png', kyc_status='VERIFIED', account_tier='FREE', max_post_limit=3, post_duration_days=15, bio=NULL, date_of_birth=NULL WHERE id='prof-seller-01';
+UPDATE realestate_identity.accounts SET role='BUYER', status='ACTIVE' WHERE id='acc-seller-02';
+UPDATE realestate_profile.profiles SET full_name='Trần Thị Bình', avatar_url='pictures/profile/demo-thi-binh.png', kyc_status='UNVERIFIED', account_tier='FREE', max_post_limit=3, post_duration_days=15, bio=NULL, date_of_birth=NULL WHERE id='prof-seller-02';
+UPDATE realestate_identity.accounts SET role='BUYER', status='ACTIVE' WHERE id='acc-buyer-01';
+UPDATE realestate_profile.profiles SET full_name='Lê Quan Cường (Nhà Đầu Tư)', avatar_url='pictures/profile/demo-quan-cuong.png', kyc_status='UNVERIFIED', account_tier='FREE', max_post_limit=3, post_duration_days=15, bio=NULL, date_of_birth=NULL WHERE id='prof-buyer-01';
+INSERT INTO realestate_identity.accounts (id,email,phone_number,password_hash,role,status) VALUES ('acc-seller-03','seller03@example.test','0908800103',@demo_hash,'SELLER','ACTIVE') ON DUPLICATE KEY UPDATE email=VALUES(email),phone_number=VALUES(phone_number),role=VALUES(role),status=VALUES(status),password_hash=VALUES(password_hash);
+INSERT INTO realestate_profile.profiles (id,account_id,full_name,email,phone_number,avatar_url,kyc_status,account_tier,max_post_limit,post_duration_days) VALUES ('prof-seller-03','acc-seller-03','Phạm Hoàng Nam','seller03@example.test','0908800103','pictures/demo/lv-seller-03.svg','VERIFIED','FREE',3,15) ON DUPLICATE KEY UPDATE full_name=VALUES(full_name),email=VALUES(email),phone_number=VALUES(phone_number),avatar_url=VALUES(avatar_url),kyc_status=VALUES(kyc_status),account_tier=VALUES(account_tier),max_post_limit=VALUES(max_post_limit),post_duration_days=VALUES(post_duration_days),bio=NULL,date_of_birth=NULL;
+INSERT INTO realestate_identity.accounts (id,email,phone_number,password_hash,role,status) VALUES ('acc-seller-04','seller04@example.test','0908800104',@demo_hash,'SELLER','ACTIVE') ON DUPLICATE KEY UPDATE email=VALUES(email),phone_number=VALUES(phone_number),role=VALUES(role),status=VALUES(status),password_hash=VALUES(password_hash);
+INSERT INTO realestate_profile.profiles (id,account_id,full_name,email,phone_number,avatar_url,kyc_status,account_tier,max_post_limit,post_duration_days) VALUES ('prof-seller-04','acc-seller-04','Vũ Ngọc Hà','seller04@example.test','0908800104','pictures/demo/lv-seller-04.svg','VERIFIED','FREE',3,15) ON DUPLICATE KEY UPDATE full_name=VALUES(full_name),email=VALUES(email),phone_number=VALUES(phone_number),avatar_url=VALUES(avatar_url),kyc_status=VALUES(kyc_status),account_tier=VALUES(account_tier),max_post_limit=VALUES(max_post_limit),post_duration_days=VALUES(post_duration_days),bio=NULL,date_of_birth=NULL;
+INSERT INTO realestate_identity.accounts (id,email,phone_number,password_hash,role,status) VALUES ('acc-seller-05','seller05@example.test','0908800105',@demo_hash,'SELLER','ACTIVE') ON DUPLICATE KEY UPDATE email=VALUES(email),phone_number=VALUES(phone_number),role=VALUES(role),status=VALUES(status),password_hash=VALUES(password_hash);
+INSERT INTO realestate_profile.profiles (id,account_id,full_name,email,phone_number,avatar_url,kyc_status,account_tier,max_post_limit,post_duration_days) VALUES ('prof-seller-05','acc-seller-05','Đỗ Minh Khôi','seller05@example.test','0908800105','pictures/demo/lv-seller-05.svg','VERIFIED','FREE',3,15) ON DUPLICATE KEY UPDATE full_name=VALUES(full_name),email=VALUES(email),phone_number=VALUES(phone_number),avatar_url=VALUES(avatar_url),kyc_status=VALUES(kyc_status),account_tier=VALUES(account_tier),max_post_limit=VALUES(max_post_limit),post_duration_days=VALUES(post_duration_days),bio=NULL,date_of_birth=NULL;
+INSERT INTO realestate_identity.accounts (id,email,phone_number,password_hash,role,status) VALUES ('acc-seller-06','seller06@example.test','0908800106',@demo_hash,'SELLER','ACTIVE') ON DUPLICATE KEY UPDATE email=VALUES(email),phone_number=VALUES(phone_number),role=VALUES(role),status=VALUES(status),password_hash=VALUES(password_hash);
+INSERT INTO realestate_profile.profiles (id,account_id,full_name,email,phone_number,avatar_url,kyc_status,account_tier,max_post_limit,post_duration_days) VALUES ('prof-seller-06','acc-seller-06','Lương Thu Trang','seller06@example.test','0908800106','pictures/demo/lv-seller-06.svg','VERIFIED','FREE',3,15) ON DUPLICATE KEY UPDATE full_name=VALUES(full_name),email=VALUES(email),phone_number=VALUES(phone_number),avatar_url=VALUES(avatar_url),kyc_status=VALUES(kyc_status),account_tier=VALUES(account_tier),max_post_limit=VALUES(max_post_limit),post_duration_days=VALUES(post_duration_days),bio=NULL,date_of_birth=NULL;
+INSERT INTO realestate_identity.accounts (id,email,phone_number,password_hash,role,status) VALUES ('acc-buyer-02','buyer02@example.test','0908800202',@demo_hash,'BUYER','ACTIVE') ON DUPLICATE KEY UPDATE email=VALUES(email),phone_number=VALUES(phone_number),role=VALUES(role),status=VALUES(status),password_hash=VALUES(password_hash);
+INSERT INTO realestate_profile.profiles (id,account_id,full_name,email,phone_number,avatar_url,kyc_status,account_tier,max_post_limit,post_duration_days) VALUES ('prof-buyer-02','acc-buyer-02','Trần Bảo Ngọc','buyer02@example.test','0908800202','pictures/demo/lv-buyer-02.svg','UNVERIFIED','FREE',3,15) ON DUPLICATE KEY UPDATE full_name=VALUES(full_name),email=VALUES(email),phone_number=VALUES(phone_number),avatar_url=VALUES(avatar_url),kyc_status=VALUES(kyc_status),account_tier=VALUES(account_tier),max_post_limit=VALUES(max_post_limit),post_duration_days=VALUES(post_duration_days),bio=NULL,date_of_birth=NULL;
+INSERT INTO realestate_identity.accounts (id,email,phone_number,password_hash,role,status) VALUES ('acc-buyer-03','buyer03@example.test','0908800203',@demo_hash,'BUYER','ACTIVE') ON DUPLICATE KEY UPDATE email=VALUES(email),phone_number=VALUES(phone_number),role=VALUES(role),status=VALUES(status),password_hash=VALUES(password_hash);
+INSERT INTO realestate_profile.profiles (id,account_id,full_name,email,phone_number,avatar_url,kyc_status,account_tier,max_post_limit,post_duration_days) VALUES ('prof-buyer-03','acc-buyer-03','Nguyễn Đức Huy','buyer03@example.test','0908800203','pictures/demo/lv-buyer-03.svg','UNVERIFIED','FREE',3,15) ON DUPLICATE KEY UPDATE full_name=VALUES(full_name),email=VALUES(email),phone_number=VALUES(phone_number),avatar_url=VALUES(avatar_url),kyc_status=VALUES(kyc_status),account_tier=VALUES(account_tier),max_post_limit=VALUES(max_post_limit),post_duration_days=VALUES(post_duration_days),bio=NULL,date_of_birth=NULL;
+INSERT INTO realestate_identity.accounts (id,email,phone_number,password_hash,role,status) VALUES ('acc-buyer-04','buyer04@example.test','0908800204',@demo_hash,'BUYER','ACTIVE') ON DUPLICATE KEY UPDATE email=VALUES(email),phone_number=VALUES(phone_number),role=VALUES(role),status=VALUES(status),password_hash=VALUES(password_hash);
+INSERT INTO realestate_profile.profiles (id,account_id,full_name,email,phone_number,avatar_url,kyc_status,account_tier,max_post_limit,post_duration_days) VALUES ('prof-buyer-04','acc-buyer-04','Phan Quỳnh Mai','buyer04@example.test','0908800204','pictures/demo/lv-buyer-04.svg','UNVERIFIED','FREE',3,15) ON DUPLICATE KEY UPDATE full_name=VALUES(full_name),email=VALUES(email),phone_number=VALUES(phone_number),avatar_url=VALUES(avatar_url),kyc_status=VALUES(kyc_status),account_tier=VALUES(account_tier),max_post_limit=VALUES(max_post_limit),post_duration_days=VALUES(post_duration_days),bio=NULL,date_of_birth=NULL;
+INSERT INTO realestate_identity.accounts (id,email,phone_number,password_hash,role,status) VALUES ('acc-buyer-05','buyer05@example.test','0908800205',@demo_hash,'BUYER','ACTIVE') ON DUPLICATE KEY UPDATE email=VALUES(email),phone_number=VALUES(phone_number),role=VALUES(role),status=VALUES(status),password_hash=VALUES(password_hash);
+INSERT INTO realestate_profile.profiles (id,account_id,full_name,email,phone_number,avatar_url,kyc_status,account_tier,max_post_limit,post_duration_days) VALUES ('prof-buyer-05','acc-buyer-05','Hồ Quốc An','buyer05@example.test','0908800205','pictures/demo/lv-buyer-05.svg','UNVERIFIED','FREE',3,15) ON DUPLICATE KEY UPDATE full_name=VALUES(full_name),email=VALUES(email),phone_number=VALUES(phone_number),avatar_url=VALUES(avatar_url),kyc_status=VALUES(kyc_status),account_tier=VALUES(account_tier),max_post_limit=VALUES(max_post_limit),post_duration_days=VALUES(post_duration_days),bio=NULL,date_of_birth=NULL;
+INSERT INTO realestate_identity.accounts (id,email,phone_number,password_hash,role,status) VALUES ('acc-applicant-02','applicant02@example.test','0908800302',@demo_hash,'BUYER','ACTIVE') ON DUPLICATE KEY UPDATE email=VALUES(email),phone_number=VALUES(phone_number),role=VALUES(role),status=VALUES(status),password_hash=VALUES(password_hash);
+INSERT INTO realestate_profile.profiles (id,account_id,full_name,email,phone_number,avatar_url,kyc_status,account_tier,max_post_limit,post_duration_days) VALUES ('prof-applicant-02','acc-applicant-02','Bùi Thanh Tâm','applicant02@example.test','0908800302','pictures/demo/lv-applicant-02.svg','UNVERIFIED','FREE',3,15) ON DUPLICATE KEY UPDATE full_name=VALUES(full_name),email=VALUES(email),phone_number=VALUES(phone_number),avatar_url=VALUES(avatar_url),kyc_status=VALUES(kyc_status),account_tier=VALUES(account_tier),max_post_limit=VALUES(max_post_limit),post_duration_days=VALUES(post_duration_days),bio=NULL,date_of_birth=NULL;
+INSERT INTO realestate_identity.accounts (id,email,phone_number,password_hash,role,status) VALUES ('acc-applicant-03','applicant03@example.test','0908800303',@demo_hash,'BUYER','ACTIVE') ON DUPLICATE KEY UPDATE email=VALUES(email),phone_number=VALUES(phone_number),role=VALUES(role),status=VALUES(status),password_hash=VALUES(password_hash);
+INSERT INTO realestate_profile.profiles (id,account_id,full_name,email,phone_number,avatar_url,kyc_status,account_tier,max_post_limit,post_duration_days) VALUES ('prof-applicant-03','acc-applicant-03','Lê Khánh Vy','applicant03@example.test','0908800303','pictures/demo/lv-applicant-03.svg','UNVERIFIED','FREE',3,15) ON DUPLICATE KEY UPDATE full_name=VALUES(full_name),email=VALUES(email),phone_number=VALUES(phone_number),avatar_url=VALUES(avatar_url),kyc_status=VALUES(kyc_status),account_tier=VALUES(account_tier),max_post_limit=VALUES(max_post_limit),post_duration_days=VALUES(post_duration_days),bio=NULL,date_of_birth=NULL;
+INSERT INTO realestate_profile.seller_verifications (`id`, `profile_id`, `id_card_front_url`, `id_card_back_url`, `id_card_number`, `selfie_url`, `status`, `admin_feedback`) VALUES
+('verif-01', 'prof-seller-01', 'pictures/demo/kyc-front.svg', 'pictures/demo/kyc-back.svg', '000000000001', 'pictures/demo/kyc-selfie.svg', 'APPROVED', 'Hồ sơ giả lập phục vụ demo.'),
+('lv-verif-seller-03', 'prof-seller-03', 'pictures/demo/kyc-front.svg', 'pictures/demo/kyc-back.svg', '000000000003', 'pictures/demo/kyc-selfie.svg', 'APPROVED', 'Hồ sơ giả lập phục vụ demo.'),
+('lv-verif-seller-04', 'prof-seller-04', 'pictures/demo/kyc-front.svg', 'pictures/demo/kyc-back.svg', '000000000004', 'pictures/demo/kyc-selfie.svg', 'APPROVED', 'Hồ sơ giả lập phục vụ demo.'),
+('lv-verif-seller-05', 'prof-seller-05', 'pictures/demo/kyc-front.svg', 'pictures/demo/kyc-back.svg', '000000000005', 'pictures/demo/kyc-selfie.svg', 'APPROVED', 'Hồ sơ giả lập phục vụ demo.'),
+('lv-verif-seller-06', 'prof-seller-06', 'pictures/demo/kyc-front.svg', 'pictures/demo/kyc-back.svg', '000000000006', 'pictures/demo/kyc-selfie.svg', 'APPROVED', 'Hồ sơ giả lập phục vụ demo.');
+INSERT INTO realestate_property.properties (`id`, `profile_id`, `title`, `property_type`, `pricing_method`, `price`, `price_type`, `frontage_width`, `area`, `city`, `district`, `ward`, `street`, `description`, `bedrooms`, `bathrooms`, `direction`, `legal_status`, `is_furnished`, `latitude`, `longitude`, `status`, `is_verified_by_admin`, `moderation_reason`, `priority_until`, `expires_at`, `created_at`) VALUES
+('lv-prop-01', 'prof-seller-01', 'Đất thổ cư đường Võ Chí Công, Hòa Xuân', 'ĐẤT THỔ CƯ', 'TOTAL', 3120000000, 'FIXED', 6, 120, 'Đà Nẵng', 'Quận Cẩm Lệ', 'Phường Hòa Xuân', 'Đường Võ Chí Công', 'Dữ liệu giả lập LandVista: đất thổ cư đường võ chí công, hòa xuân. Diện tích 120 m², mặt tiền quy ước 6 m, hướng Nam. Đất trống, phù hợp tham khảo nhu cầu xây nhà ở; chưa có công trình. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 0, 0, 'Nam', 'Sổ hồng riêng (demo)', FALSE, 16.0136, 108.2247, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 1 MINUTE)),
+('lv-prop-02', 'prof-seller-01', 'Đất nền ven sông khu Nam Hòa Xuân', 'ĐẤT THỔ CƯ', 'TOTAL', 2450000000, 'FIXED', 5, 100, 'Đà Nẵng', 'Quận Cẩm Lệ', 'Phường Hòa Xuân', 'Khu Nam Hòa Xuân', 'Dữ liệu giả lập LandVista: đất nền ven sông khu nam hòa xuân. Diện tích 100 m², mặt tiền quy ước 5 m, hướng Đông. Đất trống, phù hợp tham khảo nhu cầu xây nhà ở; chưa có công trình. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 0, 0, 'Đông', 'Sổ hồng riêng (demo)', FALSE, 16.0049, 108.2204, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 2 MINUTE)),
+('lv-prop-03', 'prof-seller-01', 'Biệt thự sân vườn gần biển Mỹ Khê', 'BIỆT THỰ', 'TOTAL', 11800000000, 'NEGOTIABLE', 12, 240, 'Đà Nẵng', 'Quận Sơn Trà', 'Phường Phước Mỹ', 'Khu vực Mỹ Khê', 'Dữ liệu giả lập LandVista: biệt thự sân vườn gần biển mỹ khê. Diện tích 240 m², mặt tiền quy ước 12 m, hướng Tây Nam. Phương án bố trí tham khảo gồm 4 phòng ngủ và 4 phòng tắm. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 4, 4, 'Tây Nam', 'Sổ hồng riêng (demo)', TRUE, 16.0624, 108.2431, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 3 MINUTE)),
+('lv-prop-04', 'prof-seller-01', 'Nhà phố 3 tầng khu An Hải Bắc', 'NHÀ PHỐ', 'TOTAL', 6450000000, 'FIXED', 6, 96, 'Đà Nẵng', 'Quận Sơn Trà', 'Phường An Hải Bắc', 'Khu vực An Hải Bắc', 'Dữ liệu giả lập LandVista: nhà phố 3 tầng khu an hải bắc. Diện tích 96 m², mặt tiền quy ước 6 m, hướng Đông Nam. Phương án bố trí tham khảo gồm 3 phòng ngủ và 3 phòng tắm. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 3, 3, 'Đông Nam', 'Sổ hồng riêng (demo)', TRUE, 16.0711, 108.2325, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 4 MINUTE)),
+('lv-prop-05', 'prof-seller-01', 'Lô đất gần khu dân cư Hòa Quý', 'ĐẤT THỔ CƯ', 'TOTAL', 3350000000, 'FIXED', 7.5, 150, 'Đà Nẵng', 'Quận Ngũ Hành Sơn', 'Phường Hòa Quý', 'Khu vực Hòa Quý', 'Dữ liệu giả lập LandVista: lô đất gần khu dân cư hòa quý. Diện tích 150 m², mặt tiền quy ước 7.5 m, hướng Nam. Đất trống, phù hợp tham khảo nhu cầu xây nhà ở; chưa có công trình. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 0, 0, 'Nam', 'Sổ hồng riêng (demo)', FALSE, 15.9943, 108.2394, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 5 MINUTE)),
+('lv-prop-06', 'prof-seller-03', 'Đất thổ cư Long Trường, Thủ Đức', 'ĐẤT THỔ CƯ', 'TOTAL', 3250000000, 'NEGOTIABLE', 5, 85, 'Hồ Chí Minh', 'Thành phố Thủ Đức', 'Phường Long Trường', 'Khu Nguyễn Duy Trinh', 'Dữ liệu giả lập LandVista: đất thổ cư long trường, thủ đức. Diện tích 85 m², mặt tiền quy ước 5 m, hướng Đông. Đất trống, phù hợp tham khảo nhu cầu xây nhà ở; chưa có công trình. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 0, 0, 'Đông', 'Sổ hồng riêng (demo)', FALSE, 10.8102, 106.8194, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 6 MINUTE)),
+('lv-prop-07', 'prof-seller-03', 'Nhà phố 2 tầng gần công viên Phước Long B', 'NHÀ PHỐ', 'TOTAL', 5300000000, 'FIXED', 4.5, 72, 'Hồ Chí Minh', 'Thành phố Thủ Đức', 'Phường Phước Long B', 'Khu Đỗ Xuân Hợp', 'Dữ liệu giả lập LandVista: nhà phố 2 tầng gần công viên phước long b. Diện tích 72 m², mặt tiền quy ước 4.5 m, hướng Tây Nam. Phương án bố trí tham khảo gồm 3 phòng ngủ và 2 phòng tắm. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 3, 2, 'Tây Nam', 'Sổ hồng riêng (demo)', TRUE, 10.8272, 106.7741, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 7 MINUTE)),
+('lv-prop-08', 'prof-seller-03', 'Căn hộ 2 phòng ngủ khu Thảo Điền', 'CHUNG CƯ', 'TOTAL', 4950000000, 'FIXED', 8, 78, 'Hồ Chí Minh', 'Thành phố Thủ Đức', 'Phường Thảo Điền', 'Khu vực Thảo Điền', 'Dữ liệu giả lập LandVista: căn hộ 2 phòng ngủ khu thảo điền. Diện tích 78 m², mặt tiền quy ước 8 m, hướng Đông Nam. Phương án bố trí tham khảo gồm 2 phòng ngủ và 2 phòng tắm. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 2, 2, 'Đông Nam', 'Sổ hồng riêng (demo)', TRUE, 10.8068, 106.7315, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 8 MINUTE)),
+('lv-prop-09', 'prof-seller-03', 'Biệt thự vườn khu Bình Trưng Đông', 'BIỆT THỰ', 'TOTAL', 15900000000, 'NEGOTIABLE', 10, 210, 'Hồ Chí Minh', 'Thành phố Thủ Đức', 'Phường Bình Trưng Đông', 'Khu vực Bình Trưng Đông', 'Dữ liệu giả lập LandVista: biệt thự vườn khu bình trưng đông. Diện tích 210 m², mặt tiền quy ước 10 m, hướng Nam. Phương án bố trí tham khảo gồm 4 phòng ngủ và 4 phòng tắm. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 4, 4, 'Nam', 'Sổ hồng riêng (demo)', TRUE, 10.7885, 106.7735, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 9 MINUTE)),
+('lv-prop-10', 'prof-seller-03', 'Đất thổ cư khu dân cư Trường Thạnh', 'ĐẤT THỔ CƯ', 'TOTAL', 2980000000, 'FIXED', 5, 95, 'Hồ Chí Minh', 'Thành phố Thủ Đức', 'Phường Trường Thạnh', 'Khu vực Trường Thạnh', 'Dữ liệu giả lập LandVista: đất thổ cư khu dân cư trường thạnh. Diện tích 95 m², mặt tiền quy ước 5 m, hướng Đông. Đất trống, phù hợp tham khảo nhu cầu xây nhà ở; chưa có công trình. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 0, 0, 'Đông', 'Sổ hồng riêng (demo)', FALSE, 10.8257, 106.8237, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 10 MINUTE)),
+('lv-prop-11', 'prof-seller-04', 'Nhà phố gần công viên Cầu Giấy', 'NHÀ PHỐ', 'TOTAL', 8900000000, 'FIXED', 4, 65, 'Hà Nội', 'Quận Cầu Giấy', 'Phường Dịch Vọng', 'Khu vực Dịch Vọng', 'Dữ liệu giả lập LandVista: nhà phố gần công viên cầu giấy. Diện tích 65 m², mặt tiền quy ước 4 m, hướng Tây Nam. Phương án bố trí tham khảo gồm 3 phòng ngủ và 3 phòng tắm. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 3, 3, 'Tây Nam', 'Sổ hồng riêng (demo)', TRUE, 21.0326, 105.7914, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 11 MINUTE)),
+('lv-prop-12', 'prof-seller-04', 'Căn hộ 3 phòng ngủ khu Mỹ Đình', 'CHUNG CƯ', 'TOTAL', 6200000000, 'NEGOTIABLE', 10, 102, 'Hà Nội', 'Quận Nam Từ Liêm', 'Phường Mỹ Đình 1', 'Khu vực Mỹ Đình', 'Dữ liệu giả lập LandVista: căn hộ 3 phòng ngủ khu mỹ đình. Diện tích 102 m², mặt tiền quy ước 10 m, hướng Đông Nam. Phương án bố trí tham khảo gồm 3 phòng ngủ và 2 phòng tắm. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 3, 2, 'Đông Nam', 'Sổ hồng riêng (demo)', TRUE, 21.0245, 105.7722, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 12 MINUTE)),
+('lv-prop-13', 'prof-seller-04', 'Đất thổ cư khu dân cư Gia Lâm', 'ĐẤT THỔ CƯ', 'TOTAL', 4050000000, 'FIXED', 5, 90, 'Hà Nội', 'Huyện Gia Lâm', 'Xã Đa Tốn', 'Khu vực Đa Tốn', 'Dữ liệu giả lập LandVista: đất thổ cư khu dân cư gia lâm. Diện tích 90 m², mặt tiền quy ước 5 m, hướng Nam. Đất trống, phù hợp tham khảo nhu cầu xây nhà ở; chưa có công trình. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 0, 0, 'Nam', 'Sổ hồng riêng (demo)', FALSE, 20.9903, 105.9457, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 13 MINUTE)),
+('lv-prop-14', 'prof-seller-04', 'Biệt thự sân vườn khu Tây Hồ', 'BIỆT THỰ', 'TOTAL', 24900000000, 'FIXED', 12.5, 250, 'Hà Nội', 'Quận Tây Hồ', 'Phường Nhật Tân', 'Khu vực Nhật Tân', 'Dữ liệu giả lập LandVista: biệt thự sân vườn khu tây hồ. Diện tích 250 m², mặt tiền quy ước 12.5 m, hướng Đông. Phương án bố trí tham khảo gồm 5 phòng ngủ và 5 phòng tắm. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 5, 5, 'Đông', 'Sổ hồng riêng (demo)', TRUE, 21.0752, 105.8175, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 14 MINUTE)),
+('lv-prop-15', 'prof-seller-04', 'Căn hộ 2 phòng ngủ khu Long Biên', 'CHUNG CƯ', 'TOTAL', 3650000000, 'NEGOTIABLE', 7.5, 75, 'Hà Nội', 'Quận Long Biên', 'Phường Việt Hưng', 'Khu vực Việt Hưng', 'Dữ liệu giả lập LandVista: căn hộ 2 phòng ngủ khu long biên. Diện tích 75 m², mặt tiền quy ước 7.5 m, hướng Tây Nam. Phương án bố trí tham khảo gồm 2 phòng ngủ và 2 phòng tắm. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 2, 2, 'Tây Nam', 'Sổ hồng riêng (demo)', TRUE, 21.0629, 105.9103, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 15 MINUTE)),
+('lv-prop-16', 'prof-seller-05', 'Đất thổ cư khu dân cư An Phú', 'ĐẤT THỔ CƯ', 'TOTAL', 1920000000, 'FIXED', 5, 100, 'Bình Dương', 'Thành phố Thuận An', 'Phường An Phú', 'Khu vực An Phú', 'Dữ liệu giả lập LandVista: đất thổ cư khu dân cư an phú. Diện tích 100 m², mặt tiền quy ước 5 m, hướng Đông Nam. Đất trống, phù hợp tham khảo nhu cầu xây nhà ở; chưa có công trình. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 0, 0, 'Đông Nam', 'Sổ hồng riêng (demo)', FALSE, 10.9512, 106.7373, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 16 MINUTE)),
+('lv-prop-17', 'prof-seller-05', 'Nhà phố 2 tầng khu Phú Lợi', 'NHÀ PHỐ', 'TOTAL', 3850000000, 'FIXED', 5, 90, 'Bình Dương', 'Thành phố Thủ Dầu Một', 'Phường Phú Lợi', 'Khu vực Phú Lợi', 'Dữ liệu giả lập LandVista: nhà phố 2 tầng khu phú lợi. Diện tích 90 m², mặt tiền quy ước 5 m, hướng Nam. Phương án bố trí tham khảo gồm 3 phòng ngủ và 2 phòng tắm. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 3, 2, 'Nam', 'Sổ hồng riêng (demo)', TRUE, 10.9819, 106.6762, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 17 MINUTE)),
+('lv-prop-18', 'prof-seller-05', 'Căn hộ 2 phòng ngủ khu Dĩ An', 'CHUNG CƯ', 'TOTAL', 2150000000, 'NEGOTIABLE', 8, 68, 'Bình Dương', 'Thành phố Dĩ An', 'Phường Đông Hòa', 'Khu vực Đông Hòa', 'Dữ liệu giả lập LandVista: căn hộ 2 phòng ngủ khu dĩ an. Diện tích 68 m², mặt tiền quy ước 8 m, hướng Đông. Phương án bố trí tham khảo gồm 2 phòng ngủ và 2 phòng tắm. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 2, 2, 'Đông', 'Sổ hồng riêng (demo)', TRUE, 10.8791, 106.7908, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 18 MINUTE)),
+('lv-prop-19', 'prof-seller-05', 'Đất nông nghiệp khu An Tây', 'ĐẤT NÔNG NGHIỆP', 'TOTAL', 1680000000, 'FIXED', 20, 600, 'Bình Dương', 'Thành phố Bến Cát', 'Phường An Tây', 'Khu vực An Tây', 'Dữ liệu giả lập LandVista: đất nông nghiệp khu an tây. Diện tích 600 m², mặt tiền quy ước 20 m, hướng Tây Nam. Đất sử dụng mục đích nông nghiệp; không giả định được chuyển sang đất ở. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 0, 0, 'Tây Nam', 'Giấy chứng nhận quyền sử dụng đất (demo)', FALSE, 11.1154, 106.5495, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 19 MINUTE)),
+('lv-prop-20', 'prof-seller-05', 'Đất thổ cư gần khu dân cư Tân Hiệp', 'ĐẤT THỔ CƯ', 'TOTAL', 2250000000, 'FIXED', 5, 125, 'Bình Dương', 'Thành phố Tân Uyên', 'Phường Tân Hiệp', 'Khu vực Tân Hiệp', 'Dữ liệu giả lập LandVista: đất thổ cư gần khu dân cư tân hiệp. Diện tích 125 m², mặt tiền quy ước 5 m, hướng Đông Nam. Đất trống, phù hợp tham khảo nhu cầu xây nhà ở; chưa có công trình. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 0, 0, 'Đông Nam', 'Sổ hồng riêng (demo)', FALSE, 11.0665, 106.7766, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 20 MINUTE)),
+('lv-prop-21', 'prof-seller-06', 'Biệt thự sân vườn khu Cẩm Thanh', 'BIỆT THỰ', 'TOTAL', 10900000000, 'NEGOTIABLE', 15, 300, 'Quảng Nam', 'Thành phố Hội An', 'Xã Cẩm Thanh', 'Khu vực Cẩm Thanh', 'Dữ liệu giả lập LandVista: biệt thự sân vườn khu cẩm thanh. Diện tích 300 m², mặt tiền quy ước 15 m, hướng Nam. Phương án bố trí tham khảo gồm 4 phòng ngủ và 4 phòng tắm. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 4, 4, 'Nam', 'Sổ hồng riêng (demo)', TRUE, 15.8794, 108.36, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 21 MINUTE)),
+('lv-prop-22', 'prof-seller-06', 'Đất thổ cư khu Điện Ngọc', 'ĐẤT THỔ CƯ', 'TOTAL', 2050000000, 'FIXED', 5.25, 105, 'Quảng Nam', 'Thị xã Điện Bàn', 'Phường Điện Ngọc', 'Khu vực Điện Ngọc', 'Dữ liệu giả lập LandVista: đất thổ cư khu điện ngọc. Diện tích 105 m², mặt tiền quy ước 5.25 m, hướng Đông. Đất trống, phù hợp tham khảo nhu cầu xây nhà ở; chưa có công trình. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 0, 0, 'Đông', 'Sổ hồng riêng (demo)', FALSE, 15.9576, 108.2542, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 22 MINUTE)),
+('lv-prop-23', 'prof-seller-06', 'Nhà vườn 2 tầng khu Cẩm Hà', 'NHÀ PHỐ', 'TOTAL', 5400000000, 'FIXED', 8, 160, 'Quảng Nam', 'Thành phố Hội An', 'Xã Cẩm Hà', 'Khu vực Cẩm Hà', 'Dữ liệu giả lập LandVista: nhà vườn 2 tầng khu cẩm hà. Diện tích 160 m², mặt tiền quy ước 8 m, hướng Tây Nam. Phương án bố trí tham khảo gồm 3 phòng ngủ và 2 phòng tắm. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 3, 2, 'Tây Nam', 'Sổ hồng riêng (demo)', TRUE, 15.9041, 108.3277, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 23 MINUTE)),
+('lv-prop-24', 'prof-seller-06', 'Đất nông nghiệp khu Duy Phước', 'ĐẤT NÔNG NGHIỆP', 'TOTAL', 1150000000, 'NEGOTIABLE', 20, 800, 'Quảng Nam', 'Huyện Duy Xuyên', 'Xã Duy Phước', 'Khu vực Duy Phước', 'Dữ liệu giả lập LandVista: đất nông nghiệp khu duy phước. Diện tích 800 m², mặt tiền quy ước 20 m, hướng Đông Nam. Đất sử dụng mục đích nông nghiệp; không giả định được chuyển sang đất ở. Giá, pháp lý, hình ảnh và tọa độ chỉ dùng minh họa chức năng, không phải tin rao thật. Tên địa bàn theo danh mục của ứng dụng.', 0, 0, 'Đông Nam', 'Giấy chứng nhận quyền sử dụng đất (demo)', FALSE, 15.8508, 108.2868, 'AVAILABLE', TRUE, NULL, NULL, DATE_ADD(NOW(), INTERVAL 15 DAY), DATE_SUB(NOW(), INTERVAL 24 MINUTE));
+INSERT INTO realestate_property.property_images (`id`, `property_id`, `image_url`, `is_thumbnail`) VALUES
+('lv-img-01-1', 'lv-prop-01', 'pictures/demo/lv-property-01-1.jpg', TRUE),
+('lv-img-01-2', 'lv-prop-01', 'pictures/demo/lv-property-01-2.jpg', FALSE),
+('lv-img-01-3', 'lv-prop-01', 'pictures/demo/lv-property-01-3.jpg', FALSE),
+('lv-img-02-1', 'lv-prop-02', 'pictures/demo/lv-property-02-1.jpg', TRUE),
+('lv-img-02-2', 'lv-prop-02', 'pictures/demo/lv-property-02-2.jpg', FALSE),
+('lv-img-02-3', 'lv-prop-02', 'pictures/demo/lv-property-02-3.jpg', FALSE),
+('lv-img-03-1', 'lv-prop-03', 'pictures/demo/lv-property-03-1.jpg', TRUE),
+('lv-img-03-2', 'lv-prop-03', 'pictures/demo/lv-property-03-2.jpg', FALSE),
+('lv-img-03-3', 'lv-prop-03', 'pictures/demo/lv-property-03-3.jpg', FALSE),
+('lv-img-04-1', 'lv-prop-04', 'pictures/demo/lv-property-04-1.jpg', TRUE),
+('lv-img-04-2', 'lv-prop-04', 'pictures/demo/lv-property-04-2.jpg', FALSE),
+('lv-img-04-3', 'lv-prop-04', 'pictures/demo/lv-property-04-3.jpg', FALSE),
+('lv-img-05-1', 'lv-prop-05', 'pictures/demo/lv-property-05-1.jpg', TRUE),
+('lv-img-05-2', 'lv-prop-05', 'pictures/demo/lv-property-05-2.jpg', FALSE),
+('lv-img-05-3', 'lv-prop-05', 'pictures/demo/lv-property-05-3.jpg', FALSE),
+('lv-img-06-1', 'lv-prop-06', 'pictures/demo/lv-property-06-1.jpg', TRUE),
+('lv-img-06-2', 'lv-prop-06', 'pictures/demo/lv-property-06-2.jpg', FALSE),
+('lv-img-06-3', 'lv-prop-06', 'pictures/demo/lv-property-06-3.jpg', FALSE),
+('lv-img-07-1', 'lv-prop-07', 'pictures/demo/lv-property-07-1.jpg', TRUE),
+('lv-img-07-2', 'lv-prop-07', 'pictures/demo/lv-property-07-2.jpg', FALSE),
+('lv-img-07-3', 'lv-prop-07', 'pictures/demo/lv-property-07-3.jpg', FALSE),
+('lv-img-08-1', 'lv-prop-08', 'pictures/demo/lv-property-08-1.jpg', TRUE),
+('lv-img-08-2', 'lv-prop-08', 'pictures/demo/lv-property-08-2.jpg', FALSE),
+('lv-img-08-3', 'lv-prop-08', 'pictures/demo/lv-property-08-3.jpg', FALSE),
+('lv-img-09-1', 'lv-prop-09', 'pictures/demo/lv-property-09-1.jpg', TRUE),
+('lv-img-09-2', 'lv-prop-09', 'pictures/demo/lv-property-09-2.jpg', FALSE),
+('lv-img-09-3', 'lv-prop-09', 'pictures/demo/lv-property-09-3.jpg', FALSE),
+('lv-img-10-1', 'lv-prop-10', 'pictures/demo/lv-property-10-1.jpg', TRUE),
+('lv-img-10-2', 'lv-prop-10', 'pictures/demo/lv-property-10-2.jpg', FALSE),
+('lv-img-10-3', 'lv-prop-10', 'pictures/demo/lv-property-10-3.jpg', FALSE),
+('lv-img-11-1', 'lv-prop-11', 'pictures/demo/lv-property-11-1.jpg', TRUE),
+('lv-img-11-2', 'lv-prop-11', 'pictures/demo/lv-property-11-2.jpg', FALSE),
+('lv-img-11-3', 'lv-prop-11', 'pictures/demo/lv-property-11-3.jpg', FALSE),
+('lv-img-12-1', 'lv-prop-12', 'pictures/demo/lv-property-12-1.jpg', TRUE),
+('lv-img-12-2', 'lv-prop-12', 'pictures/demo/lv-property-12-2.jpg', FALSE),
+('lv-img-12-3', 'lv-prop-12', 'pictures/demo/lv-property-12-3.jpg', FALSE),
+('lv-img-13-1', 'lv-prop-13', 'pictures/demo/lv-property-13-1.jpg', TRUE),
+('lv-img-13-2', 'lv-prop-13', 'pictures/demo/lv-property-13-2.jpg', FALSE),
+('lv-img-13-3', 'lv-prop-13', 'pictures/demo/lv-property-13-3.jpg', FALSE),
+('lv-img-14-1', 'lv-prop-14', 'pictures/demo/lv-property-14-1.jpg', TRUE),
+('lv-img-14-2', 'lv-prop-14', 'pictures/demo/lv-property-14-2.jpg', FALSE),
+('lv-img-14-3', 'lv-prop-14', 'pictures/demo/lv-property-14-3.jpg', FALSE),
+('lv-img-15-1', 'lv-prop-15', 'pictures/demo/lv-property-15-1.jpg', TRUE),
+('lv-img-15-2', 'lv-prop-15', 'pictures/demo/lv-property-15-2.jpg', FALSE),
+('lv-img-15-3', 'lv-prop-15', 'pictures/demo/lv-property-15-3.jpg', FALSE),
+('lv-img-16-1', 'lv-prop-16', 'pictures/demo/lv-property-16-1.jpg', TRUE),
+('lv-img-16-2', 'lv-prop-16', 'pictures/demo/lv-property-16-2.jpg', FALSE),
+('lv-img-16-3', 'lv-prop-16', 'pictures/demo/lv-property-16-3.jpg', FALSE),
+('lv-img-17-1', 'lv-prop-17', 'pictures/demo/lv-property-17-1.jpg', TRUE),
+('lv-img-17-2', 'lv-prop-17', 'pictures/demo/lv-property-17-2.jpg', FALSE),
+('lv-img-17-3', 'lv-prop-17', 'pictures/demo/lv-property-17-3.jpg', FALSE),
+('lv-img-18-1', 'lv-prop-18', 'pictures/demo/lv-property-18-1.jpg', TRUE),
+('lv-img-18-2', 'lv-prop-18', 'pictures/demo/lv-property-18-2.jpg', FALSE),
+('lv-img-18-3', 'lv-prop-18', 'pictures/demo/lv-property-18-3.jpg', FALSE),
+('lv-img-19-1', 'lv-prop-19', 'pictures/demo/lv-property-19-1.jpg', TRUE),
+('lv-img-19-2', 'lv-prop-19', 'pictures/demo/lv-property-19-2.jpg', FALSE),
+('lv-img-19-3', 'lv-prop-19', 'pictures/demo/lv-property-19-3.jpg', FALSE),
+('lv-img-20-1', 'lv-prop-20', 'pictures/demo/lv-property-20-1.jpg', TRUE),
+('lv-img-20-2', 'lv-prop-20', 'pictures/demo/lv-property-20-2.jpg', FALSE),
+('lv-img-20-3', 'lv-prop-20', 'pictures/demo/lv-property-20-3.jpg', FALSE),
+('lv-img-21-1', 'lv-prop-21', 'pictures/demo/lv-property-21-1.jpg', TRUE),
+('lv-img-21-2', 'lv-prop-21', 'pictures/demo/lv-property-21-2.jpg', FALSE),
+('lv-img-21-3', 'lv-prop-21', 'pictures/demo/lv-property-21-3.jpg', FALSE),
+('lv-img-22-1', 'lv-prop-22', 'pictures/demo/lv-property-22-1.jpg', TRUE),
+('lv-img-22-2', 'lv-prop-22', 'pictures/demo/lv-property-22-2.jpg', FALSE),
+('lv-img-22-3', 'lv-prop-22', 'pictures/demo/lv-property-22-3.jpg', FALSE),
+('lv-img-23-1', 'lv-prop-23', 'pictures/demo/lv-property-23-1.jpg', TRUE),
+('lv-img-23-2', 'lv-prop-23', 'pictures/demo/lv-property-23-2.jpg', FALSE),
+('lv-img-23-3', 'lv-prop-23', 'pictures/demo/lv-property-23-3.jpg', FALSE),
+('lv-img-24-1', 'lv-prop-24', 'pictures/demo/lv-property-24-1.jpg', TRUE),
+('lv-img-24-2', 'lv-prop-24', 'pictures/demo/lv-property-24-2.jpg', FALSE),
+('lv-img-24-3', 'lv-prop-24', 'pictures/demo/lv-property-24-3.jpg', FALSE);
+INSERT INTO realestate_payment.wallets (`id`, `account_id`, `balance`) VALUES
+('lv-wallet-01', 'acc-admin-01', 0),
+('lv-wallet-02', 'acc-seller-01', 0),
+('lv-wallet-03', 'acc-seller-02', 0),
+('lv-wallet-04', 'acc-buyer-01', 0),
+('lv-wallet-05', 'acc-seller-03', 0),
+('lv-wallet-06', 'acc-seller-04', 0),
+('lv-wallet-07', 'acc-seller-05', 0),
+('lv-wallet-08', 'acc-seller-06', 0),
+('lv-wallet-09', 'acc-buyer-02', 0),
+('lv-wallet-10', 'acc-buyer-03', 0),
+('lv-wallet-11', 'acc-buyer-04', 0),
+('lv-wallet-12', 'acc-buyer-05', 0),
+('lv-wallet-13', 'acc-applicant-02', 0),
+('lv-wallet-14', 'acc-applicant-03', 0);
+CREATE TEMPORARY TABLE lv_assert_counts (ok INT NOT NULL CHECK(ok=1));
+INSERT INTO lv_assert_counts SELECT IF((SELECT COUNT(*) FROM realestate_property.properties WHERE status='AVAILABLE' AND priority_until IS NULL)=24 AND (SELECT COUNT(*) FROM realestate_property.properties)=24 AND (SELECT COUNT(*) FROM realestate_property.property_images)=72 AND (SELECT COUNT(*) FROM realestate_identity.accounts)=14 AND (SELECT COUNT(*) FROM realestate_profile.profiles)=14 AND (SELECT COUNT(*) FROM realestate_profile.profiles p JOIN realestate_identity.accounts a ON p.account_id=a.id WHERE a.role='SELLER' AND p.kyc_status='VERIFIED')=5 AND (SELECT COUNT(*) FROM realestate_profile.seller_verifications WHERE status='APPROVED')=5 AND (SELECT COUNT(*) FROM realestate_profile.seller_verifications)=5 AND (SELECT COUNT(*) FROM realestate_payment.wallets)=14 AND (SELECT COUNT(*) FROM realestate_payment.wallets WHERE balance<>0)=0 AND (SELECT COUNT(*) FROM realestate_profile.profiles WHERE COALESCE(account_tier,'')<>'FREE')=0 AND (SELECT COUNT(*) FROM realestate_property.properties p LEFT JOIN realestate_profile.profiles x ON p.profile_id=x.id LEFT JOIN realestate_identity.accounts a ON x.account_id=a.id WHERE x.id IS NULL OR a.id IS NULL OR a.role<>'SELLER' OR x.kyc_status<>'VERIFIED')=0 AND (SELECT COUNT(*) FROM realestate_property.property_images i LEFT JOIN realestate_property.properties p ON i.property_id=p.id WHERE p.id IS NULL)=0 AND (SELECT COUNT(*) FROM realestate_booking.booking_notices)=0 AND (SELECT COUNT(*) FROM realestate_booking.appointments)=0 AND (SELECT COUNT(*) FROM realestate_demand.demand_saves)=0 AND (SELECT COUNT(*) FROM realestate_demand.demand_proposals)=0 AND (SELECT COUNT(*) FROM realestate_demand.demands)=0 AND (SELECT COUNT(*) FROM realestate_profile.saved_properties)=0 AND (SELECT COUNT(*) FROM realestate_profile.reviews)=0 AND (SELECT COUNT(*) FROM realestate_profile.reports)=0 AND (SELECT COUNT(*) FROM realestate_property.property_documents)=0 AND (SELECT COUNT(*) FROM realestate_property.property_comments)=0 AND (SELECT COUNT(*) FROM realestate_notification.notifications)=0 AND (SELECT COUNT(*) FROM realestate_payment.transactions)=0 AND (SELECT COUNT(*) FROM realestate_payment.vip_memberships)=0 AND (SELECT COUNT(*) FROM realestate_identity.refresh_tokens)=0 AND (SELECT COUNT(*) FROM realestate_identity.verification_tokens)=0,1,NULL);
+DROP TEMPORARY TABLE lv_assert_counts;
+COMMIT;

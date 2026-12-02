@@ -85,18 +85,18 @@ async function renderDemandWorkflowPanel() {
     btnEdit.textContent = 'Chỉnh sửa tiêu đề / mô tả';
     btnEdit.style.cssText = 'border:1px solid #cbd5e1;background:#fff;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600;';
     btnEdit.onclick = async () => {
-      const nextTitle = prompt('Tiêu đề mới:', currentDemand.title || '');
+      const nextTitle = await LVFeedback.input('Tiêu đề mới:', currentDemand.title || '');
       if (nextTitle === null) return;
-      const nextDesc = prompt('Mô tả nhu cầu mới:', currentDemand.description || '');
+      const nextDesc = await LVFeedback.input('Mô tả nhu cầu mới:', currentDemand.description || '');
       if (nextDesc === null) return;
       try {
         await workflowRequest('demand', `demands/${encodeURIComponent(currentDemand.id)}`, {
           method: 'PUT',
           body: JSON.stringify({ title: nextTitle.trim() || currentDemand.title, description: nextDesc.trim() })
         });
-        alert('Đã cập nhật bài tìm đất!');
+        LVFeedback.notify('Đã cập nhật bài tìm đất!', 'success');
         await loadDemandDetail();
-      } catch (err) { alert('Không cập nhật được: ' + err.message); }
+      } catch (err) { LVFeedback.notify('Không cập nhật được: ' + err.message, 'error'); }
     };
     actions.append(btnEdit);
 
@@ -106,12 +106,12 @@ async function renderDemandWorkflowPanel() {
       btnClose.textContent = 'Đóng bài tìm đất';
       btnClose.style.cssText = 'border:0;background:#ef4444;color:#fff;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600;';
       btnClose.onclick = async () => {
-        if (!confirm('Bạn chắc chắn muốn đóng bài tìm mua này?')) return;
+        if (!await LVFeedback.ask('Bạn chắc chắn muốn đóng bài tìm mua này?')) return;
         try {
           await workflowRequest('demand', `demands/${encodeURIComponent(currentDemand.id)}/close`, { method: 'PATCH' });
-          alert('Đã đóng bài tìm mua.');
+          LVFeedback.notify('Đã đóng bài tìm mua.', 'success');
           await loadDemandDetail();
-        } catch (err) { alert('Không thể đóng bài: ' + err.message); }
+        } catch (err) { LVFeedback.notify('Không thể đóng bài: ' + err.message, 'error'); }
       };
       actions.append(btnClose);
     }
@@ -170,7 +170,7 @@ async function renderDemandWorkflowPanel() {
               try {
                 await workflowRequest('demand', `demands/proposals/${encodeURIComponent(pr.id)}/status?status=${st}`, { method: 'PATCH' });
                 await loadDemandDetail();
-              } catch (err) { alert('Lỗi phản hồi đề xuất: ' + err.message); b.disabled = false; }
+              } catch (err) { LVFeedback.notify('Lỗi phản hồi đề xuất: ' + err.message, 'error'); b.disabled = false; }
             };
             row.append(b);
           }
@@ -217,7 +217,7 @@ async function renderDemandWorkflowPanel() {
       ev.preventDefault();
       const propertyId = select.value;
       const note = panel.querySelector('#lvProposalNote').value.trim();
-      if (!propertyId) { alert('Vui lòng chọn một bài đăng bất động sản đang mở bán.'); return; }
+      if (!propertyId) { LVFeedback.notify('Vui lòng chọn một bài đăng bất động sản đang mở bán.', 'warning'); return; }
       const btn = ev.target.querySelector('button[type="submit"]');
       if (btn) btn.disabled = true;
       try {
@@ -225,10 +225,10 @@ async function renderDemandWorkflowPanel() {
           method: 'POST',
           body: JSON.stringify({ propertyId, note })
         });
-        alert('Đã gửi đề xuất bất động sản thành công! Chủ bài đăng sẽ nhận được thông báo.');
+        LVFeedback.notify('Đã gửi đề xuất bất động sản thành công! Chủ bài đăng sẽ nhận được thông báo.', 'success');
         ev.target.reset();
       } catch (err) {
-        alert('Không thể gửi đề xuất: ' + err.message);
+        LVFeedback.notify('Không thể gửi đề xuất: ' + err.message, 'error');
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -249,4 +249,4 @@ async function loadSimilarDemands(d){
 function updateDemandSaveButton(){const button=document.getElementById('saveDemand');button.textContent=demandSaved?'♥ Đã lưu':'♡ Lưu tin';button.setAttribute('aria-pressed',String(demandSaved));}
 async function loadDemandSaveState(){if(!getAuthUser()||!currentDemand)return;try{const data=await workflowRequest('demand','demands/'+encodeURIComponent(currentDemand.id)+'/saved');demandSaved=data.saved===true;updateDemandSaveButton();}catch(error){/* The save action will show an actionable error if the session expired. */}}
 async function toggleDemandSave(){if(!currentDemand)return;if(!requireAuth(location.href))return;const button=document.getElementById('saveDemand');if(button.disabled)return;button.disabled=true;const message=document.getElementById('demandActionMessage');message.textContent='';try{const data=await workflowRequest('demand','demands/'+encodeURIComponent(currentDemand.id)+'/save',{method:demandSaved?'DELETE':'POST'});demandSaved=data.saved===true;updateDemandSaveButton();}catch(error){message.textContent='Không lưu được yêu cầu. Vui lòng đăng nhập lại hoặc thử lại.';}finally{button.disabled=false;}}
-async function shareDemand(){const url=new URL(location.href);url.search=new URLSearchParams({id:currentDemand?.id||''}).toString();try{await navigator.clipboard.writeText(url.href);setDemandText('#demandActionMessage','Đã sao chép liên kết.');}catch(error){prompt('Sao chép liên kết bài đăng:',url.href);}}
+async function shareDemand(){const url=new URL(location.href);url.search=new URLSearchParams({id:currentDemand?.id||''}).toString();try{await navigator.clipboard.writeText(url.href);setDemandText('#demandActionMessage','Đã sao chép liên kết.');}catch(error){LVFeedback.share('Sao chép liên kết bài đăng:',url.href);}}

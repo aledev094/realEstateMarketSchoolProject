@@ -30,6 +30,10 @@
     .qr-preview-box { text-align:center; padding:14px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:12px; margin:14px 0; }
     .qr-preview-box img { max-width:220px; width:100%; border-radius:8px; background:#fff; padding:6px; border:1px solid #e2e8f0; }
   </style>
+  <link rel="stylesheet" href="css/lv-feedback.css?v=20261130-lvfeedback-1">
+  <script src="js/lv-feedback.js?v=20261130-lvfeedback-1"></script>
+  <link rel="stylesheet" href="css/lv-payment-states.css?v=2">
+  <link rel="stylesheet" href="css/lv-assistant.css?v=2">
 </head>
 <body class="upgrade-body">
   <header class="upgrade-header">
@@ -164,11 +168,12 @@
       <p id="topupRefCode" style="margin:8px 0 0;font-size:12px;color:#334155;font-weight:700;"></p>
     </div>
     <p id="topupError" style="color:#dc2626;font-size:12px;min-height:16px;"></p>
-    <button type="button" id="btnConfirmTopupDemo" class="btn-topup-primary" style="width:100%;">Xác nhận đã chuyển khoản (Demo)</button>
+    <span id="btnConfirmTopupDemo" hidden></span>
   </dialog>
 
-  <script src="js/config.js"></script>
-  <script src="js/auth.js?v=20261111-demand-8"></script>
-  <script src="js/upgrade-account.js?v=20261129-wallet-1"></script>
+  <script src="js/config.js?v=20261202-v2"></script>
+  <script src="js/auth.js?v=20261203-final-polish"></script>
+  <script src="js/upgrade-account.js?v=20261202-v2"></script>
+  <script src="js/lv-assistant.js?v=2"></script>
 </body>
 </html>

@@ -17,6 +17,7 @@ class RegistrationWorkflowTests {
   when(accounts.save(any())).thenAnswer(call->{Account a=call.getArgument(0);a.setId("new-account");return a;});
   when(refresh.save(any())).thenAnswer(call->call.getArgument(0));when(jwt.generateToken(any(),any(),any(),any())).thenReturn("signed-token");
   var service=new AuthService(accounts,encoder,jwt,refresh,tokens,email,profiles);
+  org.springframework.test.util.ReflectionTestUtils.setField(service,"requireEmailVerification",false);
   var request=new RegisterRequest();request.setEmail("new@example.com");request.setPhoneNumber("0901234567");request.setPassword("password");request.setFullName("New Member");request.setRole("ADMIN");
   assertEquals("signed-token",service.register(request).getToken());
   verify(accounts).save(argThat(a->"BUYER".equals(a.getRole()) && "hashed".equals(a.getPasswordHash())));

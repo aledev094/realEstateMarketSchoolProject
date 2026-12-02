@@ -91,6 +91,9 @@ public class AuthService {
         String content = "Chào mừng bạn đến với sàn giao dịch Bất động sản!\nMã kích hoạt tài khoản của bạn là: " + tokenCode;
         if (requireEmailVerification) emailService.sendEmail(account.getEmail(), "Kích hoạt tài khoản", content);
 
+        if (requireEmailVerification) {
+            return AuthResponse.builder().message("Đăng ký thành công! Vui lòng kiểm tra email để kích hoạt tài khoản trước khi đăng nhập.").build();
+        }
         // Sinh token ngay sau khi đăng ký thành công
         String token = jwtService.generateToken(savedAccount.getPhoneNumber(),savedAccount.getEmail(), savedAccount.getRole(), savedAccount.getId());
         RefreshToken refreshToken = createRefreshToken(savedAccount); // Sinh Refresh Token
@@ -176,9 +179,9 @@ public class AuthService {
                 .map(token -> accountRepository.findById(token.getAccountId())
                         .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản!")))
                 .map(account -> {
-                    if ("LOCKED".equalsIgnoreCase(account.getStatus())) {
+                    if (!"ACTIVE".equalsIgnoreCase(account.getStatus())) {
                         refreshTokenRepository.deleteByAccountId(account.getId());
-                        throw new RuntimeException("Tài khoản của bạn đã bị khóa!");
+                        throw new RuntimeException("Tài khoản chưa kích hoạt hoặc đã bị khóa!");
                     }
                     // Cấp lại Access Token mới
                     String newToken = jwtService.generateToken(account.getPhoneNumber(), account.getEmail(), account.getRole(), account.getId());
@@ -280,7 +283,8 @@ public class AuthService {
         Account account = accountRepository.findById(token.getAccountId())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản!"));
 
-        // Mở khóa tài khoản
+        if ("LOCKED".equals(account.getStatus())) throw new IllegalStateException("Tài khoản đã bị khóa; liên hệ quản trị viên.");
+        // Kích hoạt tài khoản chưa xác minh; không mở khóa tài khoản quản trị đã khóa.
         account.setStatus("ACTIVE");
         accountRepository.save(account);
 

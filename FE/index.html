@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LandVista - Next-Gen Real Estate Marketplace</title>
+  <title>LandVista - Sàn giao dịch bất động sản</title>
   
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="pictures/logo/logo.svg">
@@ -16,6 +16,9 @@
   <link rel="stylesheet" href="css/modals.css?v=20261111-shared">
   <link rel="stylesheet" href="css/header.css?v=20261111-demand-8c">
   <link rel="stylesheet" href="css/home.css?v=20261111-home">
+  <link rel="stylesheet" href="css/lv-feedback.css?v=20261130-lvfeedback-1">
+  <script src="js/lv-feedback.js?v=20261130-lvfeedback-1"></script>
+  <link rel="stylesheet" href="css/lv-assistant.css?v=2">
 </head>
 <body class="home-page">
 
@@ -67,8 +70,8 @@
   <section class="hero-section">
     <div class="hero-overlay"></div>
     <div class="hero-content">
-      <h1 class="hero-title">Find Your Perfect Property</h1>
-      <p class="hero-subtitle">Discover hand-picked premium listings, gorgeous single-family homes, and modern city apartments curated by experts who care.</p>
+      <h1 class="hero-title">Tìm bất động sản phù hợp với bạn</h1>
+      <p class="hero-subtitle">Khám phá các tin đăng bất động sản, tìm kiếm theo khu vực, loại hình và ngân sách của bạn.</p>
 
       <!-- SEARCH WIDGET -->
       <form id="searchPropertiesForm" class="search-widget">
@@ -79,7 +82,7 @@
               <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
               <circle cx="12" cy="10" r="3"></circle>
             </svg>
-            Location
+            Vị trí
           </span>
           <div class="field-value">
             <input type="text" id="searchLocation" value="" placeholder="VD: Đà Nẵng, TP. Hồ Chí Minh...">
@@ -120,7 +123,7 @@
               <line x1="12" y1="1" x2="12" y2="23"></line>
               <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
             </svg>
-            Price Range
+            Khoảng giá
           </span>
           <div class="field-value">
             <select id="searchPrice">
@@ -136,15 +139,15 @@
 
         <!-- Submit Button -->
         <button type="submit" class="btn-search-submit">
-          Search Properties
+          Tìm bất động sản
         </button>
       </form>
 
       <!-- SOCIAL PROOF -->
       <div class="social-proof-bar">
         <span class="social-stat">Bất động sản niêm yết: <strong id="statActiveListings">Đang cập nhật...</strong></span>
-        <span class="social-stat">Môi giới uy tín: <strong id="statTrustedAgents">Đang cập nhật...</strong></span>
-        <span class="social-stat">Giao dịch an toàn: <strong id="statHappyHomeowners">100%</strong></span>
+        <span class="social-stat">Hồ sơ đã xác minh: <strong id="statTrustedAgents">Đang cập nhật...</strong></span>
+        <span class="social-stat">Hỗ trợ <strong>đặt lịch xem nhà</strong></span>
       </div>
     </div>
   </section>
@@ -153,12 +156,12 @@
   <section class="cta-section">
     <div class="cta-card">
       <div class="cta-image-side">
-        <img src="pictures/banners/cta-banner.png" alt="Ready to Sell Your Property?" loading="lazy">
+        <img src="pictures/banners/cta-banner.png" alt="Đăng bán bất động sản" loading="lazy">
       </div>
       <div class="cta-content-side">
-        <h2>Ready to Sell Your Property?</h2>
-        <p>List with LandVista and put your property in front of thousands of active premium buyers. Benefit from expert consultation, robust market visibility, and a painless transaction process.</p>
-        <button type="button" class="btn-cta" onclick="document.getElementById('btnRegisterSeller').click()">List Your Property</button>
+        <h2>Bạn muốn đăng bán bất động sản?</h2>
+        <p>Đăng tin trên LandVista để giới thiệu bất động sản, cung cấp vị trí và kết nối với người mua quan tâm.</p>
+        <button type="button" class="btn-cta" onclick="document.getElementById('btnRegisterSeller').click()">Đăng tin bất động sản</button>
       </div>
     </div>
   </section>
@@ -168,8 +171,8 @@
     <div class="section-container">
       <div class="section-header">
         <div class="section-title-box">
-          <h2>Featured Properties</h2>
-          <p>Explore our curated roster of hand-selected real estate projects, boasting award-winning design and breathtaking views.</p>
+          <h2>Bất động sản và nhu cầu nổi bật</h2>
+          <p>Khám phá tin bán và yêu cầu tìm mua đang được công khai trên hệ thống.</p>
         </div>
         <!-- Dropdown chọn phân loại bài đăng (Chuẩn ảnh Figma) -->
         <div class="filter-dropdown-wrapper">
@@ -290,11 +293,12 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="js/config.js"></script>
-<script src="js/api.js"></script>
-  <script src="js/auth.js?v=20261111-demand-8"></script>
+  <script src="js/config.js?v=20261202-v2"></script>
+<script src="js/api.js?v=20261202-v2"></script>
+  <script src="js/auth.js?v=20261203-final-polish"></script>
   <script src="js/main.js?v=20261127-pagination-1"></script>
-  <script src="js/modals.js?v=20261127-booking-sync-1"></script>
-<script src="js/account-notifications.js?v=20261127-booking-sync-1"></script>
+  <script src="js/modals.js?v=20261203-final-polish"></script>
+<script src="js/account-notifications.js?v=20261202-v2"></script>
+  <script src="js/lv-assistant.js?v=2"></script>
 </body>
 </html>

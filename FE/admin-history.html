@@ -16,6 +16,8 @@
   <!-- CSS Files -->
   <link rel="stylesheet" href="css/admin.css?v=20261111-dark">
   <link rel="stylesheet" href="css/modals.css">
+  <link rel="stylesheet" href="css/lv-feedback.css?v=20261130-lvfeedback-1">
+  <script src="js/lv-feedback.js?v=20261130-lvfeedback-1"></script>
 </head>
 <body class="admin-body">
 
@@ -39,12 +41,12 @@
           <a href="admin.html#usersSection" class="admin-nav-item">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
             <span>Người dùng</span>
-            <span class="nav-counter">1.284</span>
+            <!-- Count shown on the live admin dashboard. -->
           </a>
           <a href="admin.html#kycSection" class="admin-nav-item">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>
             <span>Cấp quyền người bán</span>
-            <span class="nav-counter highlight">3</span>
+            <!-- Pending count shown on the live admin dashboard. -->
           </a>
           <a href="admin-history.html" class="admin-nav-item active">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
@@ -88,7 +90,7 @@
           
           <!-- Admin account: opens the shared logout confirmation -->
           <button type="button" class="header-user-btn admin-account-btn" id="btnAdminUserMenu" onclick="openLogoutModal()" title="Đổi tài khoản hoặc đăng xuất" aria-label="Mở xác nhận đăng xuất" aria-haspopup="dialog" aria-controls="modalLogout">
-            <span class="admin-avatar-initials" aria-hidden="true">QT</span>
+            <img class="admin-avatar-initials header-user-avatar" src="pictures/profile/default-avatar.png" alt="Ảnh đại diện" width="36" height="36" style="object-fit:cover;flex-shrink:0">
             <span class="admin-user-text">
               <span class="admin-user-name">Quản trị viên</span>
               <span class="admin-user-email"></span>
@@ -183,10 +185,10 @@
   </div>
 
   <div id="modalContainer"></div>
-  <script src="js/config.js"></script>
-<script src="js/auth.js?v=20261111-demand-8"></script>
-  <script src="js/modals.js?v=20261127-booking-sync-1"></script>
-<script src="js/account-notifications.js?v=20261127-booking-sync-1"></script>
-  <script src="js/admin-accounts.js?v=20261111-accounts"></script>
+  <script src="js/config.js?v=20261202-v2"></script>
+<script src="js/auth.js?v=20261203-final-polish"></script>
+  <script src="js/modals.js?v=20261203-final-polish"></script>
+<script src="js/account-notifications.js?v=20261202-v2"></script>
+  <script src="js/admin-accounts.js?v=20261202-v2"></script>
 </body>
 </html>

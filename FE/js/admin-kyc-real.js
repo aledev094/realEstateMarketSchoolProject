@@ -15,7 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
       request = await workflowRequest('profile', 'verifications/' + encodeURIComponent(id));
       const profile = await workflowRequest('profile', 'profiles/' + encodeURIComponent(request.profileId));
 
-      const breadcrumbCurrent = document.querySelector('.breadcrumb-current, .topbar-breadcrumb .current');
+      const breadcrumbCurrent = document.querySelector('.admin-breadcrumbs .current, .breadcrumb-current, .topbar-breadcrumb .current');
       if (breadcrumbCurrent) breadcrumbCurrent.textContent = 'Chi tiết hồ sơ ' + request.id;
 
       root.innerHTML = `
@@ -96,9 +96,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function review(status) {
     if (busy || request?.status !== 'PENDING') return;
-    const feedback = status === 'REJECTED' ? prompt('Nhập lý do từ chối hồ sơ:') : '';
+    const reviewedId=request.id,tokenBefore=localStorage.getItem('landvista_token');
+    const feedback = status === 'REJECTED' ? await LVFeedback.input('Nhập lý do từ chối hồ sơ:') : '';
     if (status === 'REJECTED' && !feedback?.trim()) return;
-    if (status === 'APPROVED' && !confirm('Chấp thuận hồ sơ và cấp quyền người bán cho tài khoản này?')) return;
+    if (status === 'APPROVED' && !await LVFeedback.ask('Chấp thuận hồ sơ và cấp quyền người bán cho tài khoản này?')) return;
+    if(busy||request?.id!==reviewedId||request.status!=='PENDING'||localStorage.getItem('landvista_token')!==tokenBefore)return;
     busy = true;
     root.querySelectorAll('#realKycActions button').forEach(b => b.disabled = true);
     try {

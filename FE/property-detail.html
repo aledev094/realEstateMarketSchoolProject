@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Đất nền 150 m² tại Hòa Xuân, Đà Nẵng - LandVista</title>
+  <title>Chi tiết bất động sản - LandVista</title>
   
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="pictures/logo/logo.svg">
@@ -13,6 +13,11 @@
   <link rel="stylesheet" href="css/modals.css?v=20261111-shared">
   <link rel="stylesheet" href="css/header.css?v=20261111-demand-8c">
 <link rel="stylesheet" href="css/booking-modal.css?v=20261127-shared-booking-1">
+  <link rel="stylesheet" href="css/lv-feedback.css?v=20261130-lvfeedback-1">
+  <script src="js/lv-feedback.js?v=20261130-lvfeedback-1"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="css/lv-maps.css?v=2">
+  <link rel="stylesheet" href="css/lv-assistant.css?v=2">
 </head>
 <body>
 
@@ -88,11 +93,11 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
               Chính chủ
             </span>
-            <span class="property-code">Mã tin: LV-02486</span>
+            <span class="property-code"></span>
           </div>
 
           <!-- Main Title -->
-          <h1 class="property-main-title">Đất nền 150 m² tại Hòa Xuân, Đà Nẵng</h1>
+          <h1 class="property-main-title">Đang tải thông tin...</h1>
 
           <!-- Location -->
           <div class="property-location-line">
@@ -137,7 +142,7 @@
               <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
               <circle cx="12" cy="13" r="4"/>
             </svg>
-            <span>Ảnh thực tế</span>
+            <span>Hình ảnh bất động sản</span>
           </div>
         </div>
 
@@ -168,7 +173,7 @@
           <div class="tab-link" data-target="sectionDocuments">Giấy tờ đính kèm</div>
           <div class="tab-link" data-target="sectionLocation">Vị trí</div>
         </div>
-        <span class="updated-time-tag">Cập nhật 02/10/2026</span>
+        <span class="updated-time-tag"></span>
       </div>
 
     </div>
@@ -193,7 +198,7 @@
                   </svg>
                 </div>
                 <span class="metric-label">Diện tích</span>
-                <span class="metric-value">150 m²</span>
+                <span class="metric-value">—</span>
               </div>
 
               <div class="metric-card">
@@ -205,7 +210,7 @@
                   </svg>
                 </div>
                 <span class="metric-label">Loại đất</span>
-                <span class="metric-value">Đất ở</span>
+                <span class="metric-value">—</span>
               </div>
 
               <div class="metric-card">
@@ -217,7 +222,7 @@
                   </svg>
                 </div>
                 <span class="metric-label">Mặt tiền</span>
-                <span class="metric-value">10 m</span>
+                <span class="metric-value">—</span>
               </div>
 
               <div class="metric-card">
@@ -228,7 +233,7 @@
                   </svg>
                 </div>
                 <span class="metric-label">Hướng</span>
-                <span class="metric-value">Đông Nam</span>
+                <span class="metric-value">—</span>
               </div>
             </div>
 
@@ -238,27 +243,27 @@
               <tbody>
                 <tr>
                   <td class="label">Loại đất</td>
-                  <td class="val">Đất ở đô thị</td>
+                  <td class="val">—</td>
                   <td class="label">Pháp lý</td>
-                  <td class="val">Sổ đỏ riêng</td>
+                  <td class="val">—</td>
                 </tr>
                 <tr>
                   <td class="label">Mặt tiền × chiều sâu</td>
-                  <td class="val">10 m × 15 m</td>
+                  <td class="val">—</td>
                   <td class="label">Hướng đất</td>
-                  <td class="val">Đông Nam</td>
+                  <td class="val">—</td>
                 </tr>
                 <tr>
                   <td class="label">Đường trước đất</td>
-                  <td class="val">7,5 m · vỉa hè 3 m</td>
+                  <td class="val">—</td>
                   <td class="label">Thời hạn sử dụng</td>
-                  <td class="val">Lâu dài</td>
+                  <td class="val">—</td>
                 </tr>
                 <tr>
                   <td class="label">Số thửa / tờ bản đồ</td>
-                  <td class="val">128 / 45</td>
+                  <td class="val">—</td>
                   <td class="label">Hiện trạng</td>
-                  <td class="val">Đất trống, bằng phẳng</td>
+                  <td class="val">—</td>
                 </tr>
               </tbody>
             </table>
@@ -268,15 +273,11 @@
           <section id="sectionDescription" class="content-card">
             <h2 class="content-card-title">Mô tả & điều kiện giao dịch</h2>
             
-            <p class="description-text">
-              Lô đất vuông vức tại khu dân cư Hòa Xuân, mặt tiền đường Nguyễn Phước Lan. Khu vực đã có hạ tầng điện, nước và hệ thống thoát nước; dân cư hiện hữu, thuận tiện xây nhà ở hoặc đầu tư dài hạn.
-            </p>
-            <p class="description-text">
-              Cách chợ Hòa Xuân khoảng 1,2 km, gần trường học và công viên. Đường rộng, ô tô tiếp cận trực tiếp; không có công trình trên đất.
-            </p>
+            <p class="description-text"></p>
+            <p class="description-text"></p>
 
             <!-- Seller Conditions List -->
-            <div class="seller-conditions-box">
+            <div class="seller-conditions-box" style="display:none">
               <h3 class="conditions-title">Điều kiện khác từ người bán</h3>
               <div class="conditions-list">
                 <div class="condition-item">
@@ -312,75 +313,10 @@
 
           <!-- SECTION 4: VỊ TRÍ & KHU VỰC XUNG QUANH -->
           <section id="sectionLocation" class="content-card">
-            <div class="content-card-title">
-              <span>Vị trí & khu vực xung quanh</span>
-              <a href="https://maps.google.com" target="_blank" class="btn-view-profile-link">
-                <span>Mở bản đồ</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              </a>
-            </div>
-
-            <!-- Stylized Map Widget (Chuẩn Figma) -->
-            <div class="map-visual-box">
-              <div class="map-grid-overlay"></div>
-              <div class="map-road-main">Đường Nguyễn Phước Lan (Trục chính 30m)</div>
-              
-              <!-- Plot highlighted box -->
-              <div class="map-plot-marker">Lô 128</div>
-              
-              <!-- Location Pin Pill -->
-              <div class="map-pin-pill">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                <span>Mảnh đất 150 m²</span>
-              </div>
-
-              <!-- Map Zoom Tools -->
-              <div class="map-zoom-tools">
-                <button type="button" class="map-zoom-btn" title="Phóng to">+</button>
-                <button type="button" class="map-zoom-btn" title="Thu nhỏ">−</button>
-              </div>
-            </div>
-
-            <!-- Nearby Amenities -->
-            <h3 style="font-size: 15px; font-weight: 700; margin-bottom: 12px; color: var(--text-main);">Tiện ích lân cận</h3>
-            <div class="nearby-amenities-grid">
-              <div class="amenity-card">
-                <div class="amenity-icon">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-                  </svg>
-                </div>
-                <div>
-                  <div class="amenity-name">Chợ Hòa Xuân</div>
-                  <div class="amenity-distance">1,2 km</div>
-                </div>
-              </div>
-
-              <div class="amenity-card">
-                <div class="amenity-icon">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
-                    <path d="M6 12v5c3 3 9 3 12 0v-5"/>
-                  </svg>
-                </div>
-                <div>
-                  <div class="amenity-name">Trường học</div>
-                  <div class="amenity-distance">800 m</div>
-                </div>
-              </div>
-
-              <div class="amenity-card">
-                <div class="amenity-icon">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 10v10M12 10l4-4M12 10l-4-4M4 18h16"/>
-                  </svg>
-                </div>
-                <div>
-                  <div class="amenity-name">Công viên</div>
-                  <div class="amenity-distance">500 m</div>
-                </div>
-              </div>
-            </div>
+            <div class="content-card-title"><span>Vị trí bất động sản</span></div>
+            <div id="lvPropertyMap" class="lv-map" aria-label="Bản đồ vị trí"></div>
+            <p id="lvPropertyMapStatus" class="lv-map-note">Đang tải vị trí…</p>
+            <div class="lv-map-actions"><a id="lvGoogleMap" hidden target="_blank" rel="noopener noreferrer">Mở Google Maps</a><a id="lvGoogleDirections" hidden target="_blank" rel="noopener noreferrer">Chỉ đường</a></div>
           </section>
 
           <!-- SECTION 4: BẤT ĐỘNG SẢN TƯƠNG TỰ -->
@@ -551,9 +487,9 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="js/config.js"></script>
-<script src="js/api.js?v=20261111-upload"></script>
-  <script src="js/auth.js?v=20261111-demand-8"></script>
+  <script src="js/config.js?v=20261202-v2"></script>
+<script src="js/api.js?v=20261202-v2"></script>
+  <script src="js/auth.js?v=20261203-final-polish"></script>
   <dialog id="propertyMediaDialog" class="property-media-dialog" aria-labelledby="mediaDialogTitle">
     <div class="media-dialog-header">
       <h2 id="mediaDialogTitle">Ảnh bất động sản</h2>
@@ -569,9 +505,12 @@
   <script src="js/property-media.js?v=20261111-upload"></script>
   <script src="js/property-edit-access.js?v=20261127-owner-1"></script>
   <script src="js/booking-modal.js?v=20261127-booking-sync-1"></script>
-  <script src="js/property-detail.js?v=20261127-shared-booking-1"></script>
+  <script src="js/property-detail.js?v=20261203-release-check"></script>
   <div id="modalContainer"></div>
-  <script src="js/modals.js?v=20261127-booking-sync-1"></script>
-<script src="js/account-notifications.js?v=20261127-booking-sync-1"></script>
+  <script src="js/modals.js?v=20261203-final-polish"></script>
+<script src="js/account-notifications.js?v=20261202-v2"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="js/lv-maps.js?v=2"></script>
+  <script src="js/lv-assistant.js?v=2"></script>
 </body>
 </html>

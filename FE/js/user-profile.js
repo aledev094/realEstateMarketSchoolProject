@@ -46,9 +46,9 @@ function initContactRequest() {
   if (btnText) btnText.textContent = 'Hiện số điện thoại';
   button.title = 'Bấm để xem số điện thoại người bán';
 
-  button.onclick = () => {
+  button.onclick = async () => {
     if (typeof isAuthenticated === 'function' && !isAuthenticated()) {
-      if (confirm('Vui lòng đăng nhập để xem số điện thoại người bán. Bạn có muốn đăng nhập ngay?')) {
+      if (await LVFeedback.ask('Vui lòng đăng nhập để xem số điện thoại người bán. Bạn có muốn đăng nhập ngay?')) {
         if (typeof requireAuth === 'function') {
           requireAuth(window.location.href);
         } else {
@@ -149,15 +149,41 @@ function initBookingModal() {
   const btnCancel = document.getElementById('btnCancelBooking');
   const form = document.getElementById('bookingAppointmentForm');
 
-  if (!modal) return;
+  if (!modal || !form) return;
+  let bookingRetryKey = '', bookingRequestId = '';
+  const listingField = document.createElement('div');
+  listingField.className = 'form-group';
+  const listingLabel = document.createElement('label');
+  listingLabel.className = 'form-label';
+  listingLabel.htmlFor = 'lvBookingProperty';
+  listingLabel.textContent = 'Bất động sản muốn xem *';
+  const listingSelect = document.createElement('select');
+  listingSelect.id = 'lvBookingProperty';
+  listingSelect.className = 'form-textarea';
+  listingSelect.required = true;
+  listingField.append(listingLabel, listingSelect);
+  form.querySelector('.modal-body').insertBefore(listingField, form.querySelector('.modal-body').firstChild);
 
   function openModal() {
+    listingSelect.replaceChildren(new Option('Chọn bất động sản đang bán', ''));
+    const listings = (window.__viewedSellerListings || []).filter(p => p.status === 'AVAILABLE' && (!p.expiresAt || new Date(p.expiresAt) > new Date()));
+    listings.forEach(p => listingSelect.add(new Option(p.title || p.id, p.id)));
+    if (listings.length === 1) listingSelect.value = listings[0].id;
+    listingSelect.disabled = !listings.length;
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) submit.disabled = !listings.length;
+    if (!listings.length) listingSelect.options[0].textContent = 'Không có bài đang bán để đặt lịch';
     modal.classList.add('open');
     const dateInput = document.getElementById('bookingDate');
-    if (dateInput && !dateInput.value) {
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      dateInput.value = tomorrow.toISOString().split('T')[0];
+    if (dateInput) {
+      const localDate = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      const today = new Date();
+      dateInput.min = localDate(today);
+      if (!dateInput.value || dateInput.value < dateInput.min) {
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate()+1);
+        dateInput.value = localDate(tomorrow);
+      }
     }
   }
 
@@ -185,7 +211,7 @@ function initBookingModal() {
     const note = document.getElementById('bookingNote')?.value || '';
 
     if (!date || !time) {
-      alert('Vui lòng chọn ngày và giờ hẹn!');
+      LVFeedback.notify('Vui lòng chọn ngày và giờ hẹn!', 'warning');
       return;
     }
 
@@ -193,8 +219,15 @@ function initBookingModal() {
     if (submitBtn) submitBtn.disabled = true;
     try {
       const appointmentTime = `${date}T${time}:00`;
-      const firstProp = Array.isArray(window.__viewedSellerListings) && window.__viewedSellerListings[0]
-        ? window.__viewedSellerListings[0].id : null;
+      const firstProp = listingSelect.value;
+      const available = (window.__viewedSellerListings || []).some(p => p.id === firstProp && p.status === 'AVAILABLE' && (!p.expiresAt || new Date(p.expiresAt) > new Date()));
+      if (!available) throw Error('Vui lòng chọn bất động sản còn đang bán.');
+      if (!Number.isFinite(new Date(appointmentTime).getTime()) || new Date(appointmentTime) <= new Date()) throw Error('Thời gian hẹn phải ở tương lai.');
+      const retryKey = JSON.stringify([getAuthUser()?.id, viewedSeller.id, firstProp, appointmentTime, purpose, note]);
+      if (bookingRetryKey !== retryKey || !bookingRequestId) {
+        bookingRetryKey = retryKey;
+        bookingRequestId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : ('req-' + Date.now() + '-' + Math.random().toString(36).slice(2,10));
+      }
       await workflowRequest('booking', 'bookings', {
         method: 'POST',
         body: JSON.stringify({
@@ -203,21 +236,16 @@ function initBookingModal() {
           appointmentTime,
           meetingLocation: purpose || 'Thỏa thuận với người bán',
           notes: note,
-          clientRequestId: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : ('req-' + Date.now())
+          requestId: bookingRequestId
         })
       });
+      bookingRetryKey = ''; bookingRequestId = '';
       localStorage.setItem('landvista_booking_update', Date.now().toString());
       window.dispatchEvent(new Event('booking-changed'));
       closeModal();
-      alert(
-        'GỬI YÊU CẦU GẶP MẶT THÀNH CÔNG!\n\n' +
-        `• Người nhận: ${viewedSeller.fullName}\n` +
-        `• Thời gian: ${time} ngày ${date}\n` +
-        `• Mục đích: ${purpose}\n\n` +
-        'Yêu cầu đã được lưu lên hệ thống. Chủ đất sẽ nhận thông báo và phản hồi sớm nhất.'
-      );
+      await LVFeedback.bookingSuccess({ recipient: viewedSeller.fullName, date, time, purpose });
     } catch (err) {
-      alert('Không thể gửi lịch hẹn: ' + (err.message || 'Vui lòng thử lại.'));
+      await LVFeedback.bookingError(err.message || 'Vui lòng thử lại.');
     } finally {
       if (submitBtn) submitBtn.disabled = false;
     }
@@ -246,11 +274,11 @@ function initReviewFeature() {
     }
     const me = typeof getAuthUser === 'function' ? getAuthUser() : null;
     if (!me?.profileId) {
-      alert('Vui lòng đăng nhập lại để gửi đánh giá.');
+      LVFeedback.notify('Vui lòng đăng nhập lại để gửi đánh giá.', 'warning');
       return;
     }
     if (me.profileId === viewedSeller.id) {
-      alert('Bạn không thể tự đánh giá chính mình.');
+      LVFeedback.notify('Bạn không thể tự đánh giá chính mình.', 'error');
       return;
     }
     try {
@@ -258,7 +286,7 @@ function initReviewFeature() {
         `bookings/can-review?reviewerProfileId=${encodeURIComponent(me.profileId)}&targetProfileId=${encodeURIComponent(viewedSeller.id)}`);
       if (!check?.canReview) {
         if (typeof openReviewWarningModal === 'function') openReviewWarningModal();
-        else alert(check?.reason || 'Bạn chỉ được đánh giá sau khi có lịch hẹn gặp được xác nhận hoặc hoàn tất với người bán này.');
+        else LVFeedback.notify(check?.reason || 'Bạn chỉ được đánh giá sau khi có lịch hẹn gặp được xác nhận hoặc hoàn tất với người bán này.', 'warning');
         return;
       }
       if (modal) {
@@ -266,7 +294,7 @@ function initReviewFeature() {
         modal.style.display = 'flex';
       }
     } catch (err) {
-      alert('Không kiểm tra được điều kiện đánh giá: ' + err.message);
+      LVFeedback.notify('Không kiểm tra được điều kiện đánh giá: ' + err.message, 'info');
     }
   };
 
@@ -284,7 +312,7 @@ function initReviewFeature() {
       const commentEl = form.querySelector('textarea, #reviewComment');
       const rating = Number(ratingEl?.value || 5);
       const comment = commentEl?.value?.trim() || '';
-      if (!comment) { alert('Vui lòng nhập nhận xét.'); return; }
+      if (!comment) { LVFeedback.notify('Vui lòng nhập nhận xét.', 'warning'); return; }
       const btn = form.querySelector('button[type="submit"]');
       if (btn) btn.disabled = true;
       try {
@@ -296,12 +324,12 @@ function initReviewFeature() {
             comment
           })
         });
-        alert('Cảm ơn bạn đã gửi đánh giá!');
+        LVFeedback.notify('Cảm ơn bạn đã gửi đánh giá!', 'success');
         form.reset();
         if (modal) { modal.classList.remove('open'); modal.style.display = 'none'; }
         await loadSellerReviews();
       } catch (err) {
-        alert('Chưa gửi được đánh giá: ' + err.message);
+        LVFeedback.notify('Chưa gửi được đánh giá: ' + err.message, 'error');
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -409,4 +437,205 @@ async function loadSellerReviews(){
   }
   if(!reviews.length)container.textContent='Chưa có đánh giá cho người bán này.';
  }catch(error){container.textContent='Không tải được đánh giá.';document.querySelector('.rating-score-num').textContent='—';document.querySelector('.rating-count-sub').textContent='Chưa tải được đánh giá';}
+}
+
+function lvShowBookingFeedback({
+    recipient = '',
+    date = '',
+    time = '',
+    purpose = '',
+    error = ''
+} = {}) {
+    const old = document.getElementById('lvBookingFeedback');
+    if (old) {
+        if (old.open) old.close();
+        old.remove();
+    }
+
+    const failed = Boolean(error);
+    const dialog = document.createElement('dialog');
+    dialog.id = 'lvBookingFeedback';
+    dialog.setAttribute('aria-labelledby', 'lvFeedbackTitle');
+    dialog.setAttribute('aria-describedby', 'lvFeedbackMessage');
+
+    dialog.innerHTML = `
+        <style>
+            #lvBookingFeedback {
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                right: auto;
+                bottom: auto;
+                transform: translate(-50%, -50%);
+                margin: 0;
+                overflow-y: auto;
+                border: none;
+                border-radius: 20px;
+                padding: 30px;
+                width: min(460px, calc(100vw - 32px));
+                max-height: 90vh;
+                box-sizing: border-box;
+                color: #0f172a;
+                background: #fff;
+                font-family: inherit;
+                text-align: center;
+                box-shadow: 0 24px 80px #0003;
+            }
+            #lvBookingFeedback::backdrop {
+                background: rgba(15,23,42,.55);
+                backdrop-filter: blur(3px);
+            }
+            #lvBookingFeedback .lv-icon {
+                display: grid;
+                place-items: center;
+                width: 68px;
+                height: 68px;
+                margin: 0 auto 18px;
+                border-radius: 50%;
+                background: #dcfce7;
+                color: #059669;
+                font-size: 34px;
+                font-weight: 700;
+            }
+            #lvBookingFeedback h2 {
+                font-size: 21px;
+                margin: 0 0 10px;
+            }
+            #lvBookingFeedback p {
+                font-size: 13px;
+                color: #64748b;
+                line-height: 1.6;
+            }
+            #lvBookingFeedback .lv-details {
+                padding: 16px;
+                margin: 20px 0;
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                border-radius: 12px;
+                text-align: left;
+            }
+            #lvBookingFeedback .lv-detail {
+                padding: 10px 0;
+                border-bottom: 1px solid #e2e8f0;
+            }
+            #lvBookingFeedback .lv-detail:last-child {
+                border-bottom: none;
+            }
+            #lvBookingFeedback .lv-label {
+                display: block;
+                color: #64748b;
+                font-size: 12px;
+                margin-bottom: 5px;
+            }
+            #lvBookingFeedback .lv-value {
+                display: block;
+                font-size: 14px;
+                font-weight: 600;
+                overflow-wrap: anywhere;
+            }
+            #lvBookingFeedback .lv-close {
+                width: 100%;
+                border: 0;
+                border-radius: 10px;
+                padding: 13px;
+                background: #059669;
+                color: #fff;
+                font-family: inherit;
+                font-weight: 600;
+                cursor: pointer;
+                margin-top: 14px;
+            }
+            #lvBookingFeedback .lv-close:hover {
+                background: #047857;
+            }
+            #lvBookingFeedback .lv-close:focus-visible {
+                outline: 3px solid #6ee7b7;
+                outline-offset: 3px;
+            }
+        </style>
+        <div class="lv-icon"></div>
+        <h2 id="lvFeedbackTitle"></h2>
+        <p id="lvFeedbackMessage"></p>
+        <div class="lv-details"></div>
+        <p class="lv-hint"></p>
+        <button type="button" class="lv-close">
+            \u0110\u00e3 hi\u1ec3u
+        </button>
+    `;
+
+    const icon = dialog.querySelector('.lv-icon');
+    const title = dialog.querySelector('h2');
+    const message = dialog.querySelector('#lvFeedbackMessage');
+    const details = dialog.querySelector('.lv-details');
+    const hint = dialog.querySelector('.lv-hint');
+
+    icon.textContent = failed ? '!' : '\u2713';
+
+    if (failed) {
+        icon.style.background = '#fee2e2';
+        icon.style.color = '#dc2626';
+
+        title.textContent =
+            'Ch\u01b0a g\u1eedi \u0111\u01b0\u1ee3c y\u00eau c\u1ea7u';
+
+        message.textContent = /400|bad request/i.test(error)
+            ? 'Vui l\u00f2ng ki\u1ec3m tra ng\u00e0y h\u1eb9n v\u00e0 th\u00f4ng tin \u0111\u00e3 nh\u1eadp.'
+            : 'Vui l\u00f2ng ki\u1ec3m tra m\u1ee5c Cu\u1ed9c h\u1eb9n tr\u01b0\u1edbc khi th\u1eed l\u1ea1i.';
+
+        details.hidden = true;
+        details.style.display = 'none';
+        hint.hidden = true;
+        console.warn('Booking feedback:', error);
+    } else {
+        title.textContent =
+            'G\u1eedi y\u00eau c\u1ea7u th\u00e0nh c\u00f4ng!';
+
+        message.textContent =
+            'Y\u00eau c\u1ea7u g\u1eb7p m\u1eb7t \u0111\u00e3 \u0111\u01b0\u1ee3c h\u1ec7 th\u1ed1ng ti\u1ebfp nh\u1eadn.';
+
+        const formattedDate = /^\d{4}-\d{2}-\d{2}$/.test(date)
+            ? date.split('-').reverse().join('/')
+            : date;
+
+        const rows = [
+            ['Ng\u01b0\u1eddi nh\u1eadn', recipient],
+            ['Th\u1eddi gian', `${time} - ${formattedDate}`],
+            ['M\u1ee5c \u0111\u00edch', purpose],
+            ['Tr\u1ea1ng th\u00e1i', 'Ch\u1edd ph\u1ea3n h\u1ed3i']
+        ];
+
+        rows.forEach(([label, value], index) => {
+            const row = document.createElement('div');
+            row.className = 'lv-detail';
+
+            const labelEl = document.createElement('span');
+            labelEl.className = 'lv-label';
+            labelEl.textContent = label;
+
+            const valueEl = document.createElement('span');
+            valueEl.className = 'lv-value';
+            valueEl.textContent = value;
+
+            if (index === 3) {
+                valueEl.style.color = '#b45309';
+            }
+
+            row.append(labelEl, valueEl);
+            details.appendChild(row);
+        });
+
+        hint.textContent =
+            'Theo d\u00f5i ph\u1ea3n h\u1ed3i t\u1ea1i H\u1ed3 s\u01a1 \u2192 Cu\u1ed9c h\u1eb9n.';
+    }
+
+    dialog.querySelector('.lv-close').addEventListener(
+        'click', () => dialog.close()
+    );
+
+    dialog.addEventListener('close', () => dialog.remove(), {
+        once: true
+    });
+
+    document.body.appendChild(dialog);
+    dialog.showModal();
 }

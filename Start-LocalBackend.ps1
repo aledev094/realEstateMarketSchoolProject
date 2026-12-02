@@ -15,6 +15,11 @@ try {
   New-Item -ItemType Directory -Path $taskLogs -Force | Out-Null
   $taskRunner = Join-Path $PSScriptRoot 'Run-LocalService.ps1'
 
+  # Register services by loopback IP when running locally through Eureka.
+  if ($WithGateway) {
+    $env:EUREKA_INSTANCE_PREFERIPADDRESS = 'true'
+    $env:EUREKA_INSTANCE_IPADDRESS = '127.0.0.1'
+  }
   $services = @()
   if ($WithGateway) {
     $services += @{ Name = 'discovery_server'; Port = 8761; Profile = '' }
@@ -39,7 +44,11 @@ try {
     }
     $stamp = Get-Date -Format yyyyMMdd-HHmmss
     $argsList = @('-NoProfile','-ExecutionPolicy','Bypass','-File',"`"$taskRunner`"",'-Service',$svc.Name)
-    if ($svc.Profile) { $argsList += @('-Profile', $svc.Profile) }
+    if ($svc.Profile) {
+    $argsList += @('-Profile', $svc.Profile)
+} elseif ($WithGateway -and $svc.Name -notin @('discovery_server','api-gateway')) {
+    $argsList += @('-Profile', 'default')
+}
     Start-Process -FilePath powershell.exe -WindowStyle Hidden -ArgumentList $argsList `
       -RedirectStandardOutput (Join-Path $taskLogs "$($svc.Name)-$stamp.out.log") `
       -RedirectStandardError (Join-Path $taskLogs "$($svc.Name)-$stamp.err.log")

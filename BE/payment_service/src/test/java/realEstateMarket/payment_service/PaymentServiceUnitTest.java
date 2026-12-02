@@ -60,6 +60,35 @@ class PaymentServiceUnitTest {
         assertEquals(0,wallet.getBalance().compareTo(new BigDecimal("25000")));
         verify(events,times(1)).publishEvent(any(PaymentEvent.class));
     }
+    @Test void cancelledTopupCannotCreditWallet() {
+        Transaction tx=Transaction.builder().id("cancel1").accountId("alice").status("PENDING").transactionType("DEPOSIT").paymentMethod("DEMO_QR").amount(new BigDecimal("20000")).expiresAt(LocalDateTime.now().plusMinutes(3)).build();
+        when(transactions.lockById("cancel1")).thenReturn(Optional.of(tx));
+        assertEquals("CANCELLED",service.cancelOwnedTopup("alice","cancel1").status());
+        assertEquals("CANCELLED",service.declineDemoTopup("cancel1").status());
+        assertThrows(ResponseStatusException.class,()->service.confirmDemo("cancel1"));
+        verifyNoInteractions(wallets,memberships,events);
+    }
+    @Test void expiredStatusIsPersistedAndCannotBePaid() {
+        Transaction tx=Transaction.builder().id("expired1").accountId("alice").status("PENDING").transactionType("DEPOSIT").paymentMethod("DEMO_QR").amount(new BigDecimal("20000")).expiresAt(LocalDateTime.now().minusSeconds(1)).build();
+        when(transactions.lockById("expired1")).thenReturn(Optional.of(tx));
+        assertEquals("EXPIRED",service.getOwned("alice","expired1").status());
+        assertEquals("EXPIRED",service.declineDemoTopup("expired1").status());
+        assertThrows(ResponseStatusException.class,()->service.confirmDemo("expired1"));
+        verifyNoInteractions(wallets,memberships,events);
+    }
+    @Test void paidCannotBeCancelledOrCreditedAgain() {
+        Transaction tx=Transaction.builder().id("paid1").accountId("alice").status("SUCCESS").transactionType("DEPOSIT").paymentMethod("DEMO_QR").amount(new BigDecimal("20000")).build();
+        when(transactions.lockById("paid1")).thenReturn(Optional.of(tx));
+        assertEquals("SUCCESS",service.cancelOwnedTopup("alice","paid1").status());
+        assertEquals("SUCCESS",service.confirmDemo("paid1").status());
+        verifyNoInteractions(wallets,memberships,events);
+    }
+    @Test void otherAccountCannotCancel() {
+        Transaction tx=Transaction.builder().id("private1").accountId("alice").status("PENDING").transactionType("DEPOSIT").paymentMethod("DEMO_QR").expiresAt(LocalDateTime.now().plusMinutes(1)).build();
+        when(transactions.lockById("private1")).thenReturn(Optional.of(tx));
+        assertThrows(ResponseStatusException.class,()->service.cancelOwnedTopup("bob","private1"));
+        assertEquals("PENDING",tx.getStatus());verifyNoInteractions(wallets,memberships,events);
+    }
     @Test void refusesExpiredQr() {
         Transaction tx=Transaction.builder().id("tx3").status("PENDING")
             .paymentMethod("DEMO_QR").expiresAt(LocalDateTime.now().minusMinutes(1)).build();

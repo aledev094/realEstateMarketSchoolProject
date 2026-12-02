@@ -32,11 +32,12 @@ public class PaymentService {
 
     @Transactional
     public TransactionResponse createTopup(String accountId, TopupRequest request) {
-        return pendingQr(accountId, request.amount(), "DEPOSIT", "Nap tien vao vi DEMO");
+        return pendingQr(accountId, request.amount(), "DEPOSIT", "Nạp tiền vào ví thử nghiệm");
     }
 
     @Transactional
     public TransactionResponse purchaseVip(String accountId, VipPurchaseRequest request) {
+        rejectLegacyVipIfModernPlan(accountId);
         if ("DEMO_QR".equals(request.paymentMethod()))
             return pendingQr(accountId, vipPrice, "VIP_UPGRADE", "Nang cap VIP DEMO");
 
@@ -56,18 +57,54 @@ public class PaymentService {
         return TransactionResponse.of(tx);
     }
 
-    @Transactional(readOnly=true)
+    @Transactional
     public Page<TransactionResponse> history(String accountId,int page,int size) {
         if (page < 0 || size < 1 || size > 100)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"page >= 0 and size 1..100 required");
+        transactions.expireOwned(accountId,LocalDateTime.now());
         return transactions.findByAccountIdOrderByCreatedAtDesc(accountId,PageRequest.of(page,size))
             .map(TransactionResponse::of);
     }
 
-    @Transactional(readOnly=true)
+    @Transactional
     public TransactionResponse getOwned(String accountId,String id) {
-        return TransactionResponse.of(transactions.findByIdAndAccountId(id,accountId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Transaction not found")));
+        Transaction tx=lockTopupOrTransaction(id);
+        if (!accountId.equals(tx.getAccountId())) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Transaction not found");
+        expireIfDue(tx);
+        return TransactionResponse.of(tx);
+    }
+
+    private Transaction lockTopupOrTransaction(String id) {
+        return transactions.lockById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Transaction not found"));
+    }
+    private void expireIfDue(Transaction tx) {
+        if ("PENDING".equals(tx.getStatus()) && "DEMO_QR".equals(tx.getPaymentMethod()) && (tx.getExpiresAt()==null || !LocalDateTime.now().isBefore(tx.getExpiresAt()))) {
+            tx.setStatus("EXPIRED"); tx.setCompletedAt(LocalDateTime.now()); transactions.save(tx);
+        }
+    }
+    @Transactional
+    public Transaction checkoutStatus(String id) {
+        Transaction tx=lockTopupOrTransaction(id);
+        expireIfDue(tx); return tx;
+    }
+    @Transactional
+    public TransactionResponse cancelOwnedTopup(String accountId,String id) {
+        Transaction tx=lockTopupOrTransaction(id);
+        if(!accountId.equals(tx.getAccountId()))throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Transaction not found");
+        return cancelLocked(tx);
+    }
+    @Transactional
+    public TransactionResponse declineDemoTopup(String id) {
+        return cancelLocked(lockTopupOrTransaction(id));
+    }
+    private TransactionResponse cancelLocked(Transaction tx) {
+        if(!"DEPOSIT".equals(tx.getTransactionType()) || !"DEMO_QR".equals(tx.getPaymentMethod()))throw new ResponseStatusException(HttpStatus.CONFLICT,"Không thể hủy giao dịch này.");
+        expireIfDue(tx);
+        if("PENDING".equals(tx.getStatus())){
+            tx.setStatus("CANCELLED");tx.setCompletedAt(LocalDateTime.now());transactions.save(tx);
+        }
+        // SUCCESS, CANCELLED and EXPIRED are terminal; do not reverse a credited wallet.
+        return TransactionResponse.of(tx);
     }
 
     @Transactional(readOnly=true)
@@ -157,12 +194,13 @@ public class PaymentService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,"QR has expired. Create a new payment.");
 
         if ("DEPOSIT".equals(tx.getTransactionType())) {
-            Wallet wallet = wallets.lockByAccountId(tx.getAccountId()).orElseGet(() ->
-                Wallet.builder().accountId(tx.getAccountId()).balance(BigDecimal.ZERO).build());
+            wallets.ensureWallet(UUID.randomUUID().toString(),tx.getAccountId());
+            Wallet wallet = wallets.lockByAccountId(tx.getAccountId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,"Không thể mở ví. Vui lòng kiểm tra lại giao dịch."));
             wallet.setBalance(wallet.getBalance().add(tx.getAmount()));
             wallets.save(wallet);
-            emit(tx,"PAYMENT_SUCCESS","Nap tien thanh cong","Vi demo da duoc cong "+tx.getAmount()+" VND");
+            emit(tx,"PAYMENT_SUCCESS","Nạp tiền thành công","Ví thử nghiệm đã được cộng "+java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("vi-VN")).format(tx.getAmount())+" VNĐ.");
         } else if ("VIP_UPGRADE".equals(tx.getTransactionType())) {
+            rejectLegacyVipIfModernPlan(tx.getAccountId());
             extendMembership(tx.getAccountId());
             emit(tx,"VIP_UPGRADED","Nang cap VIP thanh cong","Goi VIP demo da duoc kich hoat");
         } else {
@@ -207,6 +245,14 @@ public class PaymentService {
             .paymentMethod("DEMO_QR").description(description).status("PENDING")
             .qrPayload(payload).expiresAt(LocalDateTime.now().plusMinutes(qrExpiryMinutes)).build());
         return TransactionResponse.of(tx);
+    }
+
+    private void rejectLegacyVipIfModernPlan(String accountId) {
+        memberships.findByAccountId(accountId).ifPresent(member -> {
+            if (member.getExpiresAt() != null && member.getExpiresAt().isAfter(LocalDateTime.now())
+                    && java.util.Set.of("SILVER", "GOLD", "DIAMOND").contains(java.util.Objects.toString(member.getPlanCode(), "")))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Tài khoản đang sử dụng gói nâng cấp mới. Vui lòng chọn gói tại trang Ví & nâng cấp.");
+        });
     }
 
     private void extendMembership(String accountId) {

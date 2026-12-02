@@ -18,6 +18,10 @@
   <link rel="stylesheet" href="css/post-property.css?v=20261111-shared">
   <link rel="stylesheet" href="css/modals.css?v=20261111-shared">
   <link rel="stylesheet" href="css/header.css?v=20261111-demand-8c">
+  <link rel="stylesheet" href="css/lv-feedback.css?v=20261130-lvfeedback-1">
+  <script src="js/lv-feedback.js?v=20261130-lvfeedback-1"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="css/lv-maps.css?v=2">
 </head>
 <body>
 
@@ -191,7 +195,7 @@
 
           <div class="form-field-item">
             <label class="field-label">Thêm hoặc thay đổi ảnh</label>
-            <div class="photo-uploader-box" onclick="alert('Đang chọn tệp ảnh mới...')">
+            <div class="photo-uploader-box" onclick="LVFeedback.notify('Vui lòng chọn tệp ảnh mới.', 'info')">
               <div class="upload-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
               </div>
@@ -229,11 +233,13 @@
   </footer>
 
   <div id="modalContainer"></div>
-  <script src="js/config.js"></script>
-<script src="js/auth.js?v=20261111-demand-8"></script>
-  <script src="js/modals.js?v=20261127-booking-sync-1"></script>
-<script src="js/account-notifications.js?v=20261127-booking-sync-1"></script>
+  <script src="js/config.js?v=20261202-v2"></script>
+<script src="js/auth.js?v=20261203-final-polish"></script>
+  <script src="js/modals.js?v=20261203-final-polish"></script>
+<script src="js/account-notifications.js?v=20261202-v2"></script>
   <script src="js/property-edit-access.js?v=20261127-owner-1"></script>
-  <script src="js/edit-property-access.js?v=20261127-owner-1"></script>
+  <script src="js/edit-property-access.js?v=20261202-v2"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="js/lv-maps.js?v=2"></script>
 </body>
 </html>

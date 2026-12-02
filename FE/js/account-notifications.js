@@ -14,7 +14,7 @@ function resolveNoticeDestination(notice) {
   if (notice.source === 'booking') {
     return { text: 'Xem cuộc hẹn', href: 'profile.html?bookingId=' + encodeURIComponent(notice.relatedId || '') + '#appointments' };
   }
-  const type = String(notice.notificationType || '').toUpperCase();
+  const type = String(notice.type || notice.notificationType || '').toUpperCase();
   if (type === 'PROPERTY' && notice.relatedId) {
     return { text: 'Xem bài đăng', href: 'property-detail.html?id=' + encodeURIComponent(notice.relatedId) };
   }
@@ -25,6 +25,21 @@ function resolveNoticeDestination(notice) {
     return { text: 'Xem gói & ví', href: 'upgrade-account.html' };
   }
   return { text: 'Xem hồ sơ', href: 'profile.html' };
+}
+
+// Compatibility with notifications saved before the Vietnamese formatting update.
+function lvNoticeTitle(notice) {
+  return ({'Nap tien thanh cong':'Nạp tiền thành công','Nang cap VIP thanh cong':'Nâng cấp VIP thành công'})[notice.title] || notice.title || 'Thông báo hệ thống';
+}
+function lvNoticeMessage(notice) {
+  let message = String(notice.message || '');
+  message = message.replace(/\b(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\b/g,
+    (_, year, month, day, hour, minute) => `${hour}:${minute} ngày ${day}/${month}/${year}`);
+  message = message.replace(/^Vi demo da duoc cong (\d+(?:\.\d+)?) VND$/, (_, amount) =>
+    'Ví thử nghiệm đã được cộng ' + Number(amount).toLocaleString('vi-VN', {maximumFractionDigits: 0}) + ' VNĐ.');
+  if (message === 'Tai khoan da duoc nang cap VIP (demo)') message = 'Tài khoản đã được nâng cấp VIP (demo).';
+  if (message === 'Goi VIP demo da duoc kich hoat') message = 'Gói VIP demo đã được kích hoạt.';
+  return message;
 }
 
 function paintAccountNotifications() {
@@ -67,9 +82,9 @@ function paintAccountNotifications() {
     card.className = 'notif-item';
     card.style = 'padding:14px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;line-height:1.5;background:' + (notice.read ? '#fff' : '#f0fdf4');
     const title = document.createElement('strong');
-    title.textContent = notice.title;
+    title.textContent = lvNoticeTitle(notice);
     const message = document.createElement('p');
-    message.textContent = notice.message;
+    message.textContent = lvNoticeMessage(notice);
     message.style = 'margin:6px 0;color:#475569';
     const date = document.createElement('small');
     date.textContent = notice.createdAt ? new Date(notice.createdAt).toLocaleString('vi-VN') : '';
@@ -156,7 +171,8 @@ async function refreshAccountNotifications(force = false) {
     accountNoticeState.error =
       (results[0].status === 'rejected' && results[2].status === 'rejected')
         ? 'Không tải được thông báo. Vui lòng thử lại.'
-        : '';
+        : results.some(r => r.status === 'rejected')
+          ? 'Một phần thông báo chưa tải được. Hệ thống sẽ thử lại.' : '';
     accountNoticeState.last = Date.now();
     paintAccountNotifications();
   })();
@@ -185,19 +201,25 @@ async function markAllNotificationsAsRead() {
     workflowRequest('notification', 'notifications/read-all', { method: 'PATCH' })
   ]);
   if (results[0].status === 'rejected' && results[1].status === 'rejected') {
-    alert('Chưa lưu được trạng thái đã đọc. Vui lòng thử lại.');
+    LVFeedback.notify('Chưa lưu được trạng thái đã đọc. Vui lòng thử lại.', 'error');
   }
   await refreshAccountNotifications(true);
 }
 
+let lvBookingDecisionPending = false;
 async function updateAccountBooking(id, status) {
   if (accountBookingMutations.has(id)) return false;
-  if (!confirm((status === 'CONFIRMED' ? 'Chấp nhận' : status === 'REJECTED' ? 'Từ chối' : 'Hủy') + ' yêu cầu gặp mặt này?')) return false;
-  let feedback = '';
-  if (status === 'REJECTED') {
-    feedback = prompt('Lý do từ chối (không bắt buộc):', '');
-    if (feedback === null) return false;
-  }
+  if (lvBookingDecisionPending) return false;
+  const tokenBefore = localStorage.getItem('landvista_token');
+  const userBefore = typeof getAuthUser === 'function' ? getAuthUser()?.id : null;
+  let decision;
+  lvBookingDecisionPending = true;
+  try { decision = await LVFeedback.bookingDecision(status); }
+  finally { lvBookingDecisionPending = false; }
+  if (!decision || accountBookingMutations.has(id)) return false;
+  if (tokenBefore !== localStorage.getItem('landvista_token') ||
+      (typeof getAuthUser === 'function' && getAuthUser()?.id !== userBefore)) return false;
+  const feedback = decision.feedback;
   accountBookingMutations.add(id);
   paintAccountNotifications();
   try {
@@ -209,9 +231,10 @@ async function updateAccountBooking(id, status) {
     localStorage.setItem('landvista_booking_update', Date.now().toString());
     window.dispatchEvent(new Event('booking-changed'));
     await refreshAccountNotifications(true);
+    await LVFeedback.notify(status === 'CONFIRMED' ? 'Cuộc hẹn đã được chấp nhận.' : status === 'REJECTED' ? 'Cuộc hẹn đã được từ chối.' : 'Cuộc hẹn đã được hủy. Bạn vẫn có thể xem trong lịch sử.', 'success', 'Cập nhật cuộc hẹn thành công');
     return true;
   } catch (e) {
-    alert('Chưa cập nhật được cuộc hẹn: ' + e.message);
+    LVFeedback.notify('Chưa cập nhật được cuộc hẹn: ' + e.message, 'error');
     window.dispatchEvent(new Event('booking-changed'));
     return false;
   } finally {

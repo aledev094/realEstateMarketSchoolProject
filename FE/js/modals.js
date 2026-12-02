@@ -272,7 +272,7 @@ const modalsHTML = `
       </div>
       <div class="lv-modal-footer">
         <button type="button" class="btn-modal-cancel" onclick="closeModal('modalAppointmentDetail')">Đóng</button>
-        <button type="button" class="btn-modal-primary" onclick="alert('Đã gửi thông báo nhắc hẹn thành công!'); closeModal('modalAppointmentDetail')">Nhắc nhở cuộc hẹn</button>
+        <button type="button" class="btn-modal-primary" onclick="LVFeedback.notify('Nhắc hẹn hiện là thao tác minh họa, chưa xác nhận gửi thông báo từ máy chủ.', 'info'); closeModal('modalAppointmentDetail')">Nhắc nhở cuộc hẹn</button>
       </div>
     </div>
   </div>
@@ -296,6 +296,10 @@ const modalsHTML = `
       <a href="profile.html" id="userDropdownProfileLink" class="user-dropdown-item">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
         <span>Hồ sơ của tôi</span>
+      </a>
+      <a href="upgrade-account.html" id="userDropdownWalletLink" class="user-dropdown-item" style="display:none;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M16 12h5"/><circle cx="16" cy="12" r="1"/></svg>
+        <span>Ví &amp; Nâng cấp tài khoản</span>
       </a>
       <a href="admin.html" id="userDropdownAdminLink" class="user-dropdown-item">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
@@ -372,7 +376,7 @@ function openPostPropertyModal() {
   if (kyc === 'APPROVED' || kyc === 'VERIFIED') {
     window.location.href = 'post-property.html';
   } else if (kyc === 'PENDING') {
-    alert('Hồ sơ xác thực người bán của bạn đang được Ban quản trị (Admin) xét duyệt. Bạn sẽ có thể đăng bài ngay khi có thông báo được phê duyệt!');
+    LVFeedback.notify('Hồ sơ xác thực người bán của bạn đang được Ban quản trị (Admin) xét duyệt. Bạn sẽ có thể đăng bài ngay khi có thông báo được phê duyệt!', 'warning');
   } else {
     sessionStorage.setItem('landvista_return_url', window.location.href);
     window.location.href = 'seller-verification.html';
@@ -419,11 +423,11 @@ function openReviewWarningModal() {
   openModal('modalReviewWarning');
 }
 
-function simulateAcceptContactAndReview() {
+async function simulateAcceptContactAndReview() {
   localStorage.setItem('contact_accepted_another_user', 'true');
   localStorage.setItem('has_accepted_appointment', 'true');
   closeModal('modalReviewWarning');
-  alert('Đã mở khóa quyền đánh giá người bán mẫu thành công!');
+  await LVFeedback.notify('Đã mở giao diện đánh giá mẫu.', 'info');
   openModal('modalCreateReview');
 }
 
@@ -433,9 +437,9 @@ function openDeleteListingModal(id) {
   openModal('modalDeleteListing');
 }
 
-function confirmDeleteListing() {
+async function confirmDeleteListing() {
   closeModal('modalDeleteListing');
-  alert('Đã xóa bài đăng thành công!');
+  await LVFeedback.notify('Đã đóng giao diện xóa bài đăng mẫu. Chưa xác nhận xóa dữ liệu từ máy chủ.', 'info');
   window.location.href = 'index.html';
 }
 
@@ -588,6 +592,8 @@ function toggleUserMenu(event) {
     if (adminLink) {
       adminLink.style.display = (user.role === 'ADMIN') ? 'flex' : 'none';
     }
+    const walletLink = document.getElementById('userDropdownWalletLink');
+    if (walletLink) walletLink.style.display = user.role === 'ADMIN' ? 'none' : 'flex';
 
     // Neo vị trí dropdown vào avatar button
     const triggerBtn = (event && event.currentTarget && event.currentTarget.getBoundingClientRect)
@@ -742,7 +748,7 @@ function handleAcceptAppointmentFromNotif(notifId) {
     localStorage.setItem('landvista_notifications', JSON.stringify(list));
     localStorage.setItem('has_accepted_appointment', 'true');
     localStorage.setItem('contact_accepted_another_user', 'true');
-    alert('Đã chấp nhận cuộc hẹn xem đất thành công!\n\nLịch hẹn đã được cập nhật vào danh sách cuộc hẹn.');
+    LVFeedback.notify('Đã cập nhật trạng thái cuộc hẹn mẫu trên trình duyệt.', 'info');
     renderNotificationsList();
     syncHeaderGlobalUI();
   }
@@ -760,7 +766,7 @@ function handleRejectAppointmentFromNotif(notifId) {
     notif.status = 'REJECTED';
     notif.unread = false;
     localStorage.setItem('landvista_notifications', JSON.stringify(list));
-    alert('Đã từ chối cuộc hẹn.');
+    LVFeedback.notify('Đã từ chối cuộc hẹn mẫu trên trình duyệt.', 'info');
     renderNotificationsList();
     syncHeaderGlobalUI();
   }
@@ -823,7 +829,7 @@ function syncHeaderGlobalUI() {
         btn.onclick = (e) => {
           e.preventDefault();
           e.stopPropagation();
-          alert('Hồ sơ xác thực người bán của bạn đang được Ban quản trị (Admin) xét duyệt trong 24h.\n\nVui lòng đợi thông báo qua chuông hệ thống trước khi bắt đầu đăng tin.');
+          LVFeedback.notify('Hồ sơ xác thực người bán của bạn đang được Ban quản trị (Admin) xét duyệt trong 24h.\n\nVui lòng đợi thông báo qua chuông hệ thống trước khi bắt đầu đăng tin.', 'warning');
         };
       } else if (kycStatus === 'APPROVED' || kycStatus === 'VERIFIED') {
         btn.className = 'btn-seller verified';
@@ -871,7 +877,7 @@ function setRating(val) {
 function handleScheduleSubmit(e) {
   e.preventDefault();
   closeModal('modalSchedule');
-  alert('Đã gửi yêu cầu đặt lịch hẹn tới chủ bài đăng thành công!');
+  LVFeedback.notify('Đây là biểu mẫu đặt lịch mẫu, chưa xác nhận tạo cuộc hẹn trên máy chủ.', 'info');
 }
 
 async function handleEditProfileSubmit(e) {
@@ -881,7 +887,7 @@ async function handleEditProfileSubmit(e) {
   const bio = document.getElementById('editProfileBio')?.value.trim();
   const user = typeof getAuthUser === 'function' ? getAuthUser() : null;
   if (!user || !user.id) {
-    alert('Vui lòng đăng nhập lại để cập nhật hồ sơ.');
+    LVFeedback.notify('Vui lòng đăng nhập lại để cập nhật hồ sơ.', 'warning');
     return;
   }
   const btn = e.target?.querySelector('button[type="submit"]');
@@ -908,9 +914,9 @@ async function handleEditProfileSubmit(e) {
     if (typeof refreshWorkflowSession === 'function') await refreshWorkflowSession();
     window.dispatchEvent(new Event('account-refreshed'));
     closeModal('modalEditProfile');
-    alert('Cập nhật hồ sơ cá nhân thành công!');
+    LVFeedback.notify('Cập nhật hồ sơ cá nhân thành công!', 'success');
   } catch (err) {
-    alert('Không thể cập nhật hồ sơ: ' + (err.message || 'Lỗi máy chủ'));
+    LVFeedback.notify('Không thể cập nhật hồ sơ: ' + (err.message || 'Lỗi máy chủ'), 'error');
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -919,19 +925,19 @@ async function handleEditProfileSubmit(e) {
 function handleCreateReviewSubmit(e) {
   e.preventDefault();
   closeModal('modalCreateReview');
-  alert('Cảm ơn bạn! Đánh giá đã được gửi và đang được cập nhật vào hồ sơ người bán.');
+  LVFeedback.notify('Đây là giao diện đánh giá mẫu, chưa xác nhận lưu trên máy chủ.', 'info');
 }
 
 function handleReplyReviewSubmit(e) {
   e.preventDefault();
   closeModal('modalReplyReview');
-  alert('Đã gửi phản hồi đánh giá thành công!');
+  LVFeedback.notify('Đây là phản hồi mẫu, chưa xác nhận lưu trên máy chủ.', 'info');
 }
 
 // ========================================================
 // 10. MÔ PHỎNG ADMIN DUYỆT VÀ RESET TRẠNG THÁI
 // ========================================================
-function simulateAdminApproval() { alert('Quyền người bán chỉ được cấp sau khi admin xét duyệt hồ sơ.'); }
+function simulateAdminApproval() { LVFeedback.notify('Quyền người bán chỉ được cấp sau khi admin xét duyệt hồ sơ.', 'info'); }
 
 function resetDemoState() {
   localStorage.removeItem('sellerKycStatus');
@@ -959,7 +965,7 @@ function resetDemoState() {
   syncHeaderGlobalUI();
   renderNotificationsList();
 
-  alert('🔄 ĐÃ KHÔI PHỤC VỀ TRẠNG THÁI BAN ĐẦU!\n\n• Nút trên thanh tiêu đề: "Đăng ký thành người bán".\n• Toàn bộ dữ liệu kiểm thử và thông báo đã được dọn sạch.');
+  LVFeedback.notify('Đã đặt lại trạng thái demo trên trình duyệt; dữ liệu máy chủ không bị xóa.', 'info');
 }
 
 

@@ -1,0 +1,25 @@
+﻿id,title,type,city,area_m2,price_vnd,status,seller_id
+lv-prop-01,"Đất thổ cư đường Võ Chí Công, Hòa Xuân",ĐẤT THỔ CƯ,Đà Nẵng,120,3120000000,AVAILABLE,prof-seller-01
+lv-prop-02,Đất nền ven sông khu Nam Hòa Xuân,ĐẤT THỔ CƯ,Đà Nẵng,100,2450000000,AVAILABLE,prof-seller-01
+lv-prop-03,Biệt thự sân vườn gần biển Mỹ Khê,BIỆT THỰ,Đà Nẵng,240,11800000000,AVAILABLE,prof-seller-01
+lv-prop-04,Nhà phố 3 tầng khu An Hải Bắc,NHÀ PHỐ,Đà Nẵng,96,6450000000,AVAILABLE,prof-seller-01
+lv-prop-05,Lô đất gần khu dân cư Hòa Quý,ĐẤT THỔ CƯ,Đà Nẵng,150,3350000000,AVAILABLE,prof-seller-01
+lv-prop-06,"Đất thổ cư Long Trường, Thủ Đức",ĐẤT THỔ CƯ,Hồ Chí Minh,85,3250000000,AVAILABLE,prof-seller-03
+lv-prop-07,Nhà phố 2 tầng gần công viên Phước Long B,NHÀ PHỐ,Hồ Chí Minh,72,5300000000,AVAILABLE,prof-seller-03
+lv-prop-08,Căn hộ 2 phòng ngủ khu Thảo Điền,CHUNG CƯ,Hồ Chí Minh,78,4950000000,AVAILABLE,prof-seller-03
+lv-prop-09,Biệt thự vườn khu Bình Trưng Đông,BIỆT THỰ,Hồ Chí Minh,210,15900000000,AVAILABLE,prof-seller-03
+lv-prop-10,Đất thổ cư khu dân cư Trường Thạnh,ĐẤT THỔ CƯ,Hồ Chí Minh,95,2980000000,AVAILABLE,prof-seller-03
+lv-prop-11,Nhà phố gần công viên Cầu Giấy,NHÀ PHỐ,Hà Nội,65,8900000000,AVAILABLE,prof-seller-04
+lv-prop-12,Căn hộ 3 phòng ngủ khu Mỹ Đình,CHUNG CƯ,Hà Nội,102,6200000000,AVAILABLE,prof-seller-04
+lv-prop-13,Đất thổ cư khu dân cư Gia Lâm,ĐẤT THỔ CƯ,Hà Nội,90,4050000000,AVAILABLE,prof-seller-04
+lv-prop-14,Biệt thự sân vườn khu Tây Hồ,BIỆT THỰ,Hà Nội,250,24900000000,AVAILABLE,prof-seller-04
+lv-prop-15,Căn hộ 2 phòng ngủ khu Long Biên,CHUNG CƯ,Hà Nội,75,3650000000,AVAILABLE,prof-seller-04
+lv-prop-16,Đất thổ cư khu dân cư An Phú,ĐẤT THỔ CƯ,Bình Dương,100,1920000000,AVAILABLE,prof-seller-05
+lv-prop-17,Nhà phố 2 tầng khu Phú Lợi,NHÀ PHỐ,Bình Dương,90,3850000000,AVAILABLE,prof-seller-05
+lv-prop-18,Căn hộ 2 phòng ngủ khu Dĩ An,CHUNG CƯ,Bình Dương,68,2150000000,AVAILABLE,prof-seller-05
+lv-prop-19,Đất nông nghiệp khu An Tây,ĐẤT NÔNG NGHIỆP,Bình Dương,600,1680000000,AVAILABLE,prof-seller-05
+lv-prop-20,Đất thổ cư gần khu dân cư Tân Hiệp,ĐẤT THỔ CƯ,Bình Dương,125,2250000000,AVAILABLE,prof-seller-05
+lv-prop-21,Biệt thự sân vườn khu Cẩm Thanh,BIỆT THỰ,Quảng Nam,300,10900000000,AVAILABLE,prof-seller-06
+lv-prop-22,Đất thổ cư khu Điện Ngọc,ĐẤT THỔ CƯ,Quảng Nam,105,2050000000,AVAILABLE,prof-seller-06
+lv-prop-23,Nhà vườn 2 tầng khu Cẩm Hà,NHÀ PHỐ,Quảng Nam,160,5400000000,AVAILABLE,prof-seller-06
+lv-prop-24,Đất nông nghiệp khu Duy Phước,ĐẤT NÔNG NGHIỆP,Quảng Nam,800,1150000000,AVAILABLE,prof-seller-06

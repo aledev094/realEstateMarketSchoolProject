@@ -104,7 +104,7 @@ function setupUploadZone(zoneId, inputId, previewId, placeholderId, onFileSelect
 
   function handleFile(file) {
     if (!file.type.startsWith('image/')) {
-      alert('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WebP)!');
+      LVFeedback.notify('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WebP)!', 'warning');
       return;
     }
 
@@ -166,7 +166,7 @@ function initFormSubmission() {
 
     const number = document.getElementById('cccdNumberInput').value.trim();
     if (!/^[0-9]{12}$/.test(number) || !uploadedState.face || !uploadedState.front || !uploadedState.back) {
-      alert('Cần số CCCD 12 chữ số, ảnh chân dung và ảnh đầy đủ hai mặt.');
+      LVFeedback.notify('Cần số CCCD 12 chữ số, ảnh chân dung và ảnh đầy đủ hai mặt.', 'warning');
       return;
     }
 
@@ -199,9 +199,9 @@ function initFormSubmission() {
 
       await refreshWorkflowSession();
       await loadSubmittedVerification();
-      alert('Hồ sơ đã được lưu và gửi đến Admin để xét duyệt thành công!');
+      LVFeedback.notify('Hồ sơ đã được lưu và gửi đến Admin để xét duyệt thành công!', 'success');
     } catch (error) {
-      alert(error.message);
+      LVFeedback.notify(error.message, 'error');
     } finally {
       delete form.dataset.busy;
       button.disabled = false;

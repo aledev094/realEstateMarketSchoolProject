@@ -34,7 +34,7 @@ function initPhotoUploader() {
   dropzone.addEventListener('click', (e) => {
     // Avoid triggering when user clicks on a child button if any
     if (selectedPhotos.length >= MAX_PHOTOS) {
-      alert(`Bạn đã chọn tối đa ${MAX_PHOTOS} ảnh. Vui lòng xóa bớt ảnh nếu muốn chọn ảnh khác.`);
+      LVFeedback.notify(`Bạn đã chọn tối đa ${MAX_PHOTOS} ảnh. Vui lòng xóa bớt ảnh nếu muốn chọn ảnh khác.`, 'warning');
       return;
     }
     fileInput.click();
@@ -242,6 +242,9 @@ function initPostFormSubmit() {
     const ward = document.getElementById('propWard')?.selectedOptions[0]?.text || 'Phường Hòa Xuân';
     const street = document.getElementById('propStreet')?.value.trim() || '';
     const description = document.getElementById('propDescription')?.value.trim() || '';
+    const pin = window.LVMaps?.confirmedPin();
+    if (!pin) { setUploadMessage('Vui lòng xác nhận vị trí bất động sản trên bản đồ.'); document.getElementById('lvMapPicker')?.scrollIntoView({block:'center'}); return; }
+    if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(Number(document.getElementById('propArea')?.value)) || Number(document.getElementById('propArea')?.value) <= 0) { setUploadMessage('Giá và diện tích phải lớn hơn 0.'); return; }
 
     let user = {};
     try {
@@ -287,6 +290,7 @@ function initPostFormSubmit() {
         district: district,
         ward: ward,
         street: street,
+        latitude: pin.latitude, longitude: pin.longitude,
         description: description,
         status: 'PENDING', // Đang chờ Admin duyệt
         isVerifiedByAdmin: false,
@@ -300,15 +304,9 @@ function initPostFormSubmit() {
       };
 
       const serverProperty = await apiCreateProperty(newProperty, submissionPhotos.map(p => p.file), submissionDocuments.map(p => p.file), user.id);
-      if (serverProperty) {
-        Object.assign(newProperty, serverProperty, { storage: 'server' });
-        saved = true;
-      } else {
-        storedMediaIds = await PropertyMedia.save([...submissionPhotos, ...submissionDocuments].map(p => p.file));
-        newProperty.storage = 'browser';
-        newProperty.images = submissionPhotos.map((p, i) => ({ mediaId: storedMediaIds[i], imageUrl: p.thumbnail, thumbnail: i === 0, name: p.file.name }));
-        newProperty.documents = submissionDocuments.map((p, i) => ({ mediaId: storedMediaIds[submissionPhotos.length + i], name: p.file.name, contentType: p.file.type, size: p.file.size }));
-      }
+      if (!serverProperty?.id) throw new Error('Máy chủ chưa xác nhận lưu bài đăng. Kiểm tra hồ sơ trước khi thử lại.');
+      Object.assign(newProperty, serverProperty, { storage: 'server' });
+      saved = true;
 
       // 2. Lưu vào danh sách custom properties
       let customProps = [];

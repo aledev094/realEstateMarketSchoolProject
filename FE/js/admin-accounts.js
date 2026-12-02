@@ -140,7 +140,7 @@ async function loadKycDetail() {
 
   const id = new URLSearchParams(location.search).get('id');
   if (!id) {
-    alert('Không tìm thấy mã hồ sơ KYC trên thanh địa chỉ.');
+    LVFeedback.notify('Không tìm thấy mã hồ sơ KYC trên thanh địa chỉ.', 'error');
     return;
   }
 
@@ -208,7 +208,10 @@ async function loadAdminHistory() {
       workflowRequest('profile', 'profiles')
     ]);
 
-    const verifications = verificationsRes.status === 'fulfilled' ? (Array.isArray(verificationsRes.value) ? verificationsRes.value : []) : [];
+    if (verificationsRes.status !== 'fulfilled' || profilesRes.status !== 'fulfilled') {
+      throw new Error('Không tải được dữ liệu lịch sử. Vui lòng tải lại trang.');
+    }
+    const verifications = Array.isArray(verificationsRes.value) ? verificationsRes.value : [];
     const profiles = profilesRes.status === 'fulfilled' ? (Array.isArray(profilesRes.value) ? profilesRes.value : []) : [];
     const profileMap = new Map(profiles.map(p => [p.id, p]));
 

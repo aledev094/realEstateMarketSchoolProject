@@ -33,7 +33,7 @@ public class PropertyController {
     // 1. TẠO BÀI ĐĂNG (Xác thực bằng JWT, kiểm tra KYC VERIFIED trong PropertyService)
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> createProperty(
-            @ModelAttribute CreatePropertyRequest request,
+            @jakarta.validation.Valid @ModelAttribute CreatePropertyRequest request,
             @RequestParam(value = "images", required = false) List<MultipartFile> images,
             @RequestParam(value = "documents", required = false) List<MultipartFile> documents,
             @RequestHeader(value = "Authorization", required = false) String authorization) {
@@ -50,9 +50,16 @@ public class PropertyController {
 
     // 2. LẤY CHI TIẾT BĐS
     @GetMapping("/{id}")
-    public ResponseEntity<?> getPropertyDetail(@PathVariable String id) {
+    public ResponseEntity<?> getPropertyDetail(@PathVariable String id,
+            @RequestHeader(value="Authorization", required=false) String authorization) {
         try {
-            return ResponseEntity.ok(propertyService.getPropertyDetail(id));
+            PropertyResponse item = propertyService.getPropertyDetail(id);
+            if (!Set.of("AVAILABLE", "APPROVED", "SOLD").contains(item.getStatus()) && !accountSessionClient.isAdmin(authorization)) {
+                String owner = accountSessionClient.requireAccountId(authorization);
+                boolean owns = propertyService.ownsListing(owner,item.getProfileId());
+                if (!owns) return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok(item);
         } catch (Exception e) {
             return ResponseEntity.notFound().build();
         }

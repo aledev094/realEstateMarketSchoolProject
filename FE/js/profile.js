@@ -1,5 +1,6 @@
 /* Account-scoped profile dashboard. Empty data and request errors are distinct. */
 let profileLoadVersion=0;
+let profileDashboardToken=null,profileDashboardAccount=null;
 const profileEscape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const profileMoney=value=>typeof formatPriceVND==='function'?formatPriceVND(value):Number(value||0).toLocaleString('vi-VN')+' đồng';
 const profileStatus=value=>({AVAILABLE:'Đang bán',APPROVED:'Đang bán',SOLD:'Đã bán',PENDING:'Chờ duyệt',REJECTED:'Bị từ chối',HIDDEN:'Đã gỡ',ACTIVE:'Đang tìm kiếm',COMPLETED:'Hoàn thành',CONFIRMED:'Đã xác nhận',ACCEPTED:'Đã xác nhận',CANCELLED:'Đã hủy',CLOSED:'Đã đóng'}[value]||value||'');
@@ -18,21 +19,27 @@ document.addEventListener('DOMContentLoaded',()=>{
  document.querySelector('.btn-edit-profile')?.addEventListener('click',event=>{event.preventDefault();if(typeof openEditProfileModal==='function')openEditProfileModal();});
 });
 async function initProfileUserData(){
- const user=typeof getAuthUser==='function'?getAuthUser():null;const version=++profileLoadVersion;resetProfileDashboard();
+ const user=typeof getAuthUser==='function'?getAuthUser():null;const version=++profileLoadVersion;
+ const token=localStorage.getItem('landvista_token'), account=user?.id||null;
+ // Retain the rendered dashboard while refreshing the same session.
+ if(!account||!token||profileDashboardToken!==token||profileDashboardAccount!==account)resetProfileDashboard();
+ profileDashboardToken=token;profileDashboardAccount=account;
  if(!user?.id)return;
  if(user.role==='ADMIN'){location.href='admin.html';return;}
  let profile;
  try{profile=await workflowRequest('profile','profiles/account/'+encodeURIComponent(user.id));}
  catch(error){if(version!==profileLoadVersion)return;document.querySelectorAll('.panel-items-list,.reviews-list,.appointment-list,.favorites-grid').forEach(el=>el.textContent='Không tải được dữ liệu hồ sơ.');profileText('.rating-count','Không tải được đánh giá');return;}
- if(version!==profileLoadVersion||getAuthUser()?.id!==user.id)return;
+ if(version!==profileLoadVersion||localStorage.getItem('landvista_token')!==token||getAuthUser()?.id!==user.id)return;
  profileText('.profile-name-row h1',profile.fullName||'');profileText('.contact-item:nth-child(1) span',profile.email||'Chưa cập nhật email');profileText('.contact-item:nth-child(2) span',profile.phone||'Chưa cập nhật số điện thoại');
  profileText('.contact-item:nth-child(3) span',profile.createdAt?'Tham gia từ '+new Date(profile.createdAt).toLocaleDateString('vi-VN'):'Chưa cập nhật ngày tham gia');
  const verified=['VERIFIED','APPROVED'].includes(profile.kycStatus);const check=document.querySelector('.profile-name-row .verified-icon');if(check)check.hidden=!verified;
+ const postSale=document.querySelector('.panel-sales .btn-panel-action');if(postSale)postSale.hidden=!verified;
+ const headerSale=document.getElementById('btnProfilePostSale');if(headerSale){const label=Array.from(headerSale.childNodes).reverse().find(n=>n.nodeType===3&&n.textContent.trim());if(label)label.textContent=verified?' Đăng tin bán':' Đăng ký người bán';}
  profileText('.profile-brand-banner .banner-left span:nth-child(2)',verified?'Người bán đã xác minh':profile.kycStatus==='PENDING'?'Hồ sơ người bán đang chờ duyệt':'Hồ sơ người dùng');
  profileText('.profile-brand-banner .banner-badge span',verified?'Đã xác minh':'Chưa xác minh');
  const personal=document.querySelectorAll('.readonly-input-box span');if(personal[0])personal[0].textContent=profile.phone||'Chưa cập nhật';if(personal[1])personal[1].textContent=profile.email||'Chưa cập nhật';
  document.querySelectorAll('.field-status-badge').forEach(el=>el.hidden=true);
- const current=()=>version===profileLoadVersion&&getAuthUser()?.id===user.id;
+ const current=()=>version===profileLoadVersion&&localStorage.getItem('landvista_token')===token&&getAuthUser()?.id===user.id;
  const run=async(task,render,fail)=>{try{const data=await task();if(current())await render(data);}catch(error){if(current())fail(error);}};
  const bookingVersion=++appointmentRefreshVersion;
  await Promise.allSettled([
@@ -78,20 +85,58 @@ async function renderOwnReviews(reviews,current){
 function profileAppointmentSubtitle(text){const list=document.querySelector('.appointment-list');const panel=list?.closest('.sub-panel');const p=panel?.querySelector('.panel-title-box p');if(p)p.textContent=text;}
 let appointmentProfile=null;let appointmentRefreshVersion=0;
 let appointmentFocusedBooking='';
+let lvAppointmentFilter = 'active';
+let lvAppointmentAccount = '';
 function renderOwnAppointments(items,profile){
  appointmentProfile=profile;
- const list=document.querySelector('.appointment-list');list.replaceChildren();profileBadge('appointments',items.length);
- const upcoming=items.filter(a=>['PENDING','CONFIRMED','ACCEPTED'].includes(a.status)&&new Date(a.appointmentTime)>=new Date());profileAppointmentSubtitle(items.length+' cuộc hẹn · '+upcoming.length+' sắp tới');
- for(const a of items){const partner=a.buyerProfileId===profile.id?a.sellerName:a.buyerName;const time=new Date(a.appointmentTime);const card=profileCard(partner?'Cuộc hẹn với '+partner:'Cuộc hẹn',time.toLocaleString('vi-VN')+' · '+profileStatus(a.status)+' · '+(a.meetingLocation||a.meetingLink||'Chưa có địa điểm'));card.classList.add('appointment-item');card.dataset.bookingId=a.id;const note=document.createElement('p');note.textContent=a.notes||'';card.append(note);if(a.propertyId){const link=document.createElement('a');link.href='property-detail.html?id='+encodeURIComponent(a.propertyId);link.textContent='Xem bài đăng liên quan';card.append(link);}if(a.demandId){const link=document.createElement('a');link.href='demand-detail.html?id='+encodeURIComponent(a.demandId);link.textContent='Xem bài tìm mua';card.append(link);}const direction=document.createElement('p');direction.textContent=a.buyerProfileId===profile.id?'Bạn đã gửi yêu cầu':'Bạn nhận được yêu cầu';card.append(direction);if(a.resultFeedback){const feedback=document.createElement('p');feedback.textContent='Phản hồi: '+a.resultFeedback;card.append(feedback);}const actions=document.createElement('div');actions.style='display:flex;gap:8px;margin-top:10px';if(a.status==='PENDING'&&a.sellerProfileId===profile.id)for(const [status,label]of [['CONFIRMED','Chấp nhận'],['REJECTED','Từ chối']]){const button=document.createElement('button');button.textContent=label;button.className='btn-header-outline';button.onclick=async()=>{button.disabled=true;try{await updateAccountBooking(a.id,status);await refreshOwnAppointments();}finally{button.disabled=false;}};actions.append(button);}if(['PENDING','CONFIRMED','ACCEPTED'].includes(a.status)){const cancel=document.createElement('button');cancel.textContent='Hủy cuộc hẹn';cancel.className='btn-header-outline';cancel.onclick=async()=>{cancel.disabled=true;try{await updateAccountBooking(a.id,'CANCELLED');await refreshOwnAppointments();}finally{cancel.disabled=false;}};actions.append(cancel);}card.append(actions);list.append(card);}
- if(!items.length)list.textContent='Bạn chưa có cuộc hẹn.';
+ const list=document.querySelector('.appointment-list');if(!list)return;
+ const accountKey=profile.accountId||profile.id;
+ if(lvAppointmentAccount!==accountKey){lvAppointmentAccount=accountKey;lvAppointmentFilter='active';}
+ const active=a=>['PENDING','CONFIRMED','ACCEPTED'].includes(a.status);
+ const upcoming=items.filter(a=>active(a)&&new Date(a.appointmentTime)>=new Date());
  const requestedBooking=new URLSearchParams(location.search).get('bookingId');
- const focusKey=(profile.accountId||profile.id)+':'+requestedBooking;
+ const focusKey=accountKey+':'+requestedBooking;
+ if(requestedBooking&&appointmentFocusedBooking!==focusKey&&items.some(a=>String(a.id)===requestedBooking))lvAppointmentFilter='all';
+ const previousFilterFocus=list.contains(document.activeElement)&&document.activeElement.dataset.appointmentFilter;
+ list.replaceChildren();profileBadge('appointments',items.length);
+ profileAppointmentSubtitle(items.length+' cuộc hẹn · '+upcoming.length+' sắp tới');
+ const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
+ const filters=make('div','lv-appointment-filter');filters.setAttribute('aria-label','Lọc cuộc hẹn');
+ const empty=make('p','lv-appointment-empty');
+ const groups=[['active','Đang hoạt động',items.filter(active).length],['history','Lịch sử',items.filter(a=>!active(a)).length],['all','Tất cả',items.length]];
+ const apply=()=>{
+  let visible=0;
+  list.querySelectorAll('.lv-appointment-card').forEach(card=>{const on=lvAppointmentFilter==='all'||(lvAppointmentFilter==='active'?card.dataset.active==='true':card.dataset.active!=='true');card.hidden=!on;if(on)visible++;});
+  filters.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.appointmentFilter===lvAppointmentFilter)));
+  empty.hidden=visible>0;empty.textContent=items.length?'Không có cuộc hẹn trong nhóm này.':'Bạn chưa có cuộc hẹn.';
+ };
+ for(const [key,label,count] of groups){const btn=make('button','',label+' ('+count+')');btn.type='button';btn.dataset.appointmentFilter=key;btn.onclick=()=>{lvAppointmentFilter=key;apply();};filters.append(btn);}
+ list.append(filters);
+ for(const a of items){
+  const outgoing=a.buyerProfileId===profile.id;
+  const partner=outgoing?a.sellerName:a.buyerName;
+  const card=make('article','appointment-item lv-appointment-card');card.dataset.bookingId=a.id;card.dataset.status=a.status;card.dataset.active=String(active(a));
+  const top=make('div','lv-appointment-top');top.append(make('strong','lv-appointment-name',partner?'Cuộc hẹn với '+partner:'Cuộc hẹn'),make('span','lv-appointment-status',profileStatus(a.status)));card.append(top);
+  const time=new Date(a.appointmentTime);card.append(make('p','lv-appointment-time',Number.isNaN(time.getTime())?'Chưa có thời gian':time.toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'})));
+  card.append(make('p','',a.meetingLocation||a.meetingLink||'Chưa có địa điểm'),make('p','',outgoing?'Bạn đã gửi yêu cầu':'Bạn nhận được yêu cầu'));
+  if(a.notes)card.append(make('p','lv-appointment-note',a.notes));
+  if(a.resultFeedback)card.append(make('p','lv-appointment-note','Phản hồi: '+a.resultFeedback));
+  const actions=make('div','lv-appointment-actions');
+  if(a.propertyId){const link=make('a','','Xem bài đăng liên quan');link.href='property-detail.html?id='+encodeURIComponent(a.propertyId);actions.append(link);}
+  if(a.demandId){const link=make('a','','Xem bài tìm mua');link.href='demand-detail.html?id='+encodeURIComponent(a.demandId);actions.append(link);}
+  const addAction=(status,label,cls)=>{const button=make('button',cls,label);button.type='button';button.onclick=async()=>{button.disabled=true;try{if(await updateAccountBooking(a.id,status))await refreshOwnAppointments();}finally{button.disabled=false;}};actions.append(button);};
+  if(a.status==='PENDING'&&a.sellerProfileId===profile.id){addAction('CONFIRMED','Chấp nhận','btn-header-outline');addAction('REJECTED','Từ chối','lv-appointment-cancel');}
+  if(active(a))addAction('CANCELLED','Hủy cuộc hẹn','lv-appointment-cancel');
+  if(actions.childElementCount)card.append(actions);list.append(card);
+ }
+ list.append(empty);apply();
+ if(previousFilterFocus)filters.querySelector('[data-appointment-filter="'+previousFilterFocus+'"]')?.focus({preventScroll:true});
  if(requestedBooking&&appointmentFocusedBooking!==focusKey){
   const target=Array.from(list.querySelectorAll('[data-booking-id]')).find(card=>card.dataset.bookingId===requestedBooking);
   if(target){appointmentFocusedBooking=focusKey;target.tabIndex=-1;target.style.outline='2px solid #059669';target.scrollIntoView?.({behavior:'smooth',block:'center'});target.focus({preventScroll:true});}
  }
  const panel=list.closest('.sub-panel');panel?.querySelectorAll('a[href="#history"],a[href="#calendar"]').forEach(link=>link.hidden=true);
- const create=panel?.querySelector('.btn-header-outline');if(create){create.onclick=()=>location.href='search.html';}
+ const create=panel?.querySelector('.sub-panel-header .btn-header-outline, .panel-header .btn-header-outline')||Array.from(panel?.querySelectorAll('.btn-header-outline')||[]).find(b=>!list.contains(b));if(create){create.onclick=()=>location.href='search.html';}
 }
 function renderOwnDemands(items){
  const list=document.querySelector('.panel-demands .panel-items-list');list.replaceChildren();profileBadge('demands',items.length);profileText('.panel-demands .panel-title-box p',items.length+' yêu cầu tìm mua');
@@ -104,7 +149,7 @@ function renderOwnDemands(items){
   card.querySelector('.item-location').textContent=[d.fullLocation||[d.desiredWard,d.desiredDistrict,d.desiredCity].filter(Boolean).join(', '),area?area+' m²':''].filter(Boolean).join(' · ');
   card.querySelector('.status-badge').textContent=profileStatus(d.status);
   const budget=d.formattedPrice||[d.minPrice,d.maxPrice].filter(v=>v!=null).map(profileMoney).join(' – ');
-  card.querySelector('.demand-budget').textContent=budget?'Tài chính: '+budget:'Giá thỏa thuận';
+  card.querySelector('.demand-budget').textContent=budget?'Tài chính: '+String(budget).replace(/^(?:Tài chính:\s*)+/i,''):'Giá thỏa thuận';
   const params=new URLSearchParams();if(d.desiredPropertyType)params.set('propertyType',d.desiredPropertyType);if(d.desiredCity)params.set('city',d.desiredCity);if(d.minPrice!=null)params.set('minPrice',d.minPrice);if(d.maxPrice!=null)params.set('maxPrice',d.maxPrice);
   card.querySelector('a').href='search.html?'+params;const detail=document.createElement('a');detail.className='action-link';detail.textContent='Xem chi tiết';detail.href='demand-detail.html?id='+encodeURIComponent(d.id);card.querySelector('.item-actions').prepend(detail);list.append(card);
  }
@@ -125,14 +170,14 @@ async function renderOwnFavorites(items){
   const sub=(p?profileMoney(p.price)+' · '+[p.district,p.city].filter(Boolean).join(', '):'Đã lưu ngày '+new Date(item.createdAt).toLocaleDateString('vi-VN'));
   const card=profileCard(title,sub,'property-detail.html?id='+encodeURIComponent(item.propertyId));
   const rm=document.createElement('button');rm.type='button';rm.textContent='Bỏ lưu';rm.className='btn-header-outline';rm.style='margin-top:8px;font-size:12px;padding:4px 10px';
-  rm.onclick=async()=>{try{await workflowRequest('profile','saved-properties?propertyId='+encodeURIComponent(item.propertyId),{method:'DELETE'});initProfileUserData();}catch(e){alert('Không thể bỏ lưu: '+e.message);}};
+  rm.onclick=async()=>{try{await workflowRequest('profile','saved-properties?propertyId='+encodeURIComponent(item.propertyId),{method:'DELETE'});initProfileUserData();}catch(e){LVFeedback.notify('Không thể bỏ lưu: '+e.message, 'error');}};
   card.append(rm);
   grid.append(card);
  }
  for(const d of savedDemands){
   const card=profileCard('[Tìm đất] '+(d.title||'Yêu cầu tìm mua'),(d.formattedPrice||'Thỏa thuận')+' · '+(d.desiredCity||''),'demand-detail.html?id='+encodeURIComponent(d.id));
   const rm=document.createElement('button');rm.type='button';rm.textContent='Bỏ lưu';rm.className='btn-header-outline';rm.style='margin-top:8px;font-size:12px;padding:4px 10px';
-  rm.onclick=async()=>{try{await workflowRequest('demand','demands/'+encodeURIComponent(d.id)+'/save',{method:'DELETE'});initProfileUserData();}catch(e){alert('Không thể bỏ lưu: '+e.message);}};
+  rm.onclick=async()=>{try{await workflowRequest('demand','demands/'+encodeURIComponent(d.id)+'/save',{method:'DELETE'});initProfileUserData();}catch(e){LVFeedback.notify('Không thể bỏ lưu: '+e.message, 'error');}};
   card.append(rm);
   grid.append(card);
  }
@@ -141,7 +186,7 @@ async function renderOwnFavorites(items){
 function applyProfileFilter(kind){const button=document.querySelector('.filter-'+kind+'-btn.active');const filter=button?.dataset.filter||'active';const selector=kind==='sale'?'[data-sale-status]':'[data-demand-status]';document.querySelectorAll(selector).forEach(card=>{const status=kind==='sale'?card.dataset.saleStatus:card.dataset.demandStatus;const show=kind==='sale'?(filter==='all'?true:filter==='sold'?status==='SOLD':['AVAILABLE','APPROVED'].includes(status)):(filter==='active'?status==='ACTIVE':status!=='ACTIVE');card.hidden=!show;});}
 // 2. Xử lý các nút Hành động Đăng tin bán và Đăng yêu cầu
 function initActionButtons() {
-  function handlePostSale(e) {
+  async function handlePostSale(e) {
     if (e) e.preventDefault();
     const isLogged = typeof isAuthenticated === 'function' ? isAuthenticated() : !!localStorage.getItem('landvista_currentUser');
     if (!isLogged) {
@@ -157,9 +202,9 @@ function initActionButtons() {
     if (kyc === 'APPROVED' || kyc === 'VERIFIED') {
       window.location.href = 'post-property.html';
     } else if (kyc === 'PENDING') {
-      alert('Hồ sơ xác thực người bán của bạn đang được Ban quản trị (Admin) xét duyệt trong 24h.\n\nBạn sẽ có thể đăng tin bán đất ngay khi nhận được thông báo phê duyệt qua chuông hệ thống!');
+      LVFeedback.notify('Hồ sơ xác thực người bán của bạn đang được Ban quản trị (Admin) xét duyệt trong 24h.\n\nBạn sẽ có thể đăng tin bán đất ngay khi nhận được thông báo phê duyệt qua chuông hệ thống!', 'warning');
     } else {
-      if (confirm('Bạn cần đăng ký xác thực quyền người bán trước khi đăng tin bán đất.\n\nChuyển đến trang xác thực ngay bây giờ?')) {
+      if (await LVFeedback.ask('Bạn cần đăng ký xác thực quyền người bán trước khi đăng tin bán đất.\n\nChuyển đến trang xác thực ngay bây giờ?')) {
         sessionStorage.setItem('landvista_return_url', 'post-property.html');
         window.location.href = 'seller-verification.html';
       }
@@ -323,7 +368,7 @@ function openAccountSecurityModal() {
       const currentPassword = modal.querySelector('#lvCurPwd').value;
       const newPassword = modal.querySelector('#lvNewPwd').value;
       const conf = modal.querySelector('#lvConfPwd').value;
-      if (newPassword !== conf) { alert('Mật khẩu xác nhận không khớp!'); return; }
+      if (newPassword !== conf) { LVFeedback.notify('Mật khẩu xác nhận không khớp!', 'warning'); return; }
       try {
         const res = await workflowRequest('identity', 'auth/change-password', {
           method: 'POST',
@@ -331,11 +376,11 @@ function openAccountSecurityModal() {
         });
         if (res?.token) localStorage.setItem('landvista_token', res.token);
         if (res?.refreshToken) localStorage.setItem('landvista_refreshToken', res.refreshToken);
-        alert(res?.message || 'Đổi mật khẩu thành công!');
+        LVFeedback.notify(res?.message || 'Đổi mật khẩu thành công!', 'success');
         ev.target.reset();
         close();
       } catch (err) {
-        alert('Không thể đổi mật khẩu: ' + err.message);
+        LVFeedback.notify('Không thể đổi mật khẩu: ' + err.message, 'error');
       }
     });
   }

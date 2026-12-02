@@ -52,6 +52,12 @@ Thumbs.db
 
 # Temporary scratch folder
 scratch/
+.landvista-*/
+*.bak
+*.bak.*
+.env.*
+!.env.example
+!**/.env.example
 
 # Reference archives / other projects
 9.5_3121410139_3121410375_3121410422/

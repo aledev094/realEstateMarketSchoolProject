@@ -1,0 +1,15 @@
+﻿id,name,email,role,kyc,tier
+acc-admin-01,Quản Trị Viên Hệ Thống,admin@landvista.com,ADMIN,VERIFIED,FREE
+acc-seller-01,Nguyễn Thị Minh Anh (Chủ đất Đà Nẵng),minhanh.nguyen@gmail.com,SELLER,VERIFIED,FREE
+acc-seller-02,Trần Thị Bình,tranthib@gmail.com,BUYER,UNVERIFIED,FREE
+acc-buyer-01,Lê Quan Cường (Nhà Đầu Tư),lequanc@gmail.com,BUYER,UNVERIFIED,FREE
+acc-seller-03,Phạm Hoàng Nam,seller03@example.test,SELLER,VERIFIED,FREE
+acc-seller-04,Vũ Ngọc Hà,seller04@example.test,SELLER,VERIFIED,FREE
+acc-seller-05,Đỗ Minh Khôi,seller05@example.test,SELLER,VERIFIED,FREE
+acc-seller-06,Lương Thu Trang,seller06@example.test,SELLER,VERIFIED,FREE
+acc-buyer-02,Trần Bảo Ngọc,buyer02@example.test,BUYER,UNVERIFIED,FREE
+acc-buyer-03,Nguyễn Đức Huy,buyer03@example.test,BUYER,UNVERIFIED,FREE
+acc-buyer-04,Phan Quỳnh Mai,buyer04@example.test,BUYER,UNVERIFIED,FREE
+acc-buyer-05,Hồ Quốc An,buyer05@example.test,BUYER,UNVERIFIED,FREE
+acc-applicant-02,Bùi Thanh Tâm,applicant02@example.test,BUYER,UNVERIFIED,FREE
+acc-applicant-03,Lê Khánh Vy,applicant03@example.test,BUYER,UNVERIFIED,FREE

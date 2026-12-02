@@ -125,6 +125,7 @@ services:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
       IDENTITY_SERVICE_URL: http://identity-service:8081
       PROFILE_SERVICE_URL: http://profile-service:8082
+      PROPERTY_SERVICE_URL: http://property-service:8083
       NOTIFICATION_SERVICE_URL: http://notification-service:8087
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-landvista-internal-secret-key}
     restart: unless-stopped
@@ -168,6 +169,7 @@ services:
         condition: service_started
     environment:
       PAYMENT_DB_URL: jdbc:mysql://mysql-server:3306/realestate_payment?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+      IDENTITY_SERVICE_URL: http://identity-service:8081
       DB_USERNAME: ${DB_USERNAME:-root}
       DB_PASSWORD: ${DB_PASSWORD:-root}
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
@@ -175,7 +177,7 @@ services:
       PROFILE_SERVICE_URL: http://profile-service:8082
       JWT_SECRET: ${JWT_SECRET:-DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan}
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-landvista-internal-secret-key}
-      PAYMENT_DEMO_ENABLED: ${PAYMENT_DEMO_ENABLED:-true}
+      PAYMENT_DEMO_ENABLED: ${PAYMENT_DEMO_ENABLED:-false}
       PAYMENT_DEMO_KEY: ${PAYMENT_DEMO_KEY:-landvista-demo-key}
     restart: unless-stopped
 
@@ -193,6 +195,7 @@ services:
         condition: service_started
     environment:
       NOTIFICATION_DB_URL: jdbc:mysql://mysql-server:3306/realestate_notification?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+      IDENTITY_SERVICE_URL: http://identity-service:8081
       DB_USERNAME: ${DB_USERNAME:-root}
       DB_PASSWORD: ${DB_PASSWORD:-root}
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/

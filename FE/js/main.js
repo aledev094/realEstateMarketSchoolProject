@@ -297,12 +297,12 @@ async function loadMarketplaceStatistics() {
 
     if (statListings && propsRes.status === 'fulfilled') {
       const totalProps = propsRes.value?.totalElements || (Array.isArray(propsRes.value) ? propsRes.value.length : 0);
-      statListings.textContent = totalProps > 0 ? `${totalProps}+ tin` : 'Đang mở bán';
+      statListings.textContent = `${totalProps} tin`;
     }
 
     if (statAgents && statsRes.status === 'fulfilled') {
       const verifiedSellers = statsRes.value?.verifiedSellers || 0;
-      statAgents.textContent = verifiedSellers > 0 ? `${verifiedSellers}+ đối tác` : 'Đã xác thực';
+      statAgents.textContent = `${verifiedSellers} người`;
     }
   } catch (err) {
     // Keep default display

@@ -31,27 +31,36 @@ public class PaymentController {
     @org.springframework.beans.factory.annotation.Value("${app.vip.duration-days:30}")
     private long configuredDays;
 
-    @org.springframework.beans.factory.annotation.Value("${app.demo.enabled:true}")
+    @org.springframework.beans.factory.annotation.Value("${app.demo.enabled:false}")
     private boolean demoEnabled;
+    @org.springframework.beans.factory.annotation.Value("${LANDVISTA_DEMO_CHECKOUT_BASE:}") private String demoCheckoutBase;
 
     @PostMapping("/topups")
     public TransactionResponse topup(@RequestHeader(value="Authorization",required=false) String bearer,
                                      @Valid @RequestBody TopupRequest request) {
-        return service.createTopup(actor.requireAccount(bearer),request);
+        String accountId = actor.requireAccount(bearer);
+        if (!demoEnabled) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Cổng thanh toán demo chưa được bật.");
+        return service.createTopup(accountId,request);
     }
 
     @PostMapping("/topups/{id}/confirm-demo")
     public TransactionResponse confirmTopupDemo(@RequestHeader(value="Authorization",required=false) String bearer,
                                                 @PathVariable String id) {
-        if (!demoEnabled) {
+        if (!demoEnabled || (demoCheckoutBase != null && !demoCheckoutBase.isBlank())) {
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Chế độ xác nhận nạp tiền demo đang tắt.");
         }
         return service.confirmOwnedDemo(actor.requireAccount(bearer), id);
     }
+    @PostMapping("/topups/{id}/cancel")
+    public TransactionResponse cancelTopup(@RequestHeader(value="Authorization",required=false) String bearer,@PathVariable String id) {
+        return service.cancelOwnedTopup(actor.requireAccount(bearer),id);
+    }
     @PostMapping("/vip-purchases")
     public TransactionResponse vip(@RequestHeader(value="Authorization",required=false) String bearer,
                                    @Valid @RequestBody VipPurchaseRequest request) {
-        return service.purchaseVip(actor.requireAccount(bearer),request);
+        String accountId = actor.requireAccount(bearer);
+        if ("DEMO_QR".equals(request.paymentMethod()) && !demoEnabled) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Cổng thanh toán demo chưa được bật.");
+        return service.purchaseVip(accountId,request);
     }
     @GetMapping("/wallet")
     public Map<String,Object> wallet(@RequestHeader(value="Authorization",required=false) String bearer) {

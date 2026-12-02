@@ -29,7 +29,7 @@ app:
   notification:
     url: ${NOTIFICATION_URL:http://localhost:8087}
   demo:
-    enabled: ${PAYMENT_DEMO_ENABLED:true}
+    enabled: ${PAYMENT_DEMO_ENABLED:false}
     key: ${PAYMENT_DEMO_KEY:landvista-demo-key}
   qr:
     expires-minutes: ${PAYMENT_QR_EXPIRY_MINUTES:30}

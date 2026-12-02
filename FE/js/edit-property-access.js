@@ -5,17 +5,36 @@ document.addEventListener('DOMContentLoaded', () => {
   let revision = 0;
   let loaded = false;
   let saving = false;
+  let authorizedToken = null;
+  let inFlight = null;
+  let inFlightToken = null;
 
-  async function checkAccess() {
+  function checkAccess() {
+    const requestToken = localStorage.getItem('landvista_token');
+    if (inFlight && inFlightToken === requestToken) return inFlight;
+    inFlightToken = requestToken;
+    const task = verifyAccess(requestToken);
+    inFlight = task;
+    task.finally(() => {
+      if (inFlight === task) { inFlight = null; inFlightToken = null; }
+    });
+    return task;
+  }
+
+  async function verifyAccess(requestToken) {
     const currentRevision = ++revision;
-    form.hidden = true;
-    status.hidden = false;
-    status.textContent = 'Đang kiểm tra quyền chỉnh sửa…';
+    // Do not collapse an already-authorized form just because the tab regains focus.
+    // A changed session must still hide the editor while authorization is checked.
+    if (!loaded || form.hidden || authorizedToken !== requestToken || !requestToken) {
+      form.hidden = true;
+      status.hidden = false;
+      status.textContent = 'Đang kiểm tra quyền chỉnh sửa…';
+    }
     try {
       if (!propertyId) throw new Error('Thiếu mã bài đăng cần chỉnh sửa.');
       const property = await workflowRequest('property', 'properties/' + encodeURIComponent(propertyId));
       const allowed = await canEditProperty(property);
-      if (currentRevision !== revision) return;
+      if (currentRevision !== revision || localStorage.getItem('landvista_token') !== requestToken) return false;
       if (!allowed) throw new Error('Chỉ chủ bài đăng mới có quyền chỉnh sửa bài này.');
       if (!loaded) {
         document.getElementById('editTitle').value = property.title || '';
@@ -48,25 +67,30 @@ document.addEventListener('DOMContentLoaded', () => {
             e.preventDefault();
             const nextStatus = property.status === 'SOLD' ? 'HIDDEN' : 'SOLD';
             const label = nextStatus === 'SOLD' ? 'Đánh dấu bài đăng này là ĐÃ BÁN?' : 'Ẩn bài đăng này khỏi sàn giao dịch?';
-            if (!confirm(label)) return;
+            if (!await LVFeedback.ask(label)) return;
             dangerBtn.disabled = true;
             try {
               await workflowRequest('property', `properties/${encodeURIComponent(propertyId)}/status?status=${nextStatus}`, { method: 'PATCH' });
-              alert('Cập nhật trạng thái bài đăng thành công!');
+              await LVFeedback.notify('Cập nhật trạng thái bài đăng thành công!', 'success');
               window.location.href = 'profile.html#sales';
             } catch (err) {
-              alert('Không thể đổi trạng thái: ' + err.message);
+              LVFeedback.notify('Không thể đổi trạng thái: ' + err.message, 'error');
               dangerBtn.disabled = false;
             }
           });
         }
+        window.LVMaps?.attachLegacyPicker(property, propertyId);
         loaded = true;
       }
+      authorizedToken = requestToken;
       status.hidden = true;
       form.hidden = false;
       return true;
     } catch (error) {
-      if (currentRevision !== revision) return;
+      if (currentRevision !== revision || localStorage.getItem('landvista_token') !== requestToken) return false;
+      authorizedToken = null;
+      form.hidden = true;
+      status.hidden = false;
       status.textContent = error.message || 'Không thể kiểm tra quyền chỉnh sửa. Vui lòng thử lại.';
       return false;
     }

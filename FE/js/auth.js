@@ -17,6 +17,8 @@ async function workflowRequest(service, endpoint, options = {}, _retried = false
   try {
     response = await fetch(`${cfg.gatewayApi}/${cleanEndpoint}`, { ...options, headers });
   } catch (gwErr) {
+    const method = String(options.method || 'GET').toUpperCase();
+    if (!['GET','HEAD','OPTIONS'].includes(method)) throw new Error('Không kết nối được máy chủ hoặc chưa rõ kết quả. Hãy kiểm tra dữ liệu đã lưu trước khi gửi lại.');
     const directPort = cfg.isLocal ? cfg.directPorts[service] : null;
     if (!directPort) throw new Error('Không kết nối được máy chủ. Vui lòng thử lại sau.');
     try {
@@ -35,7 +37,7 @@ async function workflowRequest(service, endpoint, options = {}, _retried = false
           method: 'POST',
           body: JSON.stringify({ refreshToken })
         }, true);
-        if (refreshed && refreshed.token) {
+        if (refreshed && refreshed.token && localStorage.getItem('landvista_refreshToken') === refreshToken) {
           localStorage.setItem('landvista_token', refreshed.token);
           return workflowRequest(service, endpoint, options, true);
         }
@@ -64,7 +66,7 @@ function saveWorkflowSession(account, profile) {
     kycStatus: profile.kycStatus || 'UNVERIFIED',
     isSeller: seller,
     isAdmin: account.role === 'ADMIN',
-    avatar: profile.avatarUrl || 'pictures/profile/user-avatar.png',
+    avatar: profile.avatarUrl || 'pictures/profile/default-avatar.png',
     accountTier: profile.accountTier || 'FREE',
     status: account.status
   };
@@ -101,7 +103,7 @@ const SEED_ACCOUNTS = [
     role: 'ADMIN',
     phone: '0901000001',
     password: '123456',
-    avatar: 'pictures/profile/user-avatar.png',
+    avatar: 'pictures/profile/demo-admin.png',
     kycStatus: 'VERIFIED',
     accountTier: 'ENTERPRISE',
     isSeller: true,
@@ -116,7 +118,7 @@ const SEED_ACCOUNTS = [
     role: 'SELLER',
     phone: '0905 123 456',
     password: '123456',
-    avatar: 'pictures/profile/user-avatar.png',
+    avatar: 'pictures/profile/demo-minh-anh.png',
     kycStatus: 'VERIFIED',
     accountTier: 'VIP_PRO',
     isSeller: true,
@@ -130,7 +132,7 @@ const SEED_ACCOUNTS = [
     role: 'SELLER',
     phone: '0903000003',
     password: '123456',
-    avatar: 'pictures/profile/user-avatar.png',
+    avatar: 'pictures/profile/demo-thi-binh.png',
     kycStatus: 'PENDING',
     accountTier: 'FREE',
     isSeller: false,
@@ -144,7 +146,7 @@ const SEED_ACCOUNTS = [
     role: 'BUYER',
     phone: '0904000004',
     password: '123456',
-    avatar: 'pictures/profile/user-avatar.png',
+    avatar: 'pictures/profile/demo-quan-cuong.png',
     kycStatus: 'UNVERIFIED',
     accountTier: 'FREE',
     isSeller: false,
@@ -156,7 +158,8 @@ const SEED_ACCOUNTS = [
 function getAuthUser() {
   try {
     const raw = localStorage.getItem('landvista_currentUser');
-    if (!raw) return null;
+    const token = localStorage.getItem('landvista_token');
+    if (!raw || !token || token.startsWith('mock_token_')) return null;
     return JSON.parse(raw);
   } catch (e) {
     return null;
@@ -190,7 +193,7 @@ function getReturnUrl() {
   let targetUrl = '';
 
   if (redirectParam && redirectParam.trim()) {
-    targetUrl = decodeURIComponent(redirectParam.trim());
+    targetUrl = redirectParam.trim();
   } else {
     const sessionUrl = sessionStorage.getItem('landvista_return_url');
     if (sessionUrl && sessionUrl.trim()) {
@@ -204,7 +207,11 @@ function getReturnUrl() {
     targetUrl = 'index.html';
   }
 
-  return targetUrl;
+  try {
+    const url = new URL(targetUrl, window.location.href);
+    if (url.origin !== window.location.origin || !['http:', 'https:'].includes(url.protocol)) return 'index.html';
+    return url.href;
+  } catch (_) { return 'index.html'; }
 }
 
 // 4. Đăng xuất tài khoản
@@ -461,7 +468,7 @@ function initForgotPassword() {
       btn.disabled = true; btn.textContent = 'Đang xử lý...';
       try {
         await workflowRequest('identity', 'auth/reset-password', { method: 'POST', body: JSON.stringify({ tokenCode, newPassword }) });
-        alert('Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay.');
+        LVFeedback.notify('Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay.', 'success');
         const emailInput = document.getElementById('loginEmail');
         if (emailInput) emailInput.value = modal.querySelector('#lvForgotEmail').value.trim();
         close();
@@ -495,7 +502,7 @@ function initFormSubmissions() {
   const isRegister=form===register;
   const email=document.getElementById(isRegister?'regEmail':'loginEmail').value.trim();
   const password=document.getElementById(isRegister?'regPassword':'loginPassword').value;
-  if(isRegister && password!==document.getElementById('regConfirmPassword').value){alert('Mật khẩu xác nhận không trùng khớp');return;}
+  if(isRegister && password!==document.getElementById('regConfirmPassword').value){LVFeedback.notify('Mật khẩu xác nhận không trùng khớp', 'warning');return;}
   const button=form.querySelector('.btn-submit-auth'),original=button?.innerHTML;form.dataset.busy='true';if(button)button.disabled=true;
   try {
     const body=isRegister?{fullName:document.getElementById('regName').value.trim(),email,phoneNumber:document.getElementById('regPhone').value.trim(),password}:{loginIdentifier:email,password};
@@ -503,47 +510,30 @@ function initFormSubmissions() {
     try {result=await workflowRequest('identity','auth/'+(isRegister?'register':'login'),{method:'POST',body:JSON.stringify(body)});}
     catch(error){
       if(!isRegister && error.message.includes('chưa được kích hoạt')){
-        const tokenCode=prompt('Nhập mã kích hoạt đã gửi tới email đăng ký:');if(!tokenCode)throw error;
+        const tokenCode=await LVFeedback.input('Nhập mã kích hoạt đã gửi tới email đăng ký:');if(!tokenCode)throw error;
         await workflowRequest('identity','auth/verify-email',{method:'POST',body:JSON.stringify({tokenCode})});
         result=await workflowRequest('identity','auth/login',{method:'POST',body:JSON.stringify(body)});
       } else if (!isRegister) {
-        const normalized = email.toLowerCase().trim();
-        const seed = SEED_ACCOUNTS.find(a => (a.email.toLowerCase() === normalized || (a.aliases && a.aliases.includes(normalized))) && a.password === password);
-        if (seed) {
-          const user = {
-            id: seed.id,
-            profileId: seed.profileId,
-            email: seed.email,
-            phone: seed.phone,
-            name: seed.name,
-            role: seed.role,
-            kycStatus: seed.kycStatus,
-            isSeller: seed.isSeller,
-            isAdmin: seed.isAdmin,
-            avatar: seed.avatar,
-            accountTier: seed.accountTier,
-            status: 'ACTIVE'
-          };
-          localStorage.setItem('landvista_currentUser', JSON.stringify(user));
-          localStorage.setItem('sellerKycStatus', user.kycStatus);
-          localStorage.setItem('isSeller', user.isSeller ? 'true' : 'false');
-          localStorage.setItem('landvista_token', 'mock_token_' + seed.id);
-          window.location.href = user.role === 'ADMIN' ? 'admin.html' : getReturnUrl();
-          return;
-        }
+        // Demo accounts must authenticate against Identity Service like any other user.
         throw error;
       } else {
         throw error;
       }
     }
+    if (isRegister && !result.token && result.message) {
+      if (window.LVFeedback) await LVFeedback.notify(result.message, 'success', 'Đăng ký thành công');
+      window.location.href = 'login.html';
+      return;
+    }
     if(!result.token)throw new Error(result.message||'Không nhận được phiên đăng nhập');
     localStorage.removeItem('landvista_currentUser');
     localStorage.setItem('landvista_token',result.token);
     if(result.refreshToken)localStorage.setItem('landvista_refreshToken',result.refreshToken);
+    else localStorage.removeItem('landvista_refreshToken');
     const user=await refreshWorkflowSession();
-    if(isRegister)alert(user.status==='ACTIVE'?'Tài khoản đã được tạo thành công.':'Tài khoản đã được tạo trên hệ thống. Vui lòng kiểm tra email để kích hoạt tài khoản.');
+    if(isRegister)await LVFeedback.notify(user.status==='ACTIVE'?'Tài khoản đã được tạo thành công.':'Tài khoản đã được tạo trên hệ thống. Vui lòng kiểm tra email để kích hoạt tài khoản.', 'success');
     window.location.href=user.role==='ADMIN'?'admin.html':getReturnUrl();
-  }catch(error){alert(error.message);}
+  }catch(error){LVFeedback.notify(error.message, 'error');}
   finally{delete form.dataset.busy;if(button){button.disabled=false;button.innerHTML=original;}}
  });
 }
@@ -650,12 +640,8 @@ function initGlobalAuthGuards() {
       btn.onclick = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (isMyProfilePage || isAdminPage) {
-          if (typeof toggleUserMenu === 'function') {
-            toggleUserMenu(e);
-          } else {
-            alert(`Bạn đang ở trong trang hồ sơ cá nhân (${user.name || user.email}).`);
-          }
+        if (typeof toggleUserMenu === 'function' && document.getElementById('userDropdownPopup')) {
+          toggleUserMenu(e);
         } else if (user.role === 'ADMIN') {
           window.location.href = 'admin.html';
         } else {
@@ -694,19 +680,6 @@ async function resolveSellerProfile(identity) {
     if (!profile?.accountId || !profile?.id) throw new Error('Không tìm thấy hồ sơ người bán.');
     return profile;
   } catch (e) {
-    const seed = SEED_ACCOUNTS.find(a => a.id === accountId || a.profileId === profileId);
-    if (seed) {
-      return {
-        id: seed.profileId,
-        accountId: seed.id,
-        fullName: seed.name,
-        email: seed.email,
-        phone: seed.phone,
-        avatarUrl: seed.avatar,
-        kycStatus: seed.kycStatus,
-        accountTier: seed.accountTier
-      };
-    }
     throw e;
   }
 }

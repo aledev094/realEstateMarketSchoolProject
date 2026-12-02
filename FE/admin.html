@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="css/admin.css?v=20261127-admin-1">
   <link rel="stylesheet" href="css/modals.css">
   <link rel="stylesheet" href="css/admin-dashboard.css?v=20261127-admin-3">
+  <link rel="stylesheet" href="css/lv-feedback.css?v=20261130-lvfeedback-1">
+  <script src="js/lv-feedback.js?v=20261130-lvfeedback-1"></script>
 </head>
 <body class="admin-body">
 
@@ -109,7 +111,7 @@
 
           <!-- Admin account: opens the shared logout confirmation -->
           <button type="button" class="header-user-btn admin-account-btn" id="btnAdminUserMenu" onclick="toggleUserMenu(event)" title="Tài khoản" aria-label="Mở menu tài khoản" aria-haspopup="true" aria-controls="userDropdownPopup">
-            <span class="admin-avatar-initials" aria-hidden="true">QT</span>
+            <img class="admin-avatar-initials header-user-avatar" src="pictures/profile/default-avatar.png" alt="Ảnh đại diện" width="36" height="36" style="object-fit:cover;flex-shrink:0">
             <span class="admin-user-text">
               <span class="admin-user-name">Quản trị viên</span>
               <span class="admin-user-email"></span>
@@ -189,11 +191,11 @@
   <div id="modalContainer"></div>
 
   <!-- Scripts -->
-  <script src="js/config.js"></script>
-<script src="js/api.js"></script>
-  <script src="js/auth.js?v=20261111-demand-8"></script>
-  <script src="js/modals.js?v=20261127-booking-sync-1"></script>
-<script src="js/account-notifications.js?v=20261127-booking-sync-1"></script>
+  <script src="js/config.js?v=20261202-v2"></script>
+<script src="js/api.js?v=20261202-v2"></script>
+  <script src="js/auth.js?v=20261203-final-polish"></script>
+  <script src="js/modals.js?v=20261203-final-polish"></script>
+<script src="js/account-notifications.js?v=20261202-v2"></script>
 
 
   <script src="js/admin-dashboard.js?v=20261127-admin-3"></script>

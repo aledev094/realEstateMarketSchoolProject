@@ -56,8 +56,8 @@ Mở thư mục `FE/` bằng **VS Code Live Server** (khuyến nghị mở trự
 | Vai trò | Email | Quyền hạn |
 | :--- | :--- | :--- |
 | **Admin** | `admin@landvista.com` | Quản trị tài khoản, duyệt KYC, kiểm duyệt tin bán/tìm đất, xử lý tố cáo |
-| **Seller (Đã KYC + VIP)** | `minhanh.nguyen@gmail.com` | Đăng tin bán đất, gửi đề xuất BĐS, quản lý lịch hẹn, ví & gói VIP |
-| **User chờ duyệt KYC** | `tranthib@gmail.com` | Hồ sơ KYC `verif-02` đang ở trạng thái `PENDING` |
+| **Seller (Đã KYC)** | `minhanh.nguyen@gmail.com` | Đăng tin bán đất, gửi đề xuất BĐS, quản lý lịch hẹn, ví & gói VIP |
+| **User chưa xác minh** | `tranthib@gmail.com` | Chưa nộp hồ sơ KYC; dùng để demo cấp quyền người bán |
 | **Buyer** | `lequanc@gmail.com` | Tìm kiếm, lưu tin, đặt lịch hẹn, đăng tin tìm đất, đánh giá sau khi gặp mặt |
 
 ---
@@ -75,3 +75,8 @@ Mở thư mục `FE/` bằng **VS Code Live Server** (khuyến nghị mở trự
      ```
 3. **Google Cloud Console:**
    - Thêm domain Vercel vào *Authorized JavaScript origins* và `https://<api-domain>/login/oauth2/code/google` vào *Authorized redirect URIs*.
+
+
+<!-- LANDVISTA_CLEAN_BASELINE -->
+## Clean classroom release
+Fresh local Docker volumes start with 24 illustrative available listings, 14 demo accounts, zero wallet balances, no VIP purchases or user interactions. Existing volumes are not overwritten at startup. See RELEASE-NOTES.md and demo/README.md.

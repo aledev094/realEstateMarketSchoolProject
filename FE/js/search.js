@@ -82,6 +82,35 @@ function handleResultSort(sortVal) {
   renderSearchResults(sorted);
 }
 
+function normalizeSearchText(value) {
+    return String(value ?? '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/[^a-z0-9]/g, '');
+}
+
+function matchesSearchLocation(value, selectId, ...fields) {
+    if (!value || value === 'all') return true;
+
+    const select = document.getElementById(selectId);
+    const option = Array.from(select?.options || []).find(
+        o => normalizeSearchText(o.value) === normalizeSearchText(value)
+    );
+
+    const terms = [value, option?.textContent]
+        .map(v => normalizeSearchText(v)
+            .replace(/^(thanhpho|tinh|tp|quan|huyen|thixa)/, ''))
+        .filter(Boolean);
+
+    return fields.some(field =>
+        terms.some(term =>
+            normalizeSearchText(field).includes(term)
+        )
+    );
+}
+
 function applySearchFilters(overrides = {}) {
   const keyword = (overrides.keyword ?? (document.getElementById('searchKeyword')?.value || '')).toLowerCase().trim();
   const city = (overrides.city ?? (document.getElementById('filterCity')?.value || '')).toLowerCase().trim();
@@ -97,8 +126,8 @@ function applySearchFilters(overrides = {}) {
 
   currentFilteredListings = allSearchListings.filter(item => {
     if (keyword && !item.title.toLowerCase().includes(keyword) && !item.locationStr.toLowerCase().includes(keyword)) return false;
-    if (city && city !== 'all' && !(item.city || '').toLowerCase().includes(city) && !(item.locationStr || '').toLowerCase().includes(city)) return false;
-    if (district && district !== 'all' && !(item.district || '').toLowerCase().includes(district) && !(item.locationStr || '').toLowerCase().includes(district)) return false;
+    if (!matchesSearchLocation(city, 'filterCity', item.city, item.locationStr)) return false;
+    if (!matchesSearchLocation(district, 'filterDistrict', item.district, item.locationStr)) return false;
     if (direction && direction !== 'all' && !(item.direction || '').toLowerCase().includes(direction)) return false;
     if (checkedTypes.length > 0 && !checkedTypes.includes(item.type)) return false;
     if (item.priceNum < minP || item.priceNum > maxP) return false;

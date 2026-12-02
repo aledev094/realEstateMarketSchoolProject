@@ -125,21 +125,24 @@ async function admHandleAction(button) {
   if(adminDashboard.busy.has(key))return;
   const row=action==='account'?adminDashboard.accounts.find(r=>r.id===id):adminDashboard.listings.find(r=>r.id===id&&r.kind===kind);
   if(!row)return;
-  if(action==='reason'){alert(row.moderationReason||'Bài đăng cũ chưa lưu lý do kiểm duyệt.');return;}
+  if(action==='reason'){LVFeedback.notify(row.moderationReason||'Bài đăng cũ chưa lưu lý do kiểm duyệt.', 'error');return;}
+  const tokenBefore=localStorage.getItem('landvista_token'),oldStatus=row.status;
   let reason='',status;
-  if(action==='account') {status=row.status==='LOCKED'?'ACTIVE':'LOCKED';if(!confirm(`${status==='LOCKED'?'Khóa':'Mở khóa'} tài khoản ${row.email}?`))return;}
+  if(action==='account') {status=row.status==='LOCKED'?'ACTIVE':'LOCKED';if(!await LVFeedback.ask(`${status==='LOCKED'?'Khóa':'Mở khóa'} tài khoản ${row.email}?`))return;}
   else {
     status=({hide:'HIDDEN',remove:'REMOVED',reject:'REJECTED',approve:kind==='sale'?'AVAILABLE':'ACTIVE',restore:kind==='sale'?'AVAILABLE':'ACTIVE'})[action];
     if(!status)return;
-    if(['HIDDEN','REMOVED','REJECTED'].includes(status)){reason=prompt('Nhập lý do '+button.textContent.toLowerCase()+':');if(!reason?.trim())return;}
-    else if(!confirm(button.textContent+' bài đăng này?'))return;
+    if(['HIDDEN','REMOVED','REJECTED'].includes(status)){reason=await LVFeedback.input('Nhập lý do '+button.textContent.toLowerCase()+':');if(!reason?.trim())return;}
+    else if(!await LVFeedback.ask(button.textContent+' bài đăng này?'))return;
   }
+  const latest=action==='account'?adminDashboard.accounts.find(r=>r.id===id):adminDashboard.listings.find(r=>r.id===id&&r.kind===kind);
+  if(adminDashboard.busy.has(key)||!latest||latest.status!==oldStatus||localStorage.getItem('landvista_token')!==tokenBefore)return;
   adminDashboard.busy.add(key);button.disabled=true;
   try {
     if(action==='account')await workflowRequest('identity',`auth/accounts/${encodeURIComponent(id)}/status?status=${status}`,{method:'PATCH'});
     else await workflowRequest(kind==='sale'?'property':'demand',`${kind==='sale'?'properties':'demands'}/${encodeURIComponent(id)}/moderation?status=${status}`,{method:'PATCH',body:JSON.stringify({reason:reason.trim()})});
     await loadAdminDashboard();
-  } catch(e){alert('Chưa lưu được thay đổi: '+e.message);}
+  } catch(e){LVFeedback.notify('Chưa lưu được thay đổi: '+e.message, 'error');}
   finally {adminDashboard.busy.delete(key);if(adminDashboard.ready)Object.keys(adminDashboard.tables).forEach(admRender);}
 }
 function admExport() {
@@ -224,7 +227,7 @@ async function loadAdminReports() {
               await workflowRequest('profile', `reports/${encodeURIComponent(rep.id)}/status?status=${st}`, { method: 'PATCH' });
               await loadAdminReports();
             } catch (e) {
-              alert('Lỗi cập nhật tố cáo: ' + e.message);
+              LVFeedback.notify('Lỗi cập nhật tố cáo: ' + e.message, 'error');
               btn.disabled = false;
             }
           };

@@ -22,6 +22,8 @@ public class SecurityConfig {
                 .cors(org.springframework.security.config.Customizer.withDefaults())
                 .csrf(csrf -> csrf.disable()) // Tắt CSRF vì chúng ta dùng Token
                 .authorizeHttpRequests(auth -> auth
+                        // Preserve API error responses instead of redirecting the ERROR dispatch to Google.
+                        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/auth/**", "/internal/**").permitAll()
                         .anyRequest().authenticated()
                 )

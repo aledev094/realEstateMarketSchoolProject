@@ -80,6 +80,9 @@ public class PropertyService {
         else if ("GOLD".equalsIgnoreCase(userProfile.getAccountTier())) priorityUntil = now.plusDays(30);
         else if ("DIAMOND".equalsIgnoreCase(userProfile.getAccountTier()) || "VIP_PRO".equalsIgnoreCase(userProfile.getAccountTier())) priorityUntil = now.plusDays(60);
 
+        validateCoordinates(request.getLatitude(), request.getLongitude(), true);
+        if (request.getPrice() == null || request.getPrice().signum() <= 0 || request.getArea() == null || !Double.isFinite(request.getArea()) || request.getArea() <= 0 || request.getFrontageWidth() == null || !Double.isFinite(request.getFrontageWidth()) || request.getFrontageWidth() < 0)
+            throw new IllegalArgumentException("Giá, diện tích và mặt tiền không hợp lệ.");
         // 1. Lưu thông tin text vào bảng properties
         Property property = Property.builder()
                 .profileId(userProfile.getId())
@@ -94,6 +97,7 @@ public class PropertyService {
                 .district(request.getDistrict())
                 .ward(request.getWard())
                 .street(request.getStreet())
+                .latitude(request.getLatitude()).longitude(request.getLongitude())
                 .description(request.getDescription())
                 .direction(request.getDirection())
                 .legalStatus(request.getLegalStatus())
@@ -120,6 +124,11 @@ public class PropertyService {
         }
 
         return mapToResponse(savedProperty, savedImages);
+    }
+
+    public boolean ownsListing(String accountId,String profileId) {
+        var profile=profileClient.getProfileByAccountId(accountId);
+        return profile!=null && profileId!=null && profileId.equals(profile.getId());
     }
 
     public PropertyResponse getPropertyDetail(String id) {
@@ -167,6 +176,7 @@ public class PropertyService {
                 .district(property.getDistrict())
                 .ward(property.getWard())
                 .street(property.getStreet())
+                .latitude(property.getLatitude()).longitude(property.getLongitude())
                 .description(property.getDescription())
                 .direction(property.getDirection())
                 .legalStatus(property.getLegalStatus())
@@ -207,7 +217,17 @@ public class PropertyService {
         if (request.getPriceType() != null) property.setPriceType(request.getPriceType());
         if (request.getFrontageWidth() != null) property.setFrontageWidth(request.getFrontageWidth());
         if (request.getArea() != null) property.setArea(request.getArea());
-        if (request.getStreet() != null) property.setStreet(request.getStreet());
+        if (request.getStreet() != null && !java.util.Objects.equals(request.getStreet(), property.getStreet()))
+            throw new IllegalArgumentException("Không thể thay đổi địa chỉ đã đăng; hãy tạo bài đăng mới nếu địa chỉ khác.");
+        if (request.getPrice() != null && request.getPrice().signum() <= 0) throw new IllegalArgumentException("Giá phải lớn hơn 0.");
+        if (request.getArea() != null && (!Double.isFinite(request.getArea()) || request.getArea() <= 0)) throw new IllegalArgumentException("Diện tích không hợp lệ.");
+        if (request.getFrontageWidth() != null && (!Double.isFinite(request.getFrontageWidth()) || request.getFrontageWidth() < 0)) throw new IllegalArgumentException("Mặt tiền không hợp lệ.");
+        if (request.getLatitude() != null || request.getLongitude() != null) {
+            validateCoordinates(request.getLatitude(), request.getLongitude(), true);
+            if (property.getLatitude() != null && property.getLongitude() != null && Boolean.TRUE.equals(property.getIsVerifiedByAdmin()) && (!java.util.Objects.equals(property.getLatitude(), request.getLatitude()) || !java.util.Objects.equals(property.getLongitude(), request.getLongitude())))
+                throw new IllegalArgumentException("Tọa độ đã xác nhận không thể thay đổi trên bài đã duyệt.");
+            property.setLatitude(request.getLatitude()); property.setLongitude(request.getLongitude());
+        }
         if (request.getDescription() != null) property.setDescription(request.getDescription());
         if (request.getStatus() != null) {
             validateSellerStatusTransition(property, request.getStatus());
@@ -218,6 +238,12 @@ public class PropertyService {
         List<PropertyImage> images = propertyImageRepository.findByPropertyId(id);
 
         return mapToResponse(updatedProperty, images);
+    }
+
+    private static void validateCoordinates(Double latitude, Double longitude, boolean required) {
+        if (!required && latitude == null && longitude == null) return;
+        if (latitude == null || longitude == null || !Double.isFinite(latitude) || !Double.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180)
+            throw new IllegalArgumentException("Vui lòng xác nhận tọa độ hợp lệ trên bản đồ.");
     }
 
     private void validateSellerStatusTransition(Property property, String newStatus) {
@@ -338,7 +364,7 @@ public class PropertyService {
                             "accountId", owner.getAccountId(),
                             "title", title,
                             "message", msg,
-                            "notificationType", "PROPERTY",
+                            "type", "PROPERTY",
                             "relatedId", property.getId()
                     ))
                     .retrieve()

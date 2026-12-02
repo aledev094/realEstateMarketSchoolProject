@@ -40,6 +40,8 @@ public class CreatePropertyRequest {
 
     @NotBlank(message = "Địa chỉ cụ thể không được để trống")
     private String street;
+    private Double latitude;
+    private Double longitude;
 
     private String description;
     private String direction;

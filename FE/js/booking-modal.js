@@ -74,7 +74,8 @@ function initSharedBooking({triggerId,getContext,onSuccess}) {
    if(!result?.id)throw Error('Máy chủ chưa xác nhận cuộc hẹn. Vui lòng kiểm tra mục Cuộc hẹn trước khi thử lại.');
    busy=false;close();
    localStorage.setItem('landvista_booking_update',Date.now().toString());window.dispatchEvent(new Event('booking-changed'));
-   if(onSuccess)onSuccess(resolved.owner,result);else alert('Đã gửi yêu cầu gặp mặt thành công! Bạn có thể theo dõi trong Hồ sơ → Cuộc hẹn.');
+   if(onSuccess)onSuccess(resolved.owner,result);
+   await LVFeedback.bookingSuccess({recipient:resolved.owner.fullName||'Người đăng',date,time,purpose});
   }catch(e){error.textContent='Chưa gửi được yêu cầu: '+e.message;}
   finally{busy=false;submitButton.disabled=!openedContext;closeButton.disabled=false;cancelButton.disabled=false;}
  });

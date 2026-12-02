@@ -17,7 +17,7 @@ public class AuthController {
     private final realEstateMarket.identity_service.repository.AccountRepository accounts;
 
     private realEstateMarket.identity_service.entity.Account current(String authorization) {
-        return accounts.findById(jwtService.accountId(authorization)).filter(a -> !"LOCKED".equals(a.getStatus()))
+        return accounts.findById(jwtService.accountId(authorization)).filter(a -> "ACTIVE".equals(a.getStatus()))
             .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED));
     }
     private java.util.Map<String,Object> publicAccount(realEstateMarket.identity_service.entity.Account a) {

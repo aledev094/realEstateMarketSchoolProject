@@ -17,7 +17,9 @@
     isLocal: isLocalHost,
     gatewayOrigin,
     gatewayApi: gatewayOrigin + '/api',
-    oauth2GoogleUrl: gatewayOrigin + '/oauth2/authorization/google',
+    oauth2GoogleUrl: ['localhost', '127.0.0.1'].includes(window.location.hostname)
+    ? 'http://localhost:8081/oauth2/authorization/google'
+    : gatewayOrigin + '/oauth2/authorization/google',
     directPorts: {
       identity: 8081, auth: 8081,
       profile: 8082, profiles: 8082, verifications: 8082, 'saved-properties': 8082, reviews: 8082, uploads: 8082, reports: 8082,

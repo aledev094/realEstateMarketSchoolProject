@@ -36,10 +36,16 @@ class PropertyMediaResponseTests {
         var photo = new MockMultipartFile("images", "land.jpg", "image/jpeg", new byte[]{-1,-40,-1});
         var pdf = new MockMultipartFile("documents", "deed.pdf", "application/pdf", "%PDF-1.4\noriginal".getBytes());
         var request = new CreatePropertyRequest(); request.setTitle("Listing with attachments");
+        request.setPrice(new java.math.BigDecimal("1000000")); request.setArea(100.0); request.setFrontageWidth(5.0);
+        request.setLatitude(16.04); request.setLongitude(108.20);
+        request.setPropertyType("Đất thổ cư");request.setPricingMethod("TOTAL");request.setPriceType("FIXED");
+        request.setCity("Đà Nẵng");request.setDistrict("Cẩm Lệ");request.setWard("Hòa Xuân");request.setStreet("Đường thử nghiệm");
         service.createProperty(request, List.of(photo, photo), List.of(pdf), "account");
         // Reconstruct the service to represent a fresh request, without frontend/local state.
         var reader = new PropertyService(properties, images, uploads, documents, profiles, comments);
         var result = reader.getPropertyDetail("listing");
+        assertEquals(16.04, result.getLatitude().doubleValue());
+        assertEquals(108.20, result.getLongitude().doubleValue());
         assertEquals(2, result.getImages().size());
         assertTrue(result.getImages().get(0).isThumbnail());
         assertFalse(result.getImages().get(1).isThumbnail());

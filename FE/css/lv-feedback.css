@@ -1,0 +1,123 @@
+/* Scoped shared feedback component; do not change existing page dialogs. */
+dialog.lv-feedback {
+  position:fixed; inset:auto; top:50%; left:50%; transform:translate(-50%,-50%);
+  margin:0; width:min(460px,calc(100vw - 32px)); max-width:calc(100vw - 32px);
+  max-height:calc(100dvh - 32px); overflow:auto; box-sizing:border-box; padding:28px;
+  border:0; border-radius:20px; background:#fff; color:#0f172a; font:inherit;
+  text-align:center; box-shadow:0 24px 80px #0f172a40;
+  --lv-color:#0369a1; --lv-tint:#e0f2fe;
+}
+dialog.lv-feedback:not([open]){display:none}
+dialog.lv-feedback::backdrop{background:rgba(15,23,42,.55);backdrop-filter:blur(3px)}
+dialog.lv-feedback--success{--lv-color:#047857;--lv-tint:#dcfce7}
+dialog.lv-feedback--error{--lv-color:#b91c1c;--lv-tint:#fee2e2}
+dialog.lv-feedback--warning{--lv-color:#b45309;--lv-tint:#fef3c7}
+.lv-feedback .lv-feedback-icon{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 16px;border-radius:50%;color:var(--lv-color);background:var(--lv-tint);font-size:32px;font-weight:700}
+.lv-feedback .lv-feedback-title{margin:0 0 10px;color:#0f172a;font-size:21px;line-height:1.3;font-weight:700}
+.lv-feedback .lv-feedback-message,.lv-feedback .lv-feedback-hint{color:#475569;font-size:14px;line-height:1.65;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.lv-feedback .lv-feedback-hint{font-size:12px;margin-top:16px}
+.lv-feedback .lv-feedback-details{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin:20px 0 0;padding:6px 16px;text-align:left}
+.lv-feedback .lv-feedback-row{padding:10px 0;border-bottom:1px solid #e2e8f0}
+.lv-feedback .lv-feedback-row:last-child{border:0}
+.lv-feedback dt{font-size:12px;color:#64748b;margin:0 0 4px}
+.lv-feedback dd{font-size:14px;line-height:1.5;font-weight:600;margin:0;overflow-wrap:anywhere}
+.lv-feedback dd.lv-feedback-pending{color:#b45309}
+.lv-feedback .lv-feedback-label{display:block;text-align:left;margin-top:16px;color:#334155;font-size:13px;font-weight:600}
+.lv-feedback .lv-feedback-field{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;font-size:14px;background:#fff;color:#0f172a}
+.lv-feedback textarea.lv-feedback-field{min-height:96px;resize:vertical}
+.lv-feedback .lv-feedback-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.lv-feedback .lv-feedback-actions button{flex:1 1 120px;min-height:44px;padding:12px;border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;line-height:1.4}
+.lv-feedback .lv-feedback-back{background:#fff;color:#475569;border:1px solid #cbd5e1}
+.lv-feedback .lv-feedback-ok{color:#fff;background:var(--lv-color);border:1px solid transparent}
+.lv-feedback button:hover{filter:brightness(.94)}
+.lv-feedback button:focus-visible,.lv-feedback .lv-feedback-field:focus-visible{outline:3px solid #94a3b8;outline-offset:2px}
+/* Profile appointment layout (only real, dynamically rendered cards). */
+.appointment-list .lv-appointment-filter{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 4px}
+.appointment-list .lv-appointment-filter button{font:inherit;font-size:12px;font-weight:600;border:1px solid #cbd5e1;color:#475569;background:#fff;border-radius:999px;padding:7px 10px;cursor:pointer}
+.appointment-list .lv-appointment-filter button[aria-pressed="true"]{background:#047857;border-color:#047857;color:white}
+.appointment-list .lv-appointment-card{display:flex;flex-direction:column;align-items:stretch;gap:10px;min-width:0;width:100%;box-sizing:border-box;background:white;border:1px solid #dbe4ec;border-radius:12px;padding:14px;margin:0;overflow-wrap:anywhere}
+.appointment-list .lv-appointment-card[hidden]{display:none!important}
+.lv-appointment-card .lv-appointment-top{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.lv-appointment-card .lv-appointment-name{flex:1 1 160px;font-weight:700;line-height:1.45;font-size:14px;min-width:0}
+.lv-appointment-card .lv-appointment-status{font-size:11px;line-height:1.4;font-weight:600;border-radius:999px;padding:4px 9px;background:#e2e8f0;color:#475569;white-space:normal}
+.lv-appointment-card[data-status="PENDING"] .lv-appointment-status{background:#fef3c7;color:#92400e}
+.lv-appointment-card[data-status="CONFIRMED"] .lv-appointment-status,.lv-appointment-card[data-status="ACCEPTED"] .lv-appointment-status{background:#dcfce7;color:#166534}
+.lv-appointment-card[data-status="REJECTED"] .lv-appointment-status,.lv-appointment-card[data-status="CANCELLED"] .lv-appointment-status{background:#f1f5f9;color:#475569}
+.lv-appointment-card p{margin:0;font-size:12px;line-height:1.6;color:#475569}
+.lv-appointment-card .lv-appointment-time{font-weight:600;color:#0f172a}
+.lv-appointment-card .lv-appointment-note{background:#f8fafc;border-radius:8px;padding:10px;white-space:pre-wrap}
+.lv-appointment-card .lv-appointment-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid #e2e8f0;padding-top:10px}
+.lv-appointment-card .lv-appointment-actions a{color:#047857;font-size:12px;font-weight:600}
+.lv-appointment-card .lv-appointment-actions button{min-height:34px;max-width:100%;height:auto;white-space:normal;padding:7px 11px;font-size:12px;line-height:1.4}
+.lv-appointment-card .lv-appointment-cancel{border:1px solid #fecaca;background:#fff;color:#b91c1c;border-radius:7px;cursor:pointer;font-weight:600}
+.appointment-list .lv-appointment-empty{padding:16px;text-align:center;color:#64748b;font-size:13px}
+@media(max-width:480px){dialog.lv-feedback{padding:20px}.lv-feedback .lv-feedback-title{font-size:19px}}
+
+
+/* LandVista notification layout fix */
+#notifDropdownPopup {
+    width: 420px;
+    max-width: calc(100vw - 24px);
+}
+
+#notifListContainer {
+    max-height: min(460px, 55vh) !important;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+#notifListContainer > .notif-item {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    padding: 16px 18px !important;
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    cursor: default;
+    overflow-wrap: anywhere;
+}
+
+#notifListContainer .notif-item > strong {
+    display: block;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #0f172a;
+}
+
+#notifListContainer .notif-item > p {
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 4px 0 !important;
+    color: #475569;
+}
+
+#notifListContainer .notif-item > small {
+    display: block;
+    font-size: 11px;
+    color: #64748b !important;
+}
+
+#notifListContainer .notif-item > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+#notifListContainer .notif-item a,
+#notifListContainer .notif-item button {
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: normal;
+}
+
+#notifListContainer .notif-item > div > span {
+    background: #e2e8f0;
+    color: #475569;
+    border-radius: 999px;
+    padding: 4px 9px;
+    font-size: 11px;
+}

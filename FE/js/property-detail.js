@@ -77,7 +77,7 @@ function initHeaderState() {
       sellerBtn.title = 'Hồ sơ xác thực người bán của bạn đang được ban quản trị xét duyệt.';
       sellerBtn.addEventListener('click', (e) => {
         e.preventDefault();
-        alert('⏳ Hồ sơ của bạn đang chờ Admin duyệt quyền người bán.');
+        LVFeedback.notify('⏳ Hồ sơ của bạn đang chờ Admin duyệt quyền người bán.', 'warning');
       });
     } else if (kycStatus === 'APPROVED' || kycStatus === 'VERIFIED') {
       sellerBtn.className = 'btn-seller verified';
@@ -183,7 +183,7 @@ function initActionButtons() {
           if (label) label.innerText = 'Đã lưu tin';
         }
       } catch (err) {
-        alert('Không thể cập nhật trạng thái lưu tin: ' + (err.message || 'Lỗi máy chủ'));
+        LVFeedback.notify('Không thể cập nhật trạng thái lưu tin: ' + (err.message || 'Lỗi máy chủ'), 'error');
       } finally {
         this.disabled = false;
       }
@@ -199,7 +199,7 @@ function initActionButtons() {
         return;
       }
       if (!propId) return;
-      const reason = prompt('Nhập lý do tố cáo bài đăng này (VD: Thông tin sai sự thật, lừa đảo, ảnh giả...):');
+      const reason = await LVFeedback.input('Nhập lý do tố cáo bài đăng này (VD: Thông tin sai sự thật, lừa đảo, ảnh giả...):');
       if (!reason || !reason.trim()) return;
       try {
         await workflowRequest('profile', 'reports', {
@@ -210,9 +210,9 @@ function initActionButtons() {
             reason: reason.trim()
           })
         });
-        alert('Đã gửi báo cáo tố cáo thành công! Ban quản trị sẽ xem xét và xử lý sớm.');
+        LVFeedback.notify('Đã gửi báo cáo tố cáo thành công! Ban quản trị sẽ xem xét và xử lý sớm.', 'success');
       } catch (err) {
-        alert('Không thể gửi báo cáo: ' + (err.message || 'Lỗi máy chủ'));
+        LVFeedback.notify('Không thể gửi báo cáo: ' + (err.message || 'Lỗi máy chủ'), 'error');
       }
     });
   });
@@ -224,12 +224,12 @@ function initActionButtons() {
     btnShare.addEventListener('click', () => {
       if (navigator.clipboard) {
         navigator.clipboard.writeText(window.location.href).then(() => {
-          alert('Đã sao chép liên kết chi tiết mảnh đất vào bộ nhớ tạm!\nBạn có thể dán để chia sẻ cho người khác.');
+          LVFeedback.notify('Đã sao chép liên kết chi tiết mảnh đất vào bộ nhớ tạm!\nBạn có thể dán để chia sẻ cho người khác.', 'success');
         }).catch(() => {
-          prompt('Sao chép đường dẫn bài đăng dưới đây:', window.location.href);
+          LVFeedback.share('Sao chép đường dẫn bài đăng dưới đây:', window.location.href);
         });
       } else {
-        prompt('Sao chép đường dẫn bài đăng dưới đây:', window.location.href);
+        LVFeedback.share('Sao chép đường dẫn bài đăng dưới đây:', window.location.href);
       }
     });
   }
@@ -395,6 +395,13 @@ function renderPropertyDocuments(data) {
   });
 }
 
+function lvListingUnavailable() {
+  document.querySelectorAll('.property-overview-section,.property-body-section').forEach(el=>{el.style.display='none';});
+  if(document.getElementById('lvListingUnavailable'))return;
+  const box=document.createElement('section');box.id='lvListingUnavailable';box.style.cssText='max-width:800px;margin:60px auto;padding:32px;text-align:center;border:1px solid #e2e8f0;border-radius:12px;background:#fff';
+  box.innerHTML='<h2>Không thể hiển thị bất động sản</h2><p>Bài đăng không tồn tại, không còn công khai hoặc máy chủ chưa phản hồi.</p><button type="button" style="padding:10px 18px;margin:15px;background:#047857;color:#fff;border:0;border-radius:8px">Thử lại</button><a href="index.html">Về trang chủ</a>';
+  box.querySelector('button').onclick=()=>location.reload();document.querySelector('.property-overview-section')?.before(box);
+}
 async function loadPropertyDetailFromBackend() {
   const urlParams = new URLSearchParams(window.location.search);
   let id = urlParams.get('id');
@@ -416,15 +423,10 @@ async function loadPropertyDetailFromBackend() {
           data = null;
         }
       }
-      if (!data || !data.id) {
-        data = customProps.find(p => p.id === id);
-      }
+      // Never use a stale cached listing when the server denies or fails the request.
     } else {
       // Nếu không truyền ID trên URL, tự động nạp bài đăng mới nhất của người dùng hoặc trên hệ thống
-      if (customProps.length > 0) {
-        data = customProps[0];
-        id = data.id;
-      } else if (typeof apiGetProperties === 'function') {
+      if (typeof apiGetProperties === 'function') {
         try {
           const res = await apiGetProperties(0, 1);
           if (res?.content && res.content.length > 0) {
@@ -435,7 +437,7 @@ async function loadPropertyDetailFromBackend() {
       }
     }
 
-    if (!data || !data.id) { await renderPropertyMedia({images:[],documents:[]}); return; }
+    if (!data || !data.id) { lvListingUnavailable(); return; }
 
     currentPropertyId = data.id;
     currentPropertyTitle = data.title || '';
@@ -454,9 +456,10 @@ async function loadPropertyDetailFromBackend() {
     const locationEl = document.querySelector('.property-location-line span');
     const fullAddress = [data.street, data.ward, data.district, data.city].filter(Boolean).join(', ');
     if (locationEl) locationEl.textContent = fullAddress;
+    window.LVMaps?.showProperty(data);
 
     // 4. Giá bán
-    const formattedPrice = typeof formatPriceVND === 'function' ? formatPriceVND(data.price) : data.price;
+    const formattedPrice = (typeof formatPriceVND === 'function' ? formatPriceVND(data.price) : data.price) + (data.pricingMethod === 'PER_SQM' ? '/m²' : '');
     const priceEl = document.querySelector('.price-big-number');
     if (priceEl) priceEl.textContent = formattedPrice;
 
@@ -483,12 +486,13 @@ async function loadPropertyDetailFromBackend() {
     const specsVals = document.querySelectorAll('.specs-table td.val');
     if (specsVals.length >= 4) {
       if (specsVals[0]) specsVals[0].textContent = data.propertyType || 'Đất thổ cư';
-      if (specsVals[1]) specsVals[1].textContent = data.legalStatus || 'Sổ hồng riêng';
+      if (specsVals[1]) specsVals[1].textContent = data.legalStatus || 'Chưa cung cấp';
       if (specsVals[2]) specsVals[2].textContent = `${data.frontageWidth || 0} m × ${data.area ? (data.area / (data.frontageWidth || 1)).toFixed(1) : 0} m`;
-      if (specsVals[3]) specsVals[3].textContent = data.direction || 'Đông Nam';
+      if (specsVals[3]) specsVals[3].textContent = data.direction || 'Chưa cung cấp';
     }
 
     // 8. Tải bất động sản tương tự trong cùng khu vực
+    lvRefreshActualListingDetails(data);
     loadRelatedProperties(data);
 
     // Resolve persistent blobs or shared server URLs for this listing.
@@ -497,9 +501,16 @@ async function loadPropertyDetailFromBackend() {
     // Resolve the listing owner independently of the viewer's logged-in account.
     await renderListingSeller(data);
     const unitPriceEl = document.querySelector('.price-unit-sub');
-    if (unitPriceEl && data.area && data.price) {
-      const perM2 = (Number(data.price) / Number(data.area) / 1000000).toFixed(1);
-      unitPriceEl.textContent = `${perM2} triệu/m² · Có thương lượng`;
+    if (unitPriceEl) {
+      const amount = Number(data.price), area = Number(data.area);
+      const method = data.pricingMethod === 'PER_SQM';
+      const priceHint = data.priceType === 'FIXED' ? 'Giá cố định' : data.priceType === 'NEGOTIABLE' ? 'Có thương lượng' : 'Chưa rõ hình thức giá';
+      if (data.price != null && Number.isFinite(amount) && area > 0) {
+        const perM2 = method ? amount : amount / area;
+        const total = method ? amount * area : amount;
+        const fmt = value => typeof formatPriceVND === 'function' ? formatPriceVND(value) : value.toLocaleString('vi-VN') + ' đ';
+        unitPriceEl.textContent = (method ? 'Tổng khoảng ' + fmt(total) : fmt(perM2) + '/m²') + ' · ' + priceHint;
+      } else unitPriceEl.textContent = priceHint;
     }
 
     // 10. Cập nhật thông tin trong Modal đặt lịch hẹn
@@ -508,7 +519,7 @@ async function loadPropertyDetailFromBackend() {
       bookingPropInput.value = `${data.title} (${data.area} m²)`;
     }
   } catch (err) {
-    console.warn('Backend server is starting, using fallback property details.');
+    lvListingUnavailable();
   }
 }
 
@@ -537,10 +548,13 @@ async function renderListingSeller(data) {
       (data.profileId && currentUser.id === data.profileId)
     ));
 
+    const ownBookingButton = document.getElementById('btnOpenBookingModal');
+    if (ownBookingButton) ownBookingButton.style.display = isAuthor || (currentUser?.id && resolved?.accountId === currentUser.id) ? 'none' : '';
+
     const sellerFullName = data.sellerName || (isAuthor && currentUser?.name) || resolved?.fullName || 'Nguyễn Văn An (Môi Giới Thủ Đức)';
     const sellerPhone = data.sellerPhone || (isAuthor && (currentUser?.phone || currentUser?.phoneNumber)) || resolved?.phone || '0902 000 002';
     const sellerEmail = data.sellerEmail || (isAuthor && currentUser?.email) || resolved?.email || 'minhanh.nguyen@gmail.com';
-    const sellerAvatar = resolved?.avatarUrl || (sellerFullName.includes('An') ? 'pictures/profile/user-avatar.png' : 'pictures/profile/user-avatar.png');
+    const sellerAvatar = accountAvatarUrl({avatar: resolved?.avatarUrl || (isAuthor ? currentUser?.avatar : null)});
 
     listingSeller = {
       id: resolved?.id || data.profileId || (isAuthor ? currentUser.profileId : 'prof-seller-01'),
@@ -559,6 +573,7 @@ async function renderListingSeller(data) {
     if (imgEl) {
       imgEl.src = sellerAvatar;
       imgEl.alt = sellerFullName;
+      imgEl.onerror = () => { imgEl.onerror = null; imgEl.src = accountAvatarUrl(null); };
     }
 
     const roleEl = document.querySelector('.seller-role');
@@ -670,7 +685,7 @@ function initPropertyComments(propertyId) {
       input.value = '';
       await loadComments();
     } catch (err) {
-      alert('Không thể gửi bình luận: ' + err.message);
+      LVFeedback.notify('Không thể gửi bình luận: ' + err.message, 'error');
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -717,3 +732,37 @@ async function loadRelatedProperties(currentProp) {
     container.innerHTML = '<p style="color:var(--text-muted); font-size:14px; grid-column:1/-1;">Chưa thể tải bất động sản tương tự lúc này.</p>';
   }
 }
+
+function lvRefreshActualListingDetails(data) {
+  const missing = 'Ch\u01b0a cung c\u1ea5p';
+  const shown = value => value === null || value === undefined || String(value).trim() === '' ? missing : String(value);
+  const unit = (value, suffix) => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) || Number(value) <= 0 ? missing : `${value} ${suffix}`;
+  const set = (el, value) => { if (el) el.textContent = value; };
+  const q = selector => document.querySelector(selector);
+  const all = selector => Array.from(document.querySelectorAll(selector));
+  document.title = `${shown(data.title)} - LandVista`;
+  const links = all('.breadcrumb-nav a');
+  set(links[1], shown(data.propertyType)); set(links[2], shown(data.city));
+  set(q('.property-badges-row .badge-tag.primary'), shown(data.propertyType));
+  const verified = q('.property-badges-row .badge-tag.verified');
+  if (verified) { verified.style.display = data.isVerifiedByAdmin === true ? '' : 'none'; set(verified, 'Tin \u0111\u00e3 x\u00e1c th\u1ef1c'); }
+  set(q('.property-code'), `M\u00e3 tin: ${shown(data.id)}`);
+  set(q('.property-location-line span'), [data.street,data.ward,data.district,data.city].filter(Boolean).join(', ') || missing);
+  const metric = all('.key-metrics-grid .metric-value');
+  [unit(data.area,'m\u00b2'),shown(data.propertyType),unit(data.frontageWidth,'m'),shown(data.direction)].forEach((v,i)=>set(metric[i],v));
+  set(all('.key-metrics-grid .metric-label')[1], 'Lo\u1ea1i B\u0110S');
+  const pricing = data.priceType === 'NEGOTIABLE' ? 'C\u00f3 th\u01b0\u01a1ng l\u01b0\u1ee3ng' : data.priceType === 'FIXED' ? 'Gi\u00e1 c\u1ed1 \u0111\u1ecbnh' : missing;
+  const labels = all('.specs-table td.label'), values = all('.specs-table td.val');
+  const pairs = [['Lo\u1ea1i B\u0110S',shown(data.propertyType)],['Ph\u00e1p l\u00fd',shown(data.legalStatus)],['M\u1eb7t ti\u1ec1n',unit(data.frontageWidth,'m')],['H\u01b0\u1edbng',shown(data.direction)],['Di\u1ec7n t\u00edch',unit(data.area,'m\u00b2')],['H\u00ecnh th\u1ee9c gi\u00e1',pricing],['Ph\u00f2ng ng\u1ee7',shown(data.bedrooms)],['Ph\u00f2ng t\u1eafm',shown(data.bathrooms)]];
+  pairs.forEach(([label,value],i)=>{set(labels[i],label);set(values[i],value);});
+  const lastRow = values[6] && values[6].closest('tr');
+  if(lastRow) lastRow.style.display = data.bedrooms == null && data.bathrooms == null ? 'none' : '';
+  const desc = all('#sectionDescription .description-text');
+  set(desc[0], shown(data.description)); desc.slice(1).forEach(el=>{el.style.display='none';});
+  const box=q('.seller-conditions-box'); if(box) box.style.display='none';
+  const dateEl=q('.updated-time-tag');
+  const raw=data.updatedAt || data.createdAt;
+  const dt=Array.isArray(raw) && raw.length>=3 ? new Date(raw[0],raw[1]-1,raw[2]) : raw ? new Date(raw) : null;
+  set(dateEl,dt && Number.isFinite(dt.getTime()) ? 'C\u1eadp nh\u1eadt '+dt.toLocaleDateString('vi-VN') : '');
+}
+

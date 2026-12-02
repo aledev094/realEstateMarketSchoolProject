@@ -22,6 +22,8 @@ public class PropertyResponse {
     private String district;
     private String ward;
     private String street;
+    private Double latitude;
+    private Double longitude;
     private String description;
     private String direction;
     private String legalStatus;

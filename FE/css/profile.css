@@ -334,6 +334,8 @@ button {
   letter-spacing: -0.5px;
 }
 
+.verified-icon[hidden], .panel-sales .btn-panel-action[hidden] { display: none !important; }
+
 .verified-icon {
   color: var(--primary-color);
   width: 22px;

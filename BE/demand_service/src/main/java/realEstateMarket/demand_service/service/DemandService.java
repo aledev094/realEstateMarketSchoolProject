@@ -22,6 +22,7 @@ import realEstateMarket.demand_service.repository.DemandRepository;
 import realEstateMarket.demand_service.specification.DemandSpecification;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.text.DecimalFormat;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -34,6 +35,9 @@ public class DemandService {
     private final DemandRepository demandRepository;
     private final DemandProposalRepository demandProposalRepository;
     private final ProfileClient profileClient;
+    @org.springframework.beans.factory.annotation.Value("${PROPERTY_SERVICE_URL:http://localhost:8083}")
+    private String propertyUrl = "http://localhost:8083";
+
 
     @org.springframework.beans.factory.annotation.Value("${notification-service.url:http://localhost:8087}")
     private String notificationUrl = "http://localhost:8087";
@@ -251,8 +255,8 @@ public class DemandService {
         Demand demand = demandRepository.findById(demandId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy bài đăng tìm mua với ID: " + demandId));
 
-        if (!"ACTIVE".equalsIgnoreCase(demand.getStatus())) {
-            throw new RuntimeException("Bài đăng tìm mua này hiện không nhận thêm đề xuất!");
+        if (!"ACTIVE".equalsIgnoreCase(demand.getStatus()) || (demand.getExpiresAt() != null && !demand.getExpiresAt().isAfter(LocalDateTime.now()))) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Bài tìm mua đã đóng hoặc hết hạn.");
         }
 
         String sellerProfileId = resolveProfileId(accountId, directProfileId);
@@ -261,6 +265,23 @@ public class DemandService {
             throw new RuntimeException("Bạn không thể tự gửi đề xuất cho bài đăng của chính mình!");
         }
 
+        UserProfileResponse seller = profileClient.getProfileById(sellerProfileId);
+        if (seller == null || !java.util.Set.of("VERIFIED", "APPROVED").contains(java.util.Objects.toString(seller.getKycStatus(), ""))) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"Cần xác thực người bán trước khi gửi đề xuất.");
+        }
+        java.util.Map<?,?> listing;
+        try {
+            listing = org.springframework.web.client.RestClient.create(propertyUrl).get()
+                    .uri("/api/properties/{id}", request.getPropertyId()).retrieve().body(java.util.Map.class);
+        } catch (Exception e) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,"Không tải được bất động sản đề xuất.");
+        }
+        if (listing == null || !sellerProfileId.equals(listing.get("profileId")) || !"AVAILABLE".equals(listing.get("status"))) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,"Chỉ được đề xuất bài đang bán thuộc tài khoản của bạn.");
+        }
+        if (listing.get("expiresAt") instanceof String expiry && !LocalDateTime.parse(expiry).isAfter(LocalDateTime.now())) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Bất động sản đã hết hạn.");
+        }
         if (demandProposalRepository.existsByDemandIdAndPropertyId(demandId, request.getPropertyId())) {
             throw new RuntimeException("Bất động sản này đã được gửi đề xuất cho bài đăng này trước đó!");
         }
@@ -320,6 +341,11 @@ public class DemandService {
             throw new RuntimeException("Trạng thái không hợp lệ! Chỉ chấp nhận: ACCEPTED hoặc REJECTED.");
         }
 
+        if (upperStatus.equals(proposal.getStatus())) return mapToProposalResponse(proposal);
+        if (!"PENDING".equals(proposal.getStatus()) || !"ACTIVE".equals(demand.getStatus())
+                || (demand.getExpiresAt() != null && !demand.getExpiresAt().isAfter(LocalDateTime.now()))) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Đề xuất đã được xử lý hoặc bài tìm mua không còn hiệu lực.");
+        }
         proposal.setStatus(upperStatus);
         DemandProposal updated = demandProposalRepository.save(proposal);
 
@@ -350,7 +376,7 @@ public class DemandService {
                             "accountId", profile.getAccountId(),
                             "title", title,
                             "message", message,
-                            "notificationType", type,
+                            "type", type,
                             "relatedId", relatedId == null ? "" : relatedId
                     ))
                     .retrieve()

@@ -13,6 +13,8 @@ public class UpdatePropertyRequest {
     private Double frontageWidth;
     private Double area;
     private String street;
+    private Double latitude;
+    private Double longitude;
     private String description;
     private String status; // Cho phép đổi trạng thái (ví dụ: từ AVAILABLE sang SOLD)
 }

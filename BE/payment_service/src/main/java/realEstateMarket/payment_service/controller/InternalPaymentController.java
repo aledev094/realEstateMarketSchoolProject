@@ -19,12 +19,13 @@ public class InternalPaymentController {
     private final PaymentService service;
     private final InternalKeyGuard guard;
     @Value("${app.demo.enabled:false}") private boolean demoEnabled;
+    @org.springframework.beans.factory.annotation.Value("${LANDVISTA_DEMO_CHECKOUT_BASE:}") private String demoCheckoutBase;
     @Value("${app.demo.key:}") private String demoKey;
 
     @PostMapping("/transactions/{id}/simulate-success")
     public TransactionResponse simulateSuccess(
         @RequestHeader(value="X-Demo-Key",required=false) String provided,@PathVariable String id) {
-        if (!demoEnabled || demoKey.isBlank() || provided == null ||
+        if (!demoEnabled || (demoCheckoutBase != null && !demoCheckoutBase.isBlank()) || demoKey.isBlank() || provided == null ||
             !MessageDigest.isEqual(demoKey.getBytes(StandardCharsets.UTF_8),
                                    provided.getBytes(StandardCharsets.UTF_8)))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Demo confirmation disabled or invalid key");

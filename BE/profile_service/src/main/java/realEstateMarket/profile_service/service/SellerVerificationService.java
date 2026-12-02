@@ -144,7 +144,7 @@ public class SellerVerificationService {
                             "accountId", accountId,
                             "title", title,
                             "message", message,
-                            "notificationType", type,
+                            "type", type,
                             "relatedId", relatedId == null ? "" : relatedId
                     ))
                     .retrieve()
