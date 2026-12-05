@@ -3,5 +3,8 @@ app:
   registration:
     require-email-verification: false
 eureka:
+  instance:
+    prefer-ip-address: true
+    ip-address: 127.0.0.1
   client:
     enabled: false

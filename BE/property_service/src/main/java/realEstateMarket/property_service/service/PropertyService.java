@@ -41,6 +41,7 @@ public class PropertyService {
     private final PropertyDocumentRepository documentRepository;
     private final ProfileClient profileClient;
     private final PropertyCommentRepository propertyCommentRepository;
+    private final PlanningZoneService planningZoneService;
 
     @org.springframework.beans.factory.annotation.Value("${notification-service.url:http://localhost:8087}")
     private String notificationUrl = "http://localhost:8087";
@@ -106,7 +107,7 @@ public class PropertyService {
                 .priorityUntil(priorityUntil)
                 .expiresAt(now.plusDays(durationDays))
                 .build();
-
+        planningZoneService.checkSingleProperty(property);
         Property savedProperty = propertyRepository.save(property);
 
         List<PropertyImage> savedImages = new ArrayList<>();

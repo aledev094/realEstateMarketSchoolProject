@@ -1,10 +1,23 @@
 package realEstateMarket.identity_service.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import realEstateMarket.identity_service.dto.*;
+import realEstateMarket.identity_service.entity.Account;
+import realEstateMarket.identity_service.repository.AccountRepository;
+import realEstateMarket.identity_service.security.JwtService;
 import realEstateMarket.identity_service.service.AuthService;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @CrossOrigin(originPatterns = "*")
 @RestController
@@ -13,34 +26,77 @@ import realEstateMarket.identity_service.service.AuthService;
 public class AuthController {
 
     private final AuthService authService;
-    private final realEstateMarket.identity_service.security.JwtService jwtService;
-    private final realEstateMarket.identity_service.repository.AccountRepository accounts;
+    private final JwtService jwtService;
+    private final AccountRepository accounts;
 
-    private realEstateMarket.identity_service.entity.Account current(String authorization) {
-        return accounts.findById(jwtService.accountId(authorization)).filter(a -> "ACTIVE".equals(a.getStatus()))
-            .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED));
+    @Value("${app.internal-key:landvista-internal-secret-key}")
+    private String internalKey;
+
+    private Account current(String authorization) {
+        return accounts.findById(jwtService.accountId(authorization))
+                .filter(a -> "ACTIVE".equals(a.getStatus()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
-    private java.util.Map<String,Object> publicAccount(realEstateMarket.identity_service.entity.Account a) {
-        var result = new java.util.HashMap<String,Object>();
-        result.put("id",a.getId()); result.put("email",a.getEmail()); result.put("phone",a.getPhoneNumber());
-        result.put("role",a.getRole()); result.put("status",a.getStatus()); result.put("createdAt",a.getCreatedAt());
+
+    private Map publicAccount(Account a) {
+        Map result = new HashMap();
+        result.put("id", a.getId());
+        result.put("email", a.getEmail());
+        result.put("phone", a.getPhoneNumber());
+        result.put("role", a.getRole());
+        result.put("status", a.getStatus());
+        result.put("createdAt", a.getCreatedAt());
         return result;
     }
+
     @GetMapping("/session")
-    public java.util.Map<String,Object> session(@RequestHeader("Authorization") String authorization) { return publicAccount(current(authorization)); }
+    public Map session(@RequestHeader("Authorization") String authorization) {
+        return publicAccount(current(authorization));
+    }
+
     @GetMapping("/accounts")
-    public java.util.List<java.util.Map<String,Object>> accounts(@RequestHeader("Authorization") String authorization) {
-        if (!"ADMIN".equals(current(authorization).getRole())) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
-        return accounts.findAll(org.springframework.data.domain.Sort.by("createdAt").descending()).stream().map(this::publicAccount).toList();
+    public List accounts(@RequestHeader("Authorization") String authorization) {
+        if (!"ADMIN".equals(current(authorization).getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        List list = new ArrayList();
+        for (Account a : accounts.findAll(Sort.by("createdAt").descending())) {
+            list.add(publicAccount(a));
+        }
+        return list;
     }
 
     @PatchMapping("/accounts/{id}/status")
-    public java.util.Map<String,Object> accountStatus(@PathVariable String id, @RequestParam String status, @RequestHeader("Authorization") String token) {
-        var actor = current(token);
-        if (!"ADMIN".equals(actor.getRole())) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
-        var target = accounts.findById(id).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
-        if ("ADMIN".equals(target.getRole()) || !java.util.Set.of("ACTIVE","LOCKED").contains(target.getStatus()) || !java.util.Set.of("ACTIVE","LOCKED").contains(status)) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Không thể thay đổi trạng thái tài khoản này.");
-        target.setStatus(status); return publicAccount(accounts.save(target));
+    public Map accountStatus(
+            @PathVariable String id,
+            @RequestParam String status,
+            @RequestHeader("Authorization") String token) {
+        Account actor = current(token);
+        if (!"ADMIN".equals(actor.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        Account target = accounts.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if ("ADMIN".equals(target.getRole())
+                || !Set.of("ACTIVE", "LOCKED").contains(target.getStatus())
+                || !Set.of("ACTIVE", "LOCKED").contains(status)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không thể thay đổi trạng thái tài khoản này.");
+        }
+        target.setStatus(status);
+        return publicAccount(accounts.save(target));
+    }
+
+    @PatchMapping("/internal/accounts/{id}/phone")
+    public ResponseEntity syncPhone(
+            @PathVariable String id,
+            @RequestHeader(value = "X-Internal-Key", required = false) String reqInternalKey,
+            @RequestBody Map body) {
+        if (reqInternalKey == null || !reqInternalKey.equals(internalKey)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Invalid internal key");
+        }
+        Object phone = body == null ? null : body.get("phoneNumber");
+        authService.syncPhoneNumber(id, phone == null ? null : String.valueOf(phone));
+        return ResponseEntity.ok().build();
     }
 
     @PostMapping("/register")
@@ -48,7 +104,6 @@ public class AuthController {
         try {
             return ResponseEntity.ok(authService.register(request));
         } catch (RuntimeException e) {
-            // Thay thế new AuthResponse bằng Builder để tránh lỗi constructor
             return ResponseEntity.badRequest().body(AuthResponse.builder().message(e.getMessage()).build());
         }
     }
@@ -88,7 +143,6 @@ public class AuthController {
     @PostMapping("/reset-password")
     public ResponseEntity<AuthResponse> resetPassword(@RequestBody ResetPasswordRequest request) {
         try {
-            // Thay request.getToken() thành request.getTokenCode()
             return ResponseEntity.ok(authService.resetPassword(request.getTokenCode(), request.getNewPassword()));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(AuthResponse.builder().message(e.getMessage()).build());
@@ -109,7 +163,7 @@ public class AuthController {
             @RequestHeader("Authorization") String authorization,
             @RequestBody ChangePasswordRequest request) {
         try {
-            var actor = current(authorization);
+            Account actor = current(authorization);
             return ResponseEntity.ok(authService.changePassword(actor.getId(), request.getCurrentPassword(), request.getNewPassword()));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(AuthResponse.builder().message(e.getMessage()).build());
@@ -117,9 +171,12 @@ public class AuthController {
     }
 
     @PostMapping("/change-email")
-    public ResponseEntity<AuthResponse> changeEmail(@RequestBody ChangeEmailRequest request) {
+    public ResponseEntity<AuthResponse> changeEmail(
+            @RequestHeader("Authorization") String authorization,
+            @RequestBody ChangeEmailRequest request) {
         try {
-            return ResponseEntity.ok(authService.changeEmail(request));
+            Account actor = current(authorization);
+            return ResponseEntity.ok(authService.changeEmail(actor.getId(), request));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(AuthResponse.builder().message(e.getMessage()).build());
         }

@@ -2,15 +2,12 @@ package realEstateMarket.identity_service.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import realEstateMarket.identity_service.client.ProfileServiceClient;
-import realEstateMarket.identity_service.dto.AuthResponse;
-import realEstateMarket.identity_service.dto.ChangeEmailRequest;
-import realEstateMarket.identity_service.dto.LoginRequest;
-import realEstateMarket.identity_service.dto.RegisterRequest;
-import realEstateMarket.identity_service.dto.CreateProfileRequest;
+import realEstateMarket.identity_service.dto.*;
 import realEstateMarket.identity_service.entity.Account;
 import realEstateMarket.identity_service.entity.RefreshToken;
 import realEstateMarket.identity_service.entity.VerificationToken;
@@ -20,15 +17,22 @@ import realEstateMarket.identity_service.repository.VerificationTokenRepository;
 import realEstateMarket.identity_service.security.JwtService;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j // Thêm Slf4j để ghi log lỗi nếu Feign Client gọi thất bại
+@Slf4j
 public class AuthService {
 
-    @org.springframework.beans.factory.annotation.Value("${app.registration.require-email-verification:true}")
+    private static final String EMAIL_REGEX = "[^@\\s]+@[^@\\s]+[.][^@\\s]+";
+
+    @Value("${app.registration.require-email-verification:true}")
     private boolean requireEmailVerification = true;
+
+    @Value("${app.internal-key:landvista-internal-secret-key}")
+    private String internalKey;
+
     private final AccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
@@ -37,71 +41,78 @@ public class AuthService {
     private final EmailService emailService;
     private final ProfileServiceClient profileServiceClient;
 
-    @Transactional // Thêm Transactional để đảm bảo lưu account và token đồng bộ
+    private String normalizeIdentifier(String raw) {
+        String s = raw == null ? "" : raw.trim();
+        return s.contains("@") ? s.toLowerCase(Locale.ROOT) : s;
+    }
+
+    @Transactional
     public AuthResponse register(RegisterRequest request) {
-        if (request.getEmail() == null || !request.getEmail().matches("[^@\\s]+@[^@\\s]+[.][^@\\s]+") || request.getPhoneNumber() == null || !request.getPhoneNumber().matches("[0-9]{10}") || request.getPassword() == null || request.getPassword().length() < 6)
+        if (request.getEmail() == null || !request.getEmail().trim().matches(EMAIL_REGEX)
+                || request.getPhoneNumber() == null || !request.getPhoneNumber().trim().matches("[0-9]{10}")
+                || request.getPassword() == null || request.getPassword().length() < 6) {
             throw new IllegalArgumentException("Email, số điện thoại hoặc mật khẩu không hợp lệ.");
-        request.setEmail(request.getEmail().trim().toLowerCase(java.util.Locale.ROOT));
-        if (accountRepository.existsByPhoneNumber(request.getPhoneNumber())) {
+        }
+        String normalizedEmail = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        String phone = request.getPhoneNumber().trim();
+
+        if (accountRepository.existsByPhoneNumber(phone)) {
             throw new RuntimeException("Số điện thoại đã tồn tại!");
         }
-        if (accountRepository.existsByEmail(request.getEmail())) {
+        if (accountRepository.existsByEmail(normalizedEmail)) {
             throw new RuntimeException("Email đã được sử dụng!");
         }
 
         String status = requireEmailVerification ? "UNVERIFIED" : "ACTIVE";
 
         Account account = Account.builder()
-                .email(request.getEmail())
-                .phoneNumber(request.getPhoneNumber())
-                .passwordHash(passwordEncoder.encode(request.getPassword())) // Mã hóa mật khẩu
+                .email(normalizedEmail)
+                .phoneNumber(phone)
+                .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .role("BUYER")
                 .status(status)
                 .build();
 
         Account savedAccount = accountRepository.save(account);
 
-        // --- GỌI SANG PROFILE-SERVICE ĐỂ TẠO HỒ SƠ MẶC ĐỊNH ---
         try {
             CreateProfileRequest profileReq = CreateProfileRequest.builder()
                     .accountId(savedAccount.getId())
                     .email(savedAccount.getEmail())
                     .phoneNumber(savedAccount.getPhoneNumber())
-                    .fullName(request.getFullName() == null ? "Người dùng mới" : request.getFullName())
+                    .fullName(request.getFullName() == null ? "Người dùng mới" : request.getFullName().trim())
                     .build();
 
-            profileServiceClient.createProfile(profileReq);
+            profileServiceClient.createProfile(internalKey, profileReq);
             log.info("Đã tạo tự động Profile cho account: {}", savedAccount.getId());
         } catch (Exception e) {
-            // Dùng try-catch để nếu profile-service chưa chạy, tài khoản vẫn được tạo thành công
             throw new RuntimeException("Không tạo được hồ sơ tài khoản. Vui lòng thử lại.", e);
         }
-        // --------------------------------------------------------
 
         String tokenCode = UUID.randomUUID().toString();
         VerificationToken vToken = VerificationToken.builder()
-                .accountId(account.getId())
+                .accountId(savedAccount.getId())
                 .tokenCode(tokenCode)
                 .type("VERIFY_EMAIL")
-                .expiresAt(LocalDateTime.now().plusHours(24)) // Hạn 24 giờ
+                .expiresAt(LocalDateTime.now().plusHours(24))
                 .build();
         verificationTokenRepository.save(vToken);
 
-        // Gửi email
         String content = "Chào mừng bạn đến với sàn giao dịch Bất động sản!\nMã kích hoạt tài khoản của bạn là: " + tokenCode;
-        if (requireEmailVerification) emailService.sendEmail(account.getEmail(), "Kích hoạt tài khoản", content);
-
         if (requireEmailVerification) {
-            return AuthResponse.builder().message("Đăng ký thành công! Vui lòng kiểm tra email để kích hoạt tài khoản trước khi đăng nhập.").build();
+            emailService.sendEmail(savedAccount.getEmail(), "Kích hoạt tài khoản", content);
+            return AuthResponse.builder()
+                    .message("Đăng ký thành công! Vui lòng kiểm tra email để kích hoạt tài khoản trước khi đăng nhập.")
+                    .build();
         }
-        // Sinh token ngay sau khi đăng ký thành công
-        String token = jwtService.generateToken(savedAccount.getPhoneNumber(),savedAccount.getEmail(), savedAccount.getRole(), savedAccount.getId());
-        RefreshToken refreshToken = createRefreshToken(savedAccount); // Sinh Refresh Token
+
+        String token = jwtService.generateToken(savedAccount.getPhoneNumber(), savedAccount.getEmail(), savedAccount.getRole(), savedAccount.getId());
+        RefreshToken refreshToken = createRefreshToken(savedAccount);
 
         return AuthResponse.builder()
                 .token(token)
                 .refreshToken(refreshToken.getToken())
-                .message(requireEmailVerification ? "Đăng ký thành công! Vui lòng kiểm tra email để kích hoạt tài khoản trước khi đăng nhập." : "Đăng ký thành công!")
+                .message("Đăng ký thành công!")
                 .build();
     }
 
@@ -113,16 +124,15 @@ public class AuthService {
             throw new RuntimeException("Vui lòng nhập mật khẩu!");
         }
 
-        // Lớp bảo vệ 2: Kiểm tra sai Email hoặc sai Số điện thoại
-        Account account = accountRepository.findByEmailOrPhoneNumber(request.getLoginIdentifier(), request.getLoginIdentifier())
+        String identifier = normalizeIdentifier(request.getLoginIdentifier());
+
+        Account account = accountRepository.findByEmailOrPhoneNumber(identifier, identifier)
                 .orElseThrow(() -> new RuntimeException("Tài khoản không tồn tại hoặc sai thông tin đăng nhập!"));
 
-        // Lớp bảo vệ 3: Kiểm tra sai Mật khẩu
         if (!passwordEncoder.matches(request.getPassword(), account.getPasswordHash())) {
             throw new RuntimeException("Mật khẩu không chính xác!");
         }
 
-        // Lớp bảo vệ 4: Kiểm tra trạng thái tài khoản (Bức tường UNVERIFIED)
         if ("UNVERIFIED".equalsIgnoreCase(account.getStatus())) {
             throw new RuntimeException("Tài khoản chưa được kích hoạt. Vui lòng kiểm tra email lấy mã xác thực!");
         }
@@ -130,7 +140,7 @@ public class AuthService {
             throw new RuntimeException("Tài khoản của bạn đã bị khóa!");
         }
 
-        String token = jwtService.generateToken(account.getPhoneNumber(),account.getEmail(), account.getRole(), account.getId());
+        String token = jwtService.generateToken(account.getPhoneNumber(), account.getEmail(), account.getRole(), account.getId());
         RefreshToken refreshToken = createRefreshToken(account);
         return AuthResponse.builder()
                 .token(token)
@@ -140,7 +150,6 @@ public class AuthService {
     }
 
     public AuthResponse logout(String refreshToken) {
-        // Tìm và xóa Refresh Token khỏi DB
         refreshTokenRepository.findByToken(refreshToken)
                 .ifPresent(refreshTokenRepository::delete);
 
@@ -149,33 +158,28 @@ public class AuthService {
                 .build();
     }
 
-    // Hàm tạo và lưu Refresh Token (Hạn 7 ngày)
     private RefreshToken createRefreshToken(Account account) {
-        // Xóa các token cũ của user này để tránh rác DB
         refreshTokenRepository.deleteByAccountId(account.getId());
 
         RefreshToken refreshToken = RefreshToken.builder()
-                .accountId(account.getId()) // Dùng ID kiểu String theo thiết kế của bạn
+                .accountId(account.getId())
                 .token(UUID.randomUUID().toString())
-                .expiresAt(LocalDateTime.now().plusDays(7)) // Dùng LocalDateTime
-                .revoked(false) // Mặc định chưa bị thu hồi
+                .expiresAt(LocalDateTime.now().plusDays(7))
+                .revoked(false)
                 .build();
 
         return refreshTokenRepository.save(refreshToken);
     }
 
-    // Hàm cấp lại Access Token mới
     public AuthResponse refreshToken(String requestRefreshToken) {
         return refreshTokenRepository.findByToken(requestRefreshToken)
                 .map(token -> {
-                    // Kiểm tra token đã bị thu hồi hoặc hết hạn chưa
                     if (token.isRevoked() || token.getExpiresAt().isBefore(LocalDateTime.now())) {
                         refreshTokenRepository.delete(token);
                         throw new RuntimeException("Refresh token đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại!");
                     }
                     return token;
                 })
-                // Tìm Account dựa trên accountId lưu trong token
                 .map(token -> accountRepository.findById(token.getAccountId())
                         .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản!")))
                 .map(account -> {
@@ -183,11 +187,10 @@ public class AuthService {
                         refreshTokenRepository.deleteByAccountId(account.getId());
                         throw new RuntimeException("Tài khoản chưa kích hoạt hoặc đã bị khóa!");
                     }
-                    // Cấp lại Access Token mới
                     String newToken = jwtService.generateToken(account.getPhoneNumber(), account.getEmail(), account.getRole(), account.getId());
                     return AuthResponse.builder()
                             .token(newToken)
-                            .refreshToken(requestRefreshToken) // Tiếp tục dùng refresh token cũ
+                            .refreshToken(requestRefreshToken)
                             .message("Cấp lại token thành công!")
                             .build();
                 })
@@ -223,7 +226,8 @@ public class AuthService {
     }
 
     public AuthResponse forgotPassword(String email) {
-        Account account = accountRepository.findByEmailOrPhoneNumber(email, email)
+        String normalized = normalizeIdentifier(email);
+        Account account = accountRepository.findByEmailOrPhoneNumber(normalized, normalized)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản với email này!"));
 
         verificationTokenRepository.deleteByAccountIdAndType(account.getId(), "RESET_PASSWORD");
@@ -239,18 +243,21 @@ public class AuthService {
 
         verificationTokenRepository.save(verificationToken);
 
-        // Gọi hàm gửi email thực tế
         String subject = "Mã khôi phục mật khẩu";
         String content = "Mã khôi phục mật khẩu của bạn là: " + tokenCode + "\n\nMã này sẽ hết hạn trong 15 phút. Vui lòng không chia sẻ mã này với bất kỳ ai.";
-        emailService.sendEmail(email, subject, content);
+        emailService.sendEmail(account.getEmail(), subject, content);
 
         return AuthResponse.builder()
                 .message("Mã khôi phục mật khẩu đã được gửi đến email của bạn!")
                 .build();
     }
 
+    @Transactional
     public AuthResponse resetPassword(String tokenCode, String newPassword) {
-        // Tìm token theo đúng mã và đúng loại là RESET_PASSWORD
+        if (newPassword == null || newPassword.length() < 6) {
+            throw new RuntimeException("Mật khẩu mới phải có ít nhất 6 ký tự!");
+        }
+
         VerificationToken verificationToken = verificationTokenRepository.findByTokenCodeAndType(tokenCode, "RESET_PASSWORD")
                 .orElseThrow(() -> new RuntimeException("Mã khôi phục không hợp lệ hoặc không đúng loại!"));
 
@@ -266,6 +273,7 @@ public class AuthService {
         accountRepository.save(account);
 
         verificationTokenRepository.delete(verificationToken);
+        refreshTokenRepository.deleteByAccountId(account.getId());
 
         return AuthResponse.builder()
                 .message("Đặt lại mật khẩu thành công!")
@@ -283,12 +291,12 @@ public class AuthService {
         Account account = accountRepository.findById(token.getAccountId())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản!"));
 
-        if ("LOCKED".equals(account.getStatus())) throw new IllegalStateException("Tài khoản đã bị khóa; liên hệ quản trị viên.");
-        // Kích hoạt tài khoản chưa xác minh; không mở khóa tài khoản quản trị đã khóa.
+        if ("LOCKED".equals(account.getStatus())) {
+            throw new IllegalStateException("Tài khoản đã bị khóa; liên hệ quản trị viên.");
+        }
         account.setStatus("ACTIVE");
         accountRepository.save(account);
 
-        // Xóa token đã dùng
         verificationTokenRepository.delete(token);
 
         return AuthResponse.builder()
@@ -296,29 +304,40 @@ public class AuthService {
                 .build();
     }
 
-    public AuthResponse changeEmail(ChangeEmailRequest request) {
-        // 1. Xác minh tài khoản và mật khẩu
-        Account account = accountRepository.findByEmailOrPhoneNumber(request.getCurrentEmail(), request.getCurrentEmail())
+    @Transactional
+    public AuthResponse changeEmail(String actorAccountId, ChangeEmailRequest request) {
+        if (request.getNewEmail() == null || !request.getNewEmail().trim().matches(EMAIL_REGEX)) {
+            throw new IllegalArgumentException("Email mới không hợp lệ!");
+        }
+        String normalizedNewEmail = request.getNewEmail().trim().toLowerCase(Locale.ROOT);
+        String normalizedCurrentEmail = request.getCurrentEmail() == null ? null : normalizeIdentifier(request.getCurrentEmail());
+
+        Account account = accountRepository.findById(actorAccountId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản!"));
 
-        if (!passwordEncoder.matches(request.getPassword(), account.getPasswordHash())) {
+        if (normalizedCurrentEmail != null && !normalizedCurrentEmail.isBlank()
+                && !normalizedCurrentEmail.equalsIgnoreCase(account.getEmail())) {
+            throw new RuntimeException("Email hiện tại không khớp với tài khoản!");
+        }
+
+        if (request.getPassword() == null || !passwordEncoder.matches(request.getPassword(), account.getPasswordHash())) {
             throw new RuntimeException("Mật khẩu không chính xác!");
         }
 
-        // 2. Kiểm tra email mới đã có ai dùng chưa
-        if (accountRepository.findByEmailOrPhoneNumber(request.getNewEmail(), request.getNewEmail()).isPresent()) {
+        if (normalizedNewEmail.equalsIgnoreCase(account.getEmail())) {
+            throw new RuntimeException("Email mới phải khác email hiện tại!");
+        }
+
+        if (accountRepository.findByEmailOrPhoneNumber(normalizedNewEmail, normalizedNewEmail).isPresent()) {
             throw new RuntimeException("Email mới đã được sử dụng bởi tài khoản khác!");
         }
 
-        // 3. Cập nhật email và ép trạng thái về chờ xác thực
-        account.setEmail(request.getNewEmail());
+        account.setEmail(normalizedNewEmail);
         account.setStatus("UNVERIFIED");
         accountRepository.save(account);
 
-        // 4. Xóa mã xác thực cũ (nếu có) để tránh xung đột
         verificationTokenRepository.deleteByAccountIdAndType(account.getId(), "VERIFY_EMAIL");
 
-        // 5. Sinh mã mới và gửi vào email mới
         String tokenCode = UUID.randomUUID().toString();
         verificationTokenRepository.save(VerificationToken.builder()
                 .accountId(account.getId())
@@ -327,14 +346,29 @@ public class AuthService {
                 .expiresAt(LocalDateTime.now().plusHours(24))
                 .build());
 
-        emailService.sendEmail(request.getNewEmail(), "Xác thực Email mới",
+        emailService.sendEmail(normalizedNewEmail, "Xác thực Email mới",
                 "Mã xác thực cho email mới của bạn là: " + tokenCode);
 
-        // (Tùy chọn) Xóa Refresh Token hiện tại để ép người dùng phải đăng nhập lại sau khi đổi email
         refreshTokenRepository.deleteByAccountId(account.getId());
 
         return AuthResponse.builder()
                 .message("Đổi email thành công! Vui lòng kiểm tra hộp thư mới để kích hoạt lại tài khoản.")
                 .build();
+    }
+
+    @Transactional
+    public void syncPhoneNumber(String accountId, String phoneNumber) {
+        if (phoneNumber == null || !phoneNumber.trim().matches("[0-9]{10}")) {
+            throw new IllegalArgumentException("Số điện thoại không hợp lệ.");
+        }
+        String normalizedPhone = phoneNumber.trim();
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản!"));
+
+        if (!normalizedPhone.equals(account.getPhoneNumber()) && accountRepository.existsByPhoneNumber(normalizedPhone)) {
+            throw new RuntimeException("Số điện thoại đã được sử dụng bởi tài khoản khác!");
+        }
+        account.setPhoneNumber(normalizedPhone);
+        accountRepository.save(account);
     }
 }

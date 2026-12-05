@@ -28,7 +28,7 @@ public class LandVistaAiController {
     private final PropertyRepository properties;
     private final RestClient client;
     private final Map<String,Long> lastAsk = new LinkedHashMap<>();
-    @Value("${GEMINI_API_KEY:}") private String apiKey;
+    @Value("${LANDVISTA_AI_API_KEY:}") private String apiKey;
     @Value("${LANDVISTA_AI_MODEL:gemini-3.5-flash-lite}") private String model;
 
     public LandVistaAiController(AccountSessionClient accounts, PropertyRepository properties) {

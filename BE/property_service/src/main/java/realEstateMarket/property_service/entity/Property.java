@@ -94,6 +94,15 @@ public class Property {
     @Column(name = "priority_until")
     private LocalDateTime priorityUntil;
 
+    @Column(name = "planning_warning", nullable = false)
+    private Boolean planningWarning = false;
+
+    @Column(name = "planning_note", length = 500)
+    private String planningNote;
+
+    @Column(name = "matched_zone_id", length = 36)
+    private String matchedZoneId;
+
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;
 

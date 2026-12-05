@@ -1,4 +1,7 @@
 eureka:
+  instance:
+    prefer-ip-address: true
+    ip-address: 127.0.0.1
   client:
     enabled: false
 # KYC files are stored locally; Cloudinary is unused in this profile.
