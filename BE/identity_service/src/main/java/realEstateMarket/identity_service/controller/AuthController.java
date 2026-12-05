@@ -165,6 +165,8 @@ public class AuthController {
         try {
             Account actor = current(authorization);
             return ResponseEntity.ok(authService.changePassword(actor.getId(), request.getCurrentPassword(), request.getNewPassword()));
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(AuthResponse.builder().message(e.getMessage()).build());
         }
@@ -177,6 +179,8 @@ public class AuthController {
         try {
             Account actor = current(authorization);
             return ResponseEntity.ok(authService.changeEmail(actor.getId(), request));
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(AuthResponse.builder().message(e.getMessage()).build());
         }

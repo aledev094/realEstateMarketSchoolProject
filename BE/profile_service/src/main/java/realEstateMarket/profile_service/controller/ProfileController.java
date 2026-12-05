@@ -105,4 +105,17 @@ public class ProfileController {
         ProfileResponse response = profileService.updateProfile(accountId, request);
         return ResponseEntity.ok(response);
     }
+
+    @PatchMapping("/internal/account/{accountId}/email")
+    public ResponseEntity syncEmail(
+            @PathVariable String accountId,
+            @RequestHeader(value = "X-Internal-Key", required = false) String reqInternalKey,
+            @RequestBody Map body) {
+        if (!isValidInternalKey(reqInternalKey)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Invalid internal key");
+        }
+        Object email = body == null ? null : body.get("email");
+        profileService.syncEmail(accountId, email == null ? null : String.valueOf(email));
+        return ResponseEntity.ok().build();
+    }
 }

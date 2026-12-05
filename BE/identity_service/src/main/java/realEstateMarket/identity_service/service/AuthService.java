@@ -25,6 +25,9 @@ import java.util.UUID;
 @Slf4j
 public class AuthService {
 
+    @Value("${profile-service.url:http://localhost:8082}")
+    private String profileServiceUrl;
+
     private static final String EMAIL_REGEX = "[^@\\s]+@[^@\\s]+[.][^@\\s]+";
 
     @Value("${app.registration.require-email-verification:true}")
@@ -227,9 +230,17 @@ public class AuthService {
 
     public AuthResponse forgotPassword(String email) {
         String normalized = normalizeIdentifier(email);
-        Account account = accountRepository.findByEmailOrPhoneNumber(normalized, normalized)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản với email này!"));
+        String safeMessage = "Nếu email tồn tại trong hệ thống, mã khôi phục đã được gửi!";
+        if (normalized.isBlank()) {
+            return AuthResponse.builder().message(safeMessage).build();
+        }
 
+        var accountOpt = accountRepository.findByEmailOrPhoneNumber(normalized, normalized);
+        if (accountOpt.isEmpty()) {
+            return AuthResponse.builder().message(safeMessage).build();
+        }
+
+        Account account = accountOpt.get();
         verificationTokenRepository.deleteByAccountIdAndType(account.getId(), "RESET_PASSWORD");
 
         String tokenCode = UUID.randomUUID().toString();
@@ -248,7 +259,7 @@ public class AuthService {
         emailService.sendEmail(account.getEmail(), subject, content);
 
         return AuthResponse.builder()
-                .message("Mã khôi phục mật khẩu đã được gửi đến email của bạn!")
+                .message(safeMessage)
                 .build();
     }
 
@@ -335,6 +346,7 @@ public class AuthService {
         account.setEmail(normalizedNewEmail);
         account.setStatus("UNVERIFIED");
         accountRepository.save(account);
+        syncEmailToProfileService(account.getId(), normalizedNewEmail);
 
         verificationTokenRepository.deleteByAccountIdAndType(account.getId(), "VERIFY_EMAIL");
 
@@ -370,5 +382,19 @@ public class AuthService {
         }
         account.setPhoneNumber(normalizedPhone);
         accountRepository.save(account);
+    }
+
+    private void syncEmailToProfileService(String accountId, String email) {
+        try {
+            org.springframework.web.client.RestClient.create()
+                    .patch()
+                    .uri(profileServiceUrl + "/api/profiles/internal/account/" + accountId + "/email")
+                    .header("X-Internal-Key", internalKey)
+                    .body(java.util.Map.of("email", email))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (Exception e) {
+            log.warn("Không đồng bộ được email mới sang profile-service cho account {}", accountId, e);
+        }
     }
 }

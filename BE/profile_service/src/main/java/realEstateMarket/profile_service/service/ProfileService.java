@@ -122,4 +122,13 @@ public class ProfileService {
                 .updatedAt(profile.getUpdatedAt())
                 .build();
     }
+
+    @Transactional
+    public void syncEmail(String accountId, String email) {
+        Profile profile = profileRepository.findByAccountId(accountId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ!"));
+        String normalized = email == null ? null : email.trim().toLowerCase();
+        profile.setEmail(normalized);
+        profileRepository.save(profile);
+    }
 }
