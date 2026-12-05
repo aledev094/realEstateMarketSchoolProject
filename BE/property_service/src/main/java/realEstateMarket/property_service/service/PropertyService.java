@@ -143,7 +143,9 @@ public class PropertyService {
 
     @Transactional(readOnly = true)
     public List<PropertyResponse> publicSellerProperties(String profileId) {
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
         return propertyRepository.findByProfileIdAndStatusInOrderByCreatedAtDesc(profileId, List.of("AVAILABLE", "APPROVED", "SOLD")).stream()
+            .filter(p -> "SOLD".equals(p.getStatus()) || p.getExpiresAt() == null || p.getExpiresAt().isAfter(now))
             .map(p -> mapToResponse(p, propertyImageRepository.findByPropertyId(p.getId()))).collect(Collectors.toList());
     }
 
@@ -273,7 +275,7 @@ public class PropertyService {
                         org.springframework.data.domain.Sort.Order.desc("createdAt")
                 )
         );
-        return propertyRepository.findByStatus("AVAILABLE", sorted).map(property -> {
+        return propertyRepository.findPublicAvailable(java.time.LocalDateTime.now(), sorted).map(property -> {
             List<PropertyImage> images = propertyImageRepository.findByPropertyId(property.getId());
             return mapToResponse(property, images);
         });
@@ -307,14 +309,7 @@ public class PropertyService {
     // --- 1. HÀM CHO ADMIN: DUYỆT BÀI ĐĂNG ---
     @Transactional
     public PropertyResponse approveProperty(String id) {
-        Property property = propertyRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy bài đăng!"));
-
-        property.setStatus("AVAILABLE");
-        property.setIsVerifiedByAdmin(true);
-        Property saved = propertyRepository.save(property);
-
-        return mapToResponse(saved, propertyImageRepository.findByPropertyId(id));
+        return moderateProperty(id, "AVAILABLE", "");
     }
 
     @Transactional
@@ -396,18 +391,25 @@ public class PropertyService {
     // --- 3. HÀM CHO BUYER: THÊM BÌNH LUẬN ---
     @Transactional
     public PropertyComment addComment(String propertyId, CommentRequest request, String accountId) {
-        // Kiểm tra xem bài đăng có tồn tại không
-        if (!propertyRepository.existsById(propertyId)) {
-            throw new RuntimeException("Bài đăng không tồn tại!");
+        Property property = propertyRepository.findById(propertyId)
+                .orElseThrow(() -> new RuntimeException("Bài đăng không tồn tại!"));
+        if (!java.util.Set.of("AVAILABLE", "APPROVED").contains(property.getStatus())) {
+            throw new IllegalStateException("Chỉ có thể bình luận trên bài đăng đang hiển thị công khai.");
+        }
+        if (request.getRating() != null && (request.getRating() < 1 || request.getRating() > 5)) {
+            throw new IllegalArgumentException("Đánh giá phải từ 1 đến 5 sao.");
         }
 
         // Lấy thông tin người đang bình luận
         UserProfileResponse userProfile = profileClient.getProfileByAccountId(accountId);
+        if (userProfile == null || userProfile.getId() == null) {
+            throw new RuntimeException("Không tìm thấy hồ sơ người dùng!");
+        }
 
         PropertyComment comment = PropertyComment.builder()
                 .propertyId(propertyId)
                 .profileId(userProfile.getId())
-                .content(request.getContent())
+                .content(request.getContent().trim())
                 .rating(request.getRating())
                 .likesCount(0)
                 .build();

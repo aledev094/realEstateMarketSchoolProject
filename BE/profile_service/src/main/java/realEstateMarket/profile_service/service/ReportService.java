@@ -16,6 +16,14 @@ public class ReportService {
 
     @Transactional
     public ReportResponse createReport(ReportRequest request) {
+        if (request.getReportedEntityId() == null || request.getReportedEntityId().isBlank()
+                || request.getReportType() == null || request.getReportType().isBlank()
+                || request.getReason() == null || request.getReason().isBlank()) {
+            throw new IllegalArgumentException("Vui lòng nhập đầy đủ đối tượng, loại báo cáo và lý do.");
+        }
+        if (request.getReporterProfileId().equals(request.getReportedEntityId())) {
+            throw new IllegalArgumentException("Bạn không thể tự báo cáo chính mình.");
+        }
         // Kiểm tra spam: Một người chỉ được report một đối tượng 1 lần
         if (reportRepository.existsByReporterProfileIdAndReportedEntityId(
                 request.getReporterProfileId(), request.getReportedEntityId())) {
@@ -24,9 +32,9 @@ public class ReportService {
 
         Report report = Report.builder()
                 .reporterProfileId(request.getReporterProfileId())
-                .reportedEntityId(request.getReportedEntityId())
-                .reportType(request.getReportType())
-                .reason(request.getReason())
+                .reportedEntityId(request.getReportedEntityId().trim())
+                .reportType(request.getReportType().trim())
+                .reason(request.getReason().trim())
                 .build();
 
         Report savedReport = reportRepository.save(report);

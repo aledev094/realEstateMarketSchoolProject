@@ -11,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 import realEstateMarket.profile_service.dto.request.ProfileCreationRequest;
 import realEstateMarket.profile_service.dto.request.ProfileUpdateRequest;
 import realEstateMarket.profile_service.dto.response.ProfileResponse;
+import realEstateMarket.profile_service.dto.response.PublicProfileResponse;
 import realEstateMarket.profile_service.entity.Profile;
 import realEstateMarket.profile_service.repository.ProfileRepository;
 
@@ -64,6 +65,18 @@ public class ProfileService {
         return mapToResponse(profile);
     }
 
+    public PublicProfileResponse getPublicProfileByAccountId(String accountId) {
+        Profile profile = profileRepository.findByAccountId(accountId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ của tài khoản: " + accountId));
+        return mapToPublicResponse(profile);
+    }
+
+    public PublicProfileResponse getPublicProfileById(String id) {
+        Profile profile = profileRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ với ID: " + id));
+        return mapToPublicResponse(profile);
+    }
+
     @Transactional
     public ProfileResponse updateProfile(String accountId, ProfileUpdateRequest request) {
         Profile profile = profileRepository.findByAccountId(accountId)
@@ -89,7 +102,7 @@ public class ProfileService {
     private void syncPhoneToIdentityService(String accountId, String phoneNumber) {
         try {
             restClient.patch()
-                    .uri(identityServiceUrl + "/api/auth/internal/accounts/" + accountId + "/phone")
+                    .uri(identityServiceUrl + "/internal/accounts/" + accountId + "/phone")
                     .header("X-Internal-Key", internalKey)
                     .body(Map.of("phoneNumber", phoneNumber))
                     .retrieve()
@@ -120,6 +133,19 @@ public class ProfileService {
                 .kycStatus(profile.getKycStatus())
                 .createdAt(profile.getCreatedAt())
                 .updatedAt(profile.getUpdatedAt())
+                .build();
+    }
+
+    private PublicProfileResponse mapToPublicResponse(Profile profile) {
+        return PublicProfileResponse.builder()
+                .id(profile.getId())
+                .accountId(profile.getAccountId())
+                .fullName(profile.getFullName())
+                .avatarUrl(profile.getAvatarUrl())
+                .bio(profile.getBio())
+                .accountTier(profile.getAccountTier())
+                .kycStatus(profile.getKycStatus())
+                .createdAt(profile.getCreatedAt())
                 .build();
     }
 

@@ -19,6 +19,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/api/profiles/stats").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/profiles/public/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/reviews/**").permitAll()
                         .requestMatchers("/api/uploads/image").permitAll()
                         .anyRequest().permitAll()

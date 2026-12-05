@@ -398,7 +398,10 @@ public class DemandService {
             } catch (Exception e) {
                 log.warn("Không thể lấy profile qua ProfileClient cho accountId: {}", accountId);
             }
-            return accountId;
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_GATEWAY,
+                    "Không tải được hồ sơ tài khoản."
+            );
         }
         if (directProfileId != null && !directProfileId.isBlank()) {
             return directProfileId;
@@ -503,6 +506,7 @@ public class DemandService {
         }
         DecimalFormat df = new DecimalFormat("#,###");
         if (minPrice == null || minPrice.compareTo(BigDecimal.ZERO) == 0) {
+            if (maxPrice == null) return "Thương lượng";
             return "Tài chính: Dưới " + df.format(maxPrice) + " VND";
         }
         if (maxPrice == null) {

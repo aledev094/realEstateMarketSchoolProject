@@ -197,10 +197,16 @@ function renderPhotoPreviews() {
 
 // Interactive Price / Area calculation
 function initPriceCalculation() {
-  const priceInput = document.getElementById('propPrice');
-  const areaInput = document.getElementById('propArea');
-
-  // Any calculation preview logic if needed
+  const update = () => {
+    const price = Number(document.getElementById('propPrice')?.value || 0);
+    const area = Number(document.getElementById('propArea')?.value || 0);
+    const perSqm = document.querySelector('input[name="pricingType"]:checked')?.value === 'sqm';
+    document.getElementById('propPrice').placeholder = perSqm ? 'Nhập giá mỗi m²' : 'Nhập tổng giá bán';
+    const preview = document.getElementById('salePricePreview');
+    if (preview) preview.textContent = price > 0 && (!perSqm || area > 0) ? 'Tổng giá bán: ' + (price * (perSqm ? area : 1)).toLocaleString('vi-VN') + ' VNĐ' : '';
+  };
+  document.getElementById('postPropertyForm')?.addEventListener('input', update);
+  update();
 }
 
 // Form submission validation
@@ -215,28 +221,20 @@ function initPostFormSubmit() {
     await mediaQueue;
     delete form.dataset.submitting;
 
-    // Check at least 1 image uploaded
-    if (selectedPhotos.length === 0) {
-      setUploadMessage('Vui lòng tải lên ít nhất 1 hình ảnh bất động sản để người mua xem.');
-      const dropzone = document.getElementById('photoDropzone');
-      if (dropzone) {
-        dropzone.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        dropzone.classList.add('dragover');
-        setTimeout(() => dropzone.classList.remove('dragover'), 1500);
-      }
-      return;
-    }
-
     const title = document.getElementById('propTitle')?.value.trim();
     const propTypeEl = document.querySelector('input[name="propertyType"]:checked');
     const propertyType = propTypeEl?.nextElementSibling?.textContent.trim() || 'Đất thổ cư';
     const pricingType = document.querySelector('input[name="pricingType"]:checked')?.value || 'total';
     const priceRaw = parseFloat(document.getElementById('propPrice')?.value) || 0;
-    const priceUnit = document.querySelector('#propPrice + select')?.value || 'billion';
-    const price = priceUnit === 'billion' ? priceRaw * 1000000000 : priceRaw * 1000000;
-    const area = parseFloat(document.getElementById('propArea')?.value) || 100;
-    const frontageWidth = parseFloat(document.getElementById('propWidth')?.value) || 5.0;
-    const direction = document.getElementById('propDirection')?.value || 'southeast';
+
+    const price = priceRaw;
+    const area = Number(document.getElementById('propArea')?.value);
+    const frontageWidth = Number(document.getElementById('propWidth')?.value);
+    const bedrooms = Number(document.getElementById('propBedrooms')?.value);
+    const bathrooms = Number(document.getElementById('propBathrooms')?.value);
+    const priceType = document.querySelector('input[name="priceType"]:checked')?.value;
+    if (![bedrooms,bathrooms].every(n => Number.isInteger(n) && n >= 0 && n <= 1000) || !['FIXED','NEGOTIABLE'].includes(priceType)) { setUploadMessage('Số phòng phải là số nguyên từ 0 đến 1000. Vui lòng chọn hình thức giá.'); return; }
+    const direction = document.getElementById('propDirection')?.value || '';
     const city = document.getElementById('propCity')?.selectedOptions[0]?.text || 'Đà Nẵng';
     const district = document.getElementById('propDistrict')?.selectedOptions[0]?.text || 'Quận Cẩm Lệ';
     const ward = document.getElementById('propWard')?.selectedOptions[0]?.text || 'Phường Hòa Xuân';
@@ -282,7 +280,9 @@ function initPostFormSubmit() {
         propertyType: propertyType,
         pricingMethod: pricingType === 'total' ? 'TOTAL' : 'PER_SQM',
         price: price,
-        priceType: 'NEGOTIABLE',
+        priceType: priceType,
+        bedrooms: bedrooms,
+        bathrooms: bathrooms,
         area: area,
         frontageWidth: frontageWidth,
         direction: direction,
@@ -326,7 +326,7 @@ function initPostFormSubmit() {
       } catch (err) {
         notifs = [];
       }
-      const priceText = typeof formatPriceVND === 'function' ? formatPriceVND(price) : (priceRaw + ' ' + (priceUnit === 'billion' ? 'tỷ' : 'triệu'));
+      const priceText = typeof formatPriceVND === 'function' ? formatPriceVND(price) : (priceRaw.toLocaleString('vi-VN') + ' VNĐ');
       notifs.unshift({
         id: 'notif_prop_pending_' + Date.now(),
         type: 'PROPERTY_PENDING',

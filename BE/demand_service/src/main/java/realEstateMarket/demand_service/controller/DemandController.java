@@ -150,9 +150,23 @@ public class DemandController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> getDemandDetail(@PathVariable String id) {
+    public ResponseEntity<?> getDemandDetail(
+            @PathVariable String id,
+            @RequestHeader(value = "Authorization", required = false) String token) {
         try {
-            return ResponseEntity.ok(demandService.getDemandById(id));
+            var demand = demandService.getDemandById(id);
+            String status = demand.getStatus() == null ? "" : demand.getStatus().toUpperCase();
+            if (!Set.of("ACTIVE", "CLOSED").contains(status)) {
+                Map<?, ?> actor = authenticatedSession(token);
+                String actorId = String.valueOf(actor.get("id"));
+                boolean isAdmin = "ADMIN".equals(actor.get("role"));
+                if (!isAdmin && !actorId.equals(demand.getPosterAccountId())) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Tin tìm mua này không khả dụng công khai.");
+                }
+            }
+            return ResponseEntity.ok(demand);
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (Exception e) {
             return ResponseEntity.notFound().build();
         }
@@ -183,7 +197,9 @@ public class DemandController {
                 }
                 if (!isAdmin) effectiveStatus = "ACTIVE";
             }
-            Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+            int safePage = Math.max(0, page);
+            int safeSize = Math.min(Math.max(1, size), 50);
+            Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by("createdAt").descending());
             return ResponseEntity.ok(demandService.filterDemands(
                     keyword, city, district, ward, propertyType, minPrice, maxPrice, minArea, maxArea, effectiveStatus, pageable
             ));

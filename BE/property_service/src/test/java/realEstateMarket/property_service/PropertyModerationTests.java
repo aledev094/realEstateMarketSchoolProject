@@ -19,7 +19,7 @@ class PropertyModerationTests {
         when(images.findByPropertyId("listing")).thenReturn(List.of());
         when(documents.findByPropertyIdOrderByPositionAsc("listing")).thenReturn(List.of());
         var service = new PropertyService(repository, images, mock(PropertyUploadService.class), documents,
-                mock(ProfileClient.class), mock(PropertyCommentRepository.class));
+                mock(ProfileClient.class), mock(PropertyCommentRepository.class), mock(PlanningZoneService.class));
         assertEquals("REJECTED", service.moderateProperty("listing", "REJECTED").getStatus());
         assertEquals("REJECTED", service.moderateProperty("listing", "REJECTED").getStatus());
         verify(repository, times(1)).save(property);

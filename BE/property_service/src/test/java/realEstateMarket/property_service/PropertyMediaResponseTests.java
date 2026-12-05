@@ -32,7 +32,7 @@ class PropertyMediaResponseTests {
         when(documents.findByPropertyIdOrderByPositionAsc("listing")).thenReturn(savedDocuments);
         when(uploads.upload(any(), eq(false))).thenReturn("https://media.example/one.jpg", "https://media.example/two.jpg");
         when(uploads.upload(any(), eq(true))).thenReturn("https://media.example/deed.pdf");
-        var service = new PropertyService(properties, images, uploads, documents, profiles, comments);
+        var service = new PropertyService(properties, images, uploads, documents, profiles, comments, mock(PlanningZoneService.class));
         var photo = new MockMultipartFile("images", "land.jpg", "image/jpeg", new byte[]{-1,-40,-1});
         var pdf = new MockMultipartFile("documents", "deed.pdf", "application/pdf", "%PDF-1.4\noriginal".getBytes());
         var request = new CreatePropertyRequest(); request.setTitle("Listing with attachments");
@@ -42,7 +42,7 @@ class PropertyMediaResponseTests {
         request.setCity("Đà Nẵng");request.setDistrict("Cẩm Lệ");request.setWard("Hòa Xuân");request.setStreet("Đường thử nghiệm");
         service.createProperty(request, List.of(photo, photo), List.of(pdf), "account");
         // Reconstruct the service to represent a fresh request, without frontend/local state.
-        var reader = new PropertyService(properties, images, uploads, documents, profiles, comments);
+        var reader = new PropertyService(properties, images, uploads, documents, profiles, comments, mock(PlanningZoneService.class));
         var result = reader.getPropertyDetail("listing");
         assertEquals(16.04, result.getLatitude().doubleValue());
         assertEquals(108.20, result.getLongitude().doubleValue());

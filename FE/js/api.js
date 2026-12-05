@@ -51,6 +51,11 @@ async function apiFetch(domain, endpoint, options = {}) {
       try { return JSON.parse(text); } catch (_) { return text; }
     }
     // Gateway responded with an HTTP error (4xx/5xx): do NOT retry directly to avoid duplicate mutations
+    const errText = await res.text().catch(() => '');
+    console.warn(`[API] ${reqOptions.method || 'GET'} ${gatewayUrl} failed (${res.status}):`, errText);
+    if (options.throwOnError) {
+      throw new Error(errText || `HTTP ${res.status}`);
+    }
     return null;
   } catch (err) {
     // A failed response does not prove that the write never reached the server.
@@ -115,7 +120,7 @@ async function apiFilterProperties(params = {}) {
  */
 async function apiCreateProperty(property, images, documents, accountId) {
   const form = new FormData();
-  ['title','propertyType','pricingMethod','price','priceType','area','frontageWidth','direction','city','district','ward','street','description','latitude','longitude'].forEach(key => {
+  ['title','propertyType','pricingMethod','price','priceType','area','frontageWidth','direction','city','district','ward','street','description','latitude','longitude','bedrooms','bathrooms'].forEach(key => {
     if (property[key] != null) form.append(key, property[key]);
   });
   (images || []).forEach(file => form.append('images', file, file.name));
@@ -149,7 +154,7 @@ async function apiGetProfile(accountId) {
 }
 
 async function apiGetProfileById(profileId) {
-  return await apiFetch('profiles', `/${encodeURIComponent(profileId)}`);
+  return await apiFetch('profiles', `/public/${encodeURIComponent(profileId)}`);
 }
 
 async function apiUpdateProfile(accountId, profileData) {

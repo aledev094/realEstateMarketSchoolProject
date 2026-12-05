@@ -94,66 +94,6 @@ async function refreshWorkflowSession() {
    Mật khẩu mặc định của tất cả tài khoản: 123456
    ======================================================== */
 
-const SEED_ACCOUNTS = [
-  {
-    id: 'acc-admin-01',
-    profileId: 'prof-admin-01',
-    email: 'admin@landvista.com',
-    name: 'Quản Trị Viên Hệ Thống',
-    role: 'ADMIN',
-    phone: '0901000001',
-    password: '123456',
-    avatar: 'pictures/profile/demo-admin.png',
-    kycStatus: 'VERIFIED',
-    accountTier: 'ENTERPRISE',
-    isSeller: true,
-    isAdmin: true
-  },
-  {
-    id: 'acc-seller-01',
-    profileId: 'prof-seller-01',
-    email: 'minhanh.nguyen@gmail.com',
-    aliases: ['nguyenvana@gmail.com'],
-    name: 'Nguyễn Thị Minh Anh (Chủ đất Đà Nẵng)',
-    role: 'SELLER',
-    phone: '0905 123 456',
-    password: '123456',
-    avatar: 'pictures/profile/demo-minh-anh.png',
-    kycStatus: 'VERIFIED',
-    accountTier: 'VIP_PRO',
-    isSeller: true,
-    isAdmin: false
-  },
-  {
-    id: 'acc-seller-02',
-    profileId: 'prof-seller-02',
-    email: 'tranthib@gmail.com',
-    name: 'Trần Thị Bình',
-    role: 'SELLER',
-    phone: '0903000003',
-    password: '123456',
-    avatar: 'pictures/profile/demo-thi-binh.png',
-    kycStatus: 'PENDING',
-    accountTier: 'FREE',
-    isSeller: false,
-    isAdmin: false
-  },
-  {
-    id: 'acc-buyer-01',
-    profileId: 'prof-buyer-01',
-    email: 'lequanc@gmail.com',
-    name: 'Lê Quan Cường (Nhà Đầu Tư)',
-    role: 'BUYER',
-    phone: '0904000004',
-    password: '123456',
-    avatar: 'pictures/profile/demo-quan-cuong.png',
-    kycStatus: 'UNVERIFIED',
-    accountTier: 'FREE',
-    isSeller: false,
-    isAdmin: false
-  }
-];
-
 // 1. Kiểm tra trạng thái người dùng đăng nhập
 function getAuthUser() {
   try {
@@ -676,7 +616,7 @@ async function resolveSellerProfile(identity) {
   const profileId = identity.profileId || identity.sellerProfileId;
   if (!accountId && !profileId) throw new Error('Bài đăng chưa có mã tài khoản người bán.');
   try {
-    const profile = await workflowRequest('profile', accountId ? 'profiles/account/' + encodeURIComponent(accountId) : 'profiles/' + encodeURIComponent(profileId));
+    const profile = await workflowRequest('profile', accountId ? 'profiles/public/account/' + encodeURIComponent(accountId) : 'profiles/public/' + encodeURIComponent(profileId));
     if (!profile?.accountId || !profile?.id) throw new Error('Không tìm thấy hồ sơ người bán.');
     return profile;
   } catch (e) {

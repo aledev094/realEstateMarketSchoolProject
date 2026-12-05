@@ -8,6 +8,7 @@ let currentFilteredListings = [];
 
 function normalizePropertyTypeKey(rawType) {
   const t = String(rawType || '').toLowerCase().trim();
+  if (t.includes('dự án') || t === 'dat-nen-du-an') return 'dat-nen-du-an';
   if (t.includes('nông nghiệp') || t === 'dat-nong-nghiep') return 'dat-nong-nghiep';
   if (t.includes('rừng') || t === 'dat-rung-san-xuat') return 'dat-rung-san-xuat';
   if (t.includes('villa') || t.includes('biệt thự')) return 'villa';
@@ -120,6 +121,8 @@ function applySearchFilters(overrides = {}) {
   const maxP = overrides.maxPrice !== undefined ? overrides.maxPrice : (parseFloat(document.getElementById('maxPrice')?.value) || Infinity);
   const minA = parseFloat(document.getElementById('minArea')?.value) || 0;
   const maxA = parseFloat(document.getElementById('maxArea')?.value) || Infinity;
+  const minBedrooms = Number(document.querySelector('input[name="bedrooms"]:checked')?.value || 0);
+  const minBathrooms = Number(document.querySelector('input[name="bathrooms"]:checked')?.value || 0);
   const checkedTypes = overrides.types !== undefined
     ? overrides.types
     : Array.from(document.querySelectorAll('input[name="propType"]:checked')).map(el => el.value);
@@ -132,6 +135,8 @@ function applySearchFilters(overrides = {}) {
     if (checkedTypes.length > 0 && !checkedTypes.includes(item.type)) return false;
     if (item.priceNum < minP || item.priceNum > maxP) return false;
     if (item.area < minA || item.area > maxA) return false;
+    if (minBedrooms && (item.bedrooms == null || item.bedrooms < minBedrooms)) return false;
+    if (minBathrooms && (item.bathrooms == null || item.bathrooms < minBathrooms)) return false;
     return true;
   });
 
@@ -167,8 +172,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       ward: p.ward || '',
       street: p.street || '',
       locationStr: [p.street, p.ward, p.district, p.city].filter(Boolean).join(', '),
-      price: typeof formatPriceVND === 'function' ? formatPriceVND(p.price) : p.price,
-      priceNum: Number(p.price || 0) / 1000000000,
+      price: typeof formatPriceVND === 'function' ? formatPriceVND(Number(p.price || 0) * (p.pricingMethod === 'PER_SQM' ? Number(p.area || 0) : 1)) : p.price,
+      priceNum: Number(p.price || 0) * (p.pricingMethod === 'PER_SQM' ? Number(p.area || 0) : 1) / 1000000000,
+      bedrooms: p.bedrooms,
+      bathrooms: p.bathrooms,
       area: Number(p.area || 0),
       direction: p.direction || '',
       status: p.status,

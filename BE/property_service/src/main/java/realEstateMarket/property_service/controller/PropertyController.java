@@ -189,7 +189,7 @@ public class PropertyController {
     @PostMapping("/{id}/comments")
     public ResponseEntity<?> addComment(
             @PathVariable String id,
-            @RequestBody CommentRequest request,
+            @Valid @RequestBody CommentRequest request,
             @RequestHeader(value = "Authorization", required = false) String authorization) {
         String accountId = accountSessionClient.requireAccountId(authorization);
         try {

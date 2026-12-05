@@ -41,7 +41,7 @@ async function loadDemandDetail(){
 }
 async function loadDemandPoster(d){
  try{
-  const endpoint=d.posterAccountId?'profiles/account/'+encodeURIComponent(d.posterAccountId):d.profileId?'profiles/'+encodeURIComponent(d.profileId):null;if(!endpoint)throw Error('Thiếu mã người đăng.');
+  const endpoint=d.posterAccountId?'profiles/public/account/'+encodeURIComponent(d.posterAccountId):d.profileId?'profiles/public/'+encodeURIComponent(d.profileId):null;if(!endpoint)throw Error('Thiếu mã người đăng.');
   const p=await workflowRequest('profile',endpoint);if(!p?.id||!p?.accountId||(d.profileId&&p.id!==d.profileId))throw Error('Không tìm thấy chủ bài đăng.');demandPosterProfile=p;
   setDemandText('#demandPosterName',p.fullName||'Người đăng');const avatar=document.getElementById('demandPosterAvatar');avatar.src=accountAvatarUrl({avatar:p.avatarUrl});avatar.alt=p.fullName||'Người đăng';avatar.onerror=()=>{avatar.onerror=null;avatar.src=accountAvatarUrl(null);};
   const href=sellerProfileLink(p);for(const id of ['demandPoster','demandPosterProfile','contactDemandPoster']){const link=document.getElementById(id);link.href=href;link.removeAttribute('aria-disabled');link.removeAttribute('tabindex');}

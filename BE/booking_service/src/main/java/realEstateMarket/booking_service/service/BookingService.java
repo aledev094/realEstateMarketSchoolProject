@@ -143,10 +143,10 @@ public class BookingService {
             String accountId,
             String directProfileId) {
 
+        String callerProfileId = resolveProfileId(accountId, directProfileId);
+
         Appointment appointment = appointmentRepository.findForUpdate(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy cuộc hẹn với ID: " + id));
-
-        String callerProfileId = resolveProfileId(accountId, directProfileId);
         boolean participant=callerProfileId.equals(appointment.getBuyerProfileId())||callerProfileId.equals(appointment.getSellerProfileId());
         if(!participant)throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"Bạn không tham gia cuộc hẹn này.");
         String rawStatus=request.getStatus().trim().toUpperCase(java.util.Locale.ROOT);
@@ -246,6 +246,10 @@ public class BookingService {
         notices.save(realEstateMarket.booking_service.entity.BookingNotice.builder().accountId(accountId).bookingId(booking.getId()).type(type).title(title).message(message).read(false).build());
     }
     // --- Helper Methods ---
+
+    public String profileIdForAccount(String accountId) {
+        return resolveProfileId(accountId, null);
+    }
 
     private String resolveProfileId(String accountId, String directProfileId) {
         if (accountId != null && !accountId.isBlank()) {

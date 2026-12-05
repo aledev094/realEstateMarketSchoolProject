@@ -1,8 +1,14 @@
-﻿param([Parameter(Mandatory=$true)][string]$ProjectRoot,[switch]$UnitTests)
+﻿param([Parameter(Mandatory=$true)][string]$ProjectRoot,[switch]$UnitTests,[string]$JavaHome)
 $ErrorActionPreference='Stop'
+if($JavaHome){
+ $resolvedJava=(Resolve-Path -LiteralPath $JavaHome).Path
+ if(-not (Test-Path -LiteralPath (Join-Path $resolvedJava 'bin/javac.exe'))){throw 'JavaHome must point to a JDK with javac.'}
+ $env:JAVA_HOME=$resolvedJava
+ $env:PATH=(Join-Path $resolvedJava 'bin')+';'+$env:PATH
+}
 $root=(Resolve-Path -LiteralPath $ProjectRoot).Path
 $services=@('discovery_server','api-gateway','identity_service','profile_service','property_service','demand_service','booking_service','payment_service','notification_service')
-$units=@{identity_service='RegistrationWorkflowTests';payment_service='PaymentServiceUnitTest,AccountPlanTests';property_service='PropertyCoordinatesTest,PropertyMediaResponseTests,PropertyEditAccessTests,PropertyModerationTests,PropertyUploadServiceTests,LandVistaAiScopeTest';notification_service='NotificationServiceUnitTest';profile_service='VerificationWorkflowTests';booking_service='BookingLifecycleTests';demand_service='DemandFieldsTests'}
+$units=@{identity_service='RegistrationWorkflowTests';payment_service='PaymentServiceUnitTest,AccountPlanTests,DemoCheckoutControllerTests';property_service='PropertyCoordinatesTest,PropertyMediaResponseTests,PropertyEditAccessTests,PropertyModerationTests,PropertyUploadServiceTests,LandVistaAiScopeTest';notification_service='NotificationServiceUnitTest';profile_service='VerificationWorkflowTests';booking_service='BookingLifecycleTests';demand_service='DemandFieldsTests'}
 $fail=@()
 foreach($s in $services){
  Push-Location (Join-Path $root "BE/$s")

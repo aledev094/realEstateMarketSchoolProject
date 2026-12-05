@@ -23,10 +23,16 @@ public class ReviewService {
     @Value("${booking-service.url:http://localhost:8085}")
     private String bookingServiceUrl = "http://localhost:8085";
 
+    @Value("${app.internal-key:landvista-internal-secret-key}")
+    private String internalKey = "landvista-internal-secret-key";
+
     @Transactional
     public ReviewResponse createReview(ReviewRequest request) {
         if (request.getTargetProfileId() == null || request.getTargetProfileId().isBlank()) {
             throw new IllegalArgumentException("Thiếu thông tin người được đánh giá.");
+        }
+        if (request.getPropertyId() == null || request.getPropertyId().isBlank()) {
+            throw new IllegalArgumentException("Thiếu mã bất động sản liên quan.");
         }
         if (request.getTargetProfileId().equals(request.getReviewerProfileId())) {
             throw new IllegalArgumentException("Bạn không thể tự đánh giá chính mình!");
@@ -53,6 +59,7 @@ public class ReviewService {
                             .queryParam("reviewerProfileId", request.getReviewerProfileId())
                             .queryParam("targetProfileId", request.getTargetProfileId())
                             .build())
+                    .header("X-Internal-Key", internalKey)
                     .retrieve()
                     .body(Map.class);
             boolean canReview = response != null && Boolean.TRUE.equals(response.get("canReview"));

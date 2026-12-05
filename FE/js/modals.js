@@ -658,9 +658,14 @@ function renderNotificationsList() {
     return;
   }
 
+  const esc = typeof window.lvEscapeHtml === 'function'
+    ? window.lvEscapeHtml
+    : (v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])));
+
   container.innerHTML = notifications.map(n => {
     if (n.type === 'APPOINTMENT') {
-      const initials = n.senderInitials || 'HM';
+      const initials = esc(n.senderInitials || 'HM');
+      const safeId = esc(n.id || '');
       return `
         <div class="notif-appointment-card" style="padding: 14px 16px; border-bottom: 1px solid #e2e8f0; background: ${n.unread ? '#f0fdf4' : '#fff'};">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 8px;">
@@ -669,24 +674,24 @@ function renderNotificationsList() {
                 ${initials}
               </div>
               <div>
-                <div style="font-size: 13px; font-weight: 700; color: #0f172a;">${n.senderName || 'Người mua'}</div>
-                <div style="font-size: 11px; color: #94a3b8;">${n.time || 'Vừa xong'}</div>
+                <div style="font-size: 13px; font-weight: 700; color: #0f172a;">${esc(n.senderName || 'Người mua')}</div>
+                <div style="font-size: 11px; color: #94a3b8;">${esc(n.time || 'Vừa xong')}</div>
               </div>
             </div>
             <span style="font-size: 11px; font-weight: 600; color: #059669; background: #ecfdf5; padding: 2px 8px; border-radius: 999px;">Lịch hẹn mới</span>
           </div>
 
           <div style="font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 4px;">
-            ${n.subtitle || 'Người mua muốn hẹn lịch xem bất động sản'}
+            ${esc(n.subtitle || 'Người mua muốn hẹn lịch xem bất động sản')}
           </div>
 
           <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; font-size: 12px; color: #475569;">
             <div style="font-weight: 700; color: #0f172a; margin-bottom: 4px;">
-              Xem ${n.propertyTitle || 'bất động sản'}
+              Xem ${esc(n.propertyTitle || 'bất động sản')}
             </div>
             <div style="display:flex; align-items:center; gap: 6px; color: #64748b;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-              <span>${n.appointmentTime || 'Thời gian hẹn'}</span>
+              <span>${esc(n.appointmentTime || 'Thời gian hẹn')}</span>
             </div>
           </div>
 
@@ -700,10 +705,10 @@ function renderNotificationsList() {
               ` : n.status === 'REJECTED' ? `
                 <span style="color:#ef4444; font-weight:600; font-size:12px;">✕ Đã từ chối</span>
               ` : `
-                <button type="button" onclick="handleAcceptAppointmentFromNotif('${n.id}')" style="background:#059669; color:#fff; border:none; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">
+                <button type="button" onclick="handleAcceptAppointmentFromNotif('${safeId}')" style="background:#059669; color:#fff; border:none; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">
                   Chấp nhận
                 </button>
-                <button type="button" onclick="handleRejectAppointmentFromNotif('${n.id}')" style="background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">
+                <button type="button" onclick="handleRejectAppointmentFromNotif('${safeId}')" style="background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">
                   Từ chối
                 </button>
               `}
@@ -720,13 +725,13 @@ function renderNotificationsList() {
         </div>
         <div class="notif-item-body" style="flex: 1;">
           <div class="notif-item-title" style="font-size: 13px; font-weight: 700; color: #0f172a; margin-bottom: 2px;">
-            ${n.title}
+            ${esc(n.title)}
           </div>
           <div class="notif-item-desc" style="font-size: 12px; color: #475569; line-height: 1.4;">
-            ${n.message || ''}
+            ${esc(n.message || '')}
           </div>
           <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">
-            ${n.time || 'Vừa xong'}
+            ${esc(n.time || 'Vừa xong')}
           </div>
         </div>
       </div>

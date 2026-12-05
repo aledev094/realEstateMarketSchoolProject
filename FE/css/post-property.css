@@ -480,3 +480,49 @@ body {
 .post-success-dialog::backdrop { background: #0f172a99; }
 .post-success-dialog p { margin: 16px 0 24px; line-height: 1.6; color: #475569; }
 .post-success-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+/* Sale composer: compact card matching the supplied design, scoped to this page. */
+.post-sale-compose { background:#e6e6e6; }
+.post-sale-compose > header, .post-sale-compose > .main-footer { display:none; }
+.post-sale-compose .post-page-main { max-width:800px; padding:0 20px 32px; }
+.post-sale-compose .sale-page-label { color:#888; font-size:16px; margin:0 0 10px; padding-top:8px; }
+.post-sale-compose .post-card-header { padding:24px 24px 18px; }
+.post-sale-compose .post-card-brand-badge { font-size:12px; }
+.post-sale-compose .post-card-title { font-size:24px; margin-bottom:6px; }
+.post-sale-compose .post-card-sub { font-size:11px; line-height:1.7; margin:3px 0; }
+.post-sale-compose .post-card-close-btn { font-size:24px; text-decoration:none; width:30px; height:30px; }
+.post-sale-compose .post-card-body { padding:0 24px; gap:0; }
+.post-sale-compose .form-section-block { gap:13px; padding:18px 0; border-bottom:1px solid #e2e8f0; }
+.post-sale-compose .section-head-title { font-size:14px; border:0; padding:0; margin:0; gap:8px; }
+.post-sale-compose .section-head-title svg { color:#009b72; flex-shrink:0; }
+.post-sale-compose .field-label { font-size:11.5px; gap:4px; margin:0; flex-wrap:wrap; }
+.post-sale-compose .required { color:#dc2626; }
+.post-sale-compose .sale-help { font-size:10.5px; color:#71839b; line-height:1.65; margin:0; }
+.post-sale-compose .input-text, .post-sale-compose .select-control { font-size:12px; min-height:36px; padding:9px 11px; }
+.post-sale-compose .form-grid-2 { gap:18px; }
+.post-sale-compose .form-grid-3 { gap:12px; }
+.post-sale-compose .post-types-grid { display:flex; flex-wrap:wrap; gap:7px; }
+.post-sale-compose .post-type-radio span { font-size:10.5px; padding:8px 10px; }
+.post-sale-compose .sale-column { display:flex; flex-direction:column; gap:14px; }
+.post-sale-compose .sale-input-unit { position:relative; }
+.post-sale-compose .sale-input-unit input { padding-right:50px; }
+.post-sale-compose .sale-input-unit > span { position:absolute; right:10px; top:50%; transform:translateY(-50%); color:#71839b; font-size:11px; pointer-events:none; }
+.post-sale-compose .sale-pills { display:flex; gap:8px; flex-wrap:wrap; }
+.post-sale-compose .sale-pills label { position:relative; cursor:pointer; }
+.post-sale-compose .sale-pills input { position:absolute; opacity:0; width:1px; height:1px; }
+.post-sale-compose .sale-pills span { display:block; padding:8px 11px; font-size:11px; border:1px solid #e2e8f0; border-radius:7px; color:#64748b; }
+.post-sale-compose .sale-pills input:checked + span { background:#ecfdf5; border-color:#00a77c; color:#008366; font-weight:600; }
+.post-sale-compose .sale-pills input:checked + span::before { content:'✓ '; }
+.post-sale-compose .sale-pills input:focus-visible + span { outline:2px solid #059669; outline-offset:3px; }
+.post-sale-compose .textarea-control { min-height:108px; font-size:12px; padding:11px; }
+.post-sale-compose .photo-uploader-box { padding:18px 10px; min-height:66px; border-radius:8px; background:#f8fafc; }
+.post-sale-compose .upload-icon { margin-bottom:6px; }
+.post-sale-compose .upload-title { font-size:12px; }
+.post-sale-compose .upload-sub { font-size:10px; margin-top:6px; }
+.post-sale-compose .sale-documents summary { cursor:pointer; color:#008366; font-size:11.5px; padding:8px 0; }
+.post-sale-compose .sale-documents[open] { display:grid; gap:14px; }
+.post-sale-compose .post-form-actions { margin:0 -24px; padding:15px 24px; background:#f8fafc; border:0; display:flex; justify-content:space-between; gap:12px; align-items:center; }
+.post-sale-compose .post-form-actions > div { display:flex; gap:10px; }
+.post-sale-compose .btn-form-cancel, .post-sale-compose .btn-form-submit { font-size:12px; padding:10px 18px; text-decoration:none; }
+.post-sale-compose .lv-map { height:280px; }
+@media(max-width:680px) { .post-sale-compose .post-page-main { padding:0 10px 20px; } .post-sale-compose .post-card-header { padding:20px 16px; } .post-sale-compose .post-card-body { padding:0 16px; } .post-sale-compose .sale-price-layout, .post-sale-compose .form-grid-3, .post-sale-compose .sale-media-section > .form-grid-2 { grid-template-columns:1fr; } .post-sale-compose .post-form-actions { margin:0 -16px; padding:15px 16px; flex-wrap:wrap; } }

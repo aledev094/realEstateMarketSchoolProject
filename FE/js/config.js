@@ -8,10 +8,13 @@
   const metaBase = document.querySelector('meta[name="landvista-api-base"]')?.getAttribute('content')?.trim();
   const storedBase = localStorage.getItem('landvista_api_base')?.trim();
 
-  // Replace with your deployed HTTPS API Gateway domain when deploying FE to Vercel
-  const PROD_API_BASE = 'https://api.landvista.example.com';
+  // Replace with your deployed HTTPS API Gateway domain (or set <meta name="landvista-api-base" content="https://...">)
+  const PROD_API_BASE = '';
 
-  const gatewayOrigin = (storedBase || metaBase || (isLocalHost ? 'http://localhost:8080' : PROD_API_BASE)).replace(/\/+$/, '');
+  const gatewayOrigin = (storedBase || metaBase || (isLocalHost ? 'http://localhost:8080' : (PROD_API_BASE || window.location.origin))).replace(/\/+$/, '');
+  if (!isLocalHost && !storedBase && !metaBase && !PROD_API_BASE) {
+    console.warn('[LandVista] PROD_API_BASE chưa được cấu hình; đang tạm dùng same-origin:', gatewayOrigin);
+  }
 
   window.LANDVISTA_CONFIG = {
     isLocal: isLocalHost,

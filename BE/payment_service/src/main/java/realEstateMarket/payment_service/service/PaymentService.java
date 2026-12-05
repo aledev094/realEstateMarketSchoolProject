@@ -124,7 +124,7 @@ public class PaymentService {
     public TransactionResponse purchasePlan(String accountId, PlanPurchaseRequest request) {
         AccountPlan plan=AccountPlan.find(request.planCode());
         Wallet wallet=wallets.lockByAccountId(accountId).orElseThrow(()->new ResponseStatusException(HttpStatus.CONFLICT,"Số dư ví không đủ để mua gói."));
-        String reference="PLAN-"+request.requestId();
+        String reference = scopedReference("PLAN", accountId, request.requestId());
         var previous=transactions.findByTransactionReference(reference).orElse(null);
         if(previous!=null){
             if(!previous.getAccountId().equals(accountId)||!plan.code().equals(previous.getPlanCode()))
@@ -171,8 +171,29 @@ public class PaymentService {
                     ))
                     .retrieve()
                     .toBodilessEntity();
-        } catch (Exception ignored) {
-            // Best-effort sync (e.g. offline/unit test)
+        } catch (Exception ex) {
+            org.slf4j.LoggerFactory.getLogger(PaymentService.class)
+                    .warn("Failed to sync profile tier for account {}: {}", accountId, ex.getMessage());
+        }
+    }
+
+    private void syncLegacyVipTier(String accountId) {
+        if (accountId == null || internalKey == null || internalKey.isBlank()) return;
+        try {
+            org.springframework.web.client.RestClient.create(profileServiceUrl)
+                    .post()
+                    .uri("/internal/profiles/account/{accountId}/tier", accountId)
+                    .header("X-Internal-Key", internalKey)
+                    .body(java.util.Map.of(
+                            "accountTier", "VIP",
+                            "maxPostLimit", 10,
+                            "postDurationDays", vipDurationDays
+                    ))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (Exception ex) {
+            org.slf4j.LoggerFactory.getLogger(PaymentService.class)
+                    .warn("Failed to sync legacy VIP tier for account {}: {}", accountId, ex.getMessage());
         }
     }
 
@@ -200,8 +221,11 @@ public class PaymentService {
             wallets.save(wallet);
             emit(tx,"PAYMENT_SUCCESS","Nạp tiền thành công","Ví thử nghiệm đã được cộng "+java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("vi-VN")).format(tx.getAmount())+" VNĐ.");
         } else if ("VIP_UPGRADE".equals(tx.getTransactionType())) {
+            wallets.ensureWallet(UUID.randomUUID().toString(), tx.getAccountId());
+            wallets.lockByAccountId(tx.getAccountId());
             rejectLegacyVipIfModernPlan(tx.getAccountId());
             extendMembership(tx.getAccountId());
+            syncLegacyVipTier(tx.getAccountId());
             emit(tx,"VIP_UPGRADED","Nang cap VIP thanh cong","Goi VIP demo da duoc kich hoat");
         } else {
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Unsupported transaction type");
@@ -214,7 +238,7 @@ public class PaymentService {
     @Transactional
     public TransactionResponse chargePostFee(PostFeeRequest request) {
         // The caller MUST supply a stable idempotencyKey to prevent double charging.
-        String reference = "POST-" + request.idempotencyKey();
+        String reference = scopedReference("POST", request.accountId(), request.idempotencyKey());
         Transaction existing = transactions.findByTransactionReference(reference).orElse(null);
         if (existing != null) {
             if (!existing.getAccountId().equals(request.accountId()) ||
@@ -264,6 +288,20 @@ public class PaymentService {
         v.setPlanCode("VIP");
         v.setPriorityUntil(null);
         memberships.save(v);
+    }
+
+    private String scopedReference(String prefix, String accountId, String key) {
+        try {
+            var digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest((accountId + ":" + key).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(prefix).append('-');
+            for (int i = 0; i < 16; i++) {
+                sb.append(String.format("%02x", digest[i]));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return prefix + "-" + accountId + "-" + key;
+        }
     }
 
     private String newReference() { return "REM-"+UUID.randomUUID().toString().replace("-","").toUpperCase(Locale.ROOT); }

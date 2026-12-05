@@ -324,7 +324,8 @@ function formatPropertyTypeBadge(type) {
 function renderSaleCardHtml(p) {
   const esc = typeof window.lvEscapeHtml === 'function' ? window.lvEscapeHtml : (v => String(v ?? ''));
   const thumb = esc((p.images && p.images.length > 0) ? p.images[0].imageUrl : 'pictures/properties/property-1.png');
-  const formattedPrice = esc(typeof formatPriceVND === 'function' ? formatPriceVND(p.price) : p.price);
+  const totalPrice = Number(p.price || 0) * (p.pricingMethod === 'PER_SQM' ? Number(p.area || 0) : 1);
+  const formattedPrice = esc(typeof formatPriceVND === 'function' ? formatPriceVND(totalPrice) : totalPrice);
   const locationStr = esc([p.street, p.ward, p.district, p.city].filter(Boolean).join(', '));
   const safeTitle = esc(p.title);
   const isVip = p.priorityUntil && new Date(p.priorityUntil) > new Date();

@@ -17,7 +17,7 @@ class PropertyCoordinatesTest {
   var p=Property.builder().id("listing").profileId("seller").isVerifiedByAdmin(true).build();
   when(repo.findById("listing")).thenReturn(Optional.of(p));when(repo.save(p)).thenReturn(p);
   when(images.findByPropertyId("listing")).thenReturn(List.of());when(docs.findByPropertyIdOrderByPositionAsc("listing")).thenReturn(List.of());
-  var service=new PropertyService(repo,images,mock(PropertyUploadService.class),docs,profiles,mock(PropertyCommentRepository.class));
+  var service=new PropertyService(repo,images,mock(PropertyUploadService.class),docs,profiles,mock(PropertyCommentRepository.class),mock(PlanningZoneService.class));
   var bad=new UpdatePropertyRequest();bad.setLatitude(91.0);bad.setLongitude(108.0);
   assertThrows(IllegalArgumentException.class,()->service.updateProperty("listing",bad,"account"));
   var good=new UpdatePropertyRequest();good.setLatitude(16.0);good.setLongitude(108.0);

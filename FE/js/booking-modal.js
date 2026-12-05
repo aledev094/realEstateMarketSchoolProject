@@ -13,7 +13,7 @@ function initSharedBooking({triggerId,getContext,onSuccess}) {
   if(!row?.id||row.id!==context.id)throw Error('Không tìm thấy bài đăng.');
   if(row.status!==(demand?'ACTIVE':'AVAILABLE')||(row.expiresAt&&new Date(row.expiresAt)<=new Date()))throw Error('Bài đăng đã đóng, hết hạn hoặc chưa được duyệt.');
   const accountId=demand?row.posterAccountId:row.sellerAccountId;
-  const endpoint=accountId?'profiles/account/'+encodeURIComponent(accountId):row.profileId?'profiles/'+encodeURIComponent(row.profileId):null;
+  const endpoint=accountId?'profiles/public/account/'+encodeURIComponent(accountId):row.profileId?'profiles/public/'+encodeURIComponent(row.profileId):null;
   if(!endpoint)throw Error('Bài đăng chưa có mã chủ tài khoản.');
   const owner=await workflowRequest('profile',endpoint);
   if(!owner?.id||!owner.accountId||(row.profileId&&owner.id!==row.profileId))throw Error('Không tải được hồ sơ chủ bài đăng.');

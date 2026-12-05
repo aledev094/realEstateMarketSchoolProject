@@ -39,11 +39,11 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         }
         return path.startsWith("/api/properties")
                 || path.startsWith("/api/demands")
-                || path.startsWith("/api/profiles")
+                || path.equals("/api/profiles/stats")
+                || path.startsWith("/api/profiles/public")
                 || path.startsWith("/api/reviews")
                 || path.startsWith("/api/uploads")
-                || path.equals("/api/payments/plans")
-                || path.equals("/api/bookings/can-review");
+                || path.equals("/api/payments/plans");
     }
 
     @Override

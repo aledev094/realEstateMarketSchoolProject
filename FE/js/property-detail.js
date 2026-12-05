@@ -641,7 +641,7 @@ function initPropertyComments(propertyId) {
         return;
       }
       const authors = await Promise.all(arr.map(async c => {
-        try { return await workflowRequest('profile', 'profiles/' + encodeURIComponent(c.profileId)); }
+        try { return await workflowRequest('profile', 'profiles/public/' + encodeURIComponent(c.profileId)); }
         catch (_) { return null; }
       }));
       arr.forEach((c, idx) => {

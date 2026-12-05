@@ -76,7 +76,7 @@ class PropertyEditAccessTests {
         var stranger = new UserProfileResponse(); stranger.setId("other-profile");
         when(profiles.getProfileByAccountId("other")).thenReturn(stranger);
         var service = new PropertyService(properties, images, mock(PropertyUploadService.class), documents,
-                profiles, mock(PropertyCommentRepository.class));
+                profiles, mock(PropertyCommentRepository.class), mock(PlanningZoneService.class));
         var update = new UpdatePropertyRequest(); update.setTitle("Updated");
         var error = assertThrows(ResponseStatusException.class, () -> service.updateProperty("listing", update, "other"));
         assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());

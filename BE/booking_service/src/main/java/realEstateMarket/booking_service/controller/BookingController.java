@@ -2,14 +2,19 @@ package realEstateMarket.booking_service.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import realEstateMarket.booking_service.dto.request.CreateBookingRequest;
 import realEstateMarket.booking_service.dto.request.UpdateBookingStatusRequest;
 import realEstateMarket.booking_service.service.BookingService;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 @CrossOrigin(originPatterns = "*")
 @RestController
@@ -19,6 +24,14 @@ public class BookingController {
 
     private final BookingService bookingService;
     private final realEstateMarket.booking_service.client.BookingSession sessions;
+
+    @Value("${app.internal-key:landvista-internal-secret-key}")
+    private String internalKey;
+
+    private boolean isValidInternalKey(String providedKey) {
+        return internalKey != null && !internalKey.isBlank() && providedKey != null
+                && MessageDigest.isEqual(internalKey.getBytes(StandardCharsets.UTF_8), providedKey.getBytes(StandardCharsets.UTF_8));
+    }
 
     /**
      * 1. Gửi yêu cầu hẹn gặp mặt (từ bài đăng bán BĐS hoặc bài đăng tìm mua)
@@ -68,8 +81,10 @@ public class BookingController {
             @RequestParam(defaultValue = "10") int size) {
         String accountId=sessions.account(token); profileId=null;
         try {
+            int safePage = Math.max(0, page);
+            int safeSize = Math.min(Math.max(1, size), 50);
             Pageable pageable = org.springframework.data.domain.PageRequest.of(
-                    page, size, Sort.by("createdAt").descending()
+                    safePage, safeSize, Sort.by("createdAt").descending()
             );
             return ResponseEntity.ok(bookingService.getMyBookings(accountId, profileId, role, status, pageable));
         } catch (org.springframework.web.server.ResponseStatusException e) { throw e;
@@ -107,10 +122,19 @@ public class BookingController {
     @GetMapping("/can-review")
     public ResponseEntity<?> checkCanReview(
             @RequestParam String reviewerProfileId,
-            @RequestParam String targetProfileId) {
+            @RequestParam String targetProfileId,
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @RequestHeader(value = "X-Internal-Key", required = false) String reqInternalKey) {
+        if (!isValidInternalKey(reqInternalKey)) {
+            String accountId = sessions.account(token);
+            String callerProfileId = bookingService.profileIdForAccount(accountId);
+            if (!callerProfileId.equals(reviewerProfileId)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền kiểm tra điều kiện đánh giá cho tài khoản khác.");
+            }
+        }
         try {
             return ResponseEntity.ok(bookingService.checkCanReview(reviewerProfileId, targetProfileId));
-        } catch (org.springframework.web.server.ResponseStatusException e) { throw e;
+        } catch (ResponseStatusException e) { throw e;
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }

@@ -421,7 +421,7 @@ async function loadSellerReviews(){
   document.querySelector('.rating-count-sub').textContent=reviews.length+' lượt đánh giá';
   const section=container.closest('.section-card');const summary=section.querySelector('.section-header-row > div');if(summary)summary.textContent=average===null?'':'★ '+average.toFixed(1)+' / 5.0';section.querySelector('.section-count-badge').textContent=reviews.length+' nhận xét';
   const reviewers = await Promise.all(reviews.map(async r => {
-   try { return await workflowRequest('profile', 'profiles/' + encodeURIComponent(r.reviewerProfileId)); }
+   try { return await workflowRequest('profile', 'profiles/public/' + encodeURIComponent(r.reviewerProfileId)); }
    catch (_) { return null; }
   }));
   for(let i=0;i<reviews.length;i++){

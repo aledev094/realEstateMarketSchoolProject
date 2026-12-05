@@ -77,7 +77,7 @@ async function renderOwnReviews(reviews,current){
  profileText('.profile-rating-col .rating-score-num',score);profileText('.profile-rating-col .rating-stars',stats.average===null?'':'★'.repeat(Math.round(stats.average)));profileText('.rating-count',stats.count+' đánh giá');profileBadge('reviews',stats.count);
  profileText('.review-panel .panel-title-box p',stats.average===null?'Chưa có đánh giá':'Điểm trung bình '+score+' từ '+stats.count+' đánh giá');profileText('.review-badge-score',stats.average===null?'Chưa có đánh giá':'★ '+score);
  const list=document.querySelector('.reviews-list');list.replaceChildren();
- const authors=await Promise.all(reviews.map(async r=>{try{return await workflowRequest('profile','profiles/'+encodeURIComponent(r.reviewerProfileId));}catch(_){return null;}}));if(!current())return;
+ const authors=await Promise.all(reviews.map(async r=>{try{return await workflowRequest('profile','profiles/public/'+encodeURIComponent(r.reviewerProfileId));}catch(_){return null;}}));if(!current())return;
  for(let index=0;index<reviews.length;index++){const r=reviews[index],author=authors[index];const card=profileCard(author?.fullName||'Người dùng',new Date(r.createdAt).toLocaleDateString('vi-VN')+' · '+r.rating+'/5');card.classList.add('review-item-card');const comment=document.createElement('p');comment.className='review-comment';comment.textContent=r.comment||'';card.append(comment);list.append(card);}
  if(!reviews.length)list.textContent='Chưa có đánh giá cho tài khoản này.';
  const link=document.querySelector('.link-view-all-reviews');if(link){link.hidden=!reviews.length;link.textContent='Xem tất cả '+reviews.length+' đánh giá →';link.href='#section-trust';}

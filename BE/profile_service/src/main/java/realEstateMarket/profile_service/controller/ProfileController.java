@@ -9,9 +9,12 @@ import org.springframework.web.server.ResponseStatusException;
 import realEstateMarket.profile_service.dto.request.ProfileCreationRequest;
 import realEstateMarket.profile_service.dto.request.ProfileUpdateRequest;
 import realEstateMarket.profile_service.dto.response.ProfileResponse;
+import realEstateMarket.profile_service.dto.response.PublicProfileResponse;
 import realEstateMarket.profile_service.service.ProfileService;
 import realEstateMarket.profile_service.service.WorkflowSession;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 import java.util.Map;
 
@@ -28,7 +31,8 @@ public class ProfileController {
     private String internalKey;
 
     private boolean isValidInternalKey(String key) {
-        return key != null && !key.isBlank() && key.equals(internalKey);
+        return internalKey != null && !internalKey.isBlank() && key != null
+                && MessageDigest.isEqual(internalKey.getBytes(StandardCharsets.UTF_8), key.getBytes(StandardCharsets.UTF_8));
     }
 
     @GetMapping
@@ -48,30 +52,37 @@ public class ProfileController {
 
     @PostMapping
     public ResponseEntity<ProfileResponse> createProfile(
-            @RequestHeader(value = "Authorization", required = false) String token,
             @RequestHeader(value = "X-Internal-Key", required = false) String reqInternalKey,
             @RequestBody ProfileCreationRequest request) {
         if (!isValidInternalKey(reqInternalKey)) {
-            var actor = sessions.account(token);
-            String actorId = String.valueOf(actor.get("id"));
-            boolean isAdmin = "ADMIN".equals(actor.get("role"));
-            if (!isAdmin && (request.getAccountId() == null || !request.getAccountId().equals(actorId))) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền tạo hồ sơ cho tài khoản khác.");
-            }
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Chỉ dịch vụ nội bộ mới được phép tạo hồ sơ.");
         }
         ProfileResponse response = profileService.createProfile(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    @GetMapping("/public/account/{accountId}")
+    public ResponseEntity<PublicProfileResponse> getPublicProfileByAccountId(@PathVariable String accountId) {
+        return ResponseEntity.ok(profileService.getPublicProfileByAccountId(accountId));
+    }
+
+    @GetMapping("/public/{id}")
+    public ResponseEntity<PublicProfileResponse> getPublicProfileById(@PathVariable String id) {
+        return ResponseEntity.ok(profileService.getPublicProfileById(id));
+    }
+
     @GetMapping("/account/{accountId}")
     public ResponseEntity<ProfileResponse> getProfileByAccountId(
             @PathVariable String accountId,
-            @RequestHeader(value = "Authorization", required = false) String token) {
-        var actor = sessions.account(token);
-        String actorId = String.valueOf(actor.get("id"));
-        boolean isAdmin = "ADMIN".equals(actor.get("role"));
-        if (!isAdmin && !accountId.equals(actorId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền xem hồ sơ người khác.");
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @RequestHeader(value = "X-Internal-Key", required = false) String reqInternalKey) {
+        if (!isValidInternalKey(reqInternalKey)) {
+            var actor = sessions.account(token);
+            String actorId = String.valueOf(actor.get("id"));
+            boolean isAdmin = "ADMIN".equals(actor.get("role"));
+            if (!isAdmin && !accountId.equals(actorId)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền xem hồ sơ người khác.");
+            }
         }
         ProfileResponse response = profileService.getProfileByAccountId(accountId);
         return ResponseEntity.ok(response);
@@ -80,13 +91,16 @@ public class ProfileController {
     @GetMapping("/{id}")
     public ResponseEntity<ProfileResponse> getProfileById(
             @PathVariable String id,
-            @RequestHeader(value = "Authorization", required = false) String token) {
-        var actor = sessions.account(token);
-        String actorId = String.valueOf(actor.get("id"));
-        boolean isAdmin = "ADMIN".equals(actor.get("role"));
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @RequestHeader(value = "X-Internal-Key", required = false) String reqInternalKey) {
         ProfileResponse response = profileService.getProfileById(id);
-        if (!isAdmin && !actorId.equals(response.getAccountId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền xem hồ sơ người khác.");
+        if (!isValidInternalKey(reqInternalKey)) {
+            var actor = sessions.account(token);
+            String actorId = String.valueOf(actor.get("id"));
+            boolean isAdmin = "ADMIN".equals(actor.get("role"));
+            if (!isAdmin && !actorId.equals(response.getAccountId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền xem hồ sơ người khác.");
+            }
         }
         return ResponseEntity.ok(response);
     }

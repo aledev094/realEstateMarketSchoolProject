@@ -15,7 +15,7 @@
   
   <!-- CSS Files -->
   <link rel="stylesheet" href="css/style.css?v=20261111-demand-8b">
-  <link rel="stylesheet" href="css/post-property.css?v=20261111-upload">
+  <link rel="stylesheet" href="css/post-property.css?v=20261205-sale-form">
   <link rel="stylesheet" href="css/modals.css?v=20261111-shared">
   <link rel="stylesheet" href="css/header.css?v=20261111-demand-8c">
   <link rel="stylesheet" href="css/lv-feedback.css?v=20261130-lvfeedback-1">
@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="css/lv-maps.css?v=2">
 </head>
-<body>
+<body class="post-sale-compose">
 
   <!-- ================= HEADER ================= -->
   <header class="header site-header">
@@ -73,205 +73,17 @@
   </header>
 
   <!-- ================= MAIN CONTENT ================= -->
-  <main class="post-page-main">
-    <!-- Breadcrumbs -->
-    <nav class="breadcrumbs-bar">
-      <a href="index.html">Trang chủ</a>
-      <span class="sep">/</span>
-      <span class="current">Đăng bài bán đất</span>
-    </nav>
-
-    <!-- Post Card (#702:166) -->
-    <div class="post-card-box">
-      <!-- Card Header -->
-      <div class="post-card-header">
-        <div>
-          <div class="post-card-brand-badge">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
-            LandVista
-          </div>
-          <h1 class="post-card-title">Đăng bài bán đất</h1>
-          <p class="post-card-sub">Kết nối bất động sản của bạn với hàng ngàn người mua tiềm năng. Các trường có dấu <span style="color: #ef4444;">*</span> là bắt buộc.</p>
-        </div>
-        <!-- Close Button (Navigate back to index.html) -->
-        <a href="index.html" class="post-card-close-btn" title="Đóng và quay về trang chủ">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </a>
-      </div>
-
-      <!-- Form Body -->
-      <form id="postPropertyForm" class="post-card-body">
-        <!-- Section 1: Listing Information -->
-        <div class="form-section-block">
-          <div class="section-head-title">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-            Thông tin tin đăng
-          </div>
-
-          <div class="form-field-item">
-            <label class="field-label" for="propTitle">Tiêu đề tin đăng <span class="required">*</span></label>
-            <input type="text" id="propTitle" class="input-text" placeholder="Ví dụ: Bán đất nền thổ cư mặt tiền đường 7.5m KĐT Hòa Xuân, Cẩm Lệ..." required>
-          </div>
-
-          <div class="form-field-item">
-            <label class="field-label">Loại bất động sản / Phân loại đất <span class="required">*</span></label>
-            <div class="post-types-grid">
-              <div class="post-type-radio"><label><input type="radio" name="propertyType" value="dat-tho-cu" checked><span>Đất thổ cư</span></label></div>
-              <div class="post-type-radio"><label><input type="radio" name="propertyType" value="nha"><span>Nhà</span></label></div>
-              <div class="post-type-radio"><label><input type="radio" name="propertyType" value="dat-nong-nghiep"><span>Đất nông nghiệp</span></label></div>
-              <div class="post-type-radio"><label><input type="radio" name="propertyType" value="dat-rung-san-xuat"><span>Đất rừng sản xuất</span></label></div>
-              <div class="post-type-radio"><label><input type="radio" name="propertyType" value="villa"><span>Villa</span></label></div>
-              <div class="post-type-radio"><label><input type="radio" name="propertyType" value="chung-cu"><span>Chung cư</span></label></div>
-              <div class="post-type-radio"><label><input type="radio" name="propertyType" value="khac"><span>Khác</span></label></div>
-            </div>
-          </div>
-
-          <div class="form-grid-2">
-            <div class="form-field-item">
-              <label class="field-label">Hình thức định giá <span class="required">*</span></label>
-              <div class="pricing-radios" style="margin-top: 8px;">
-                <label class="radio-pill-label"><input type="radio" name="pricingType" value="total" checked> Tổng giá tiền</label>
-                <label class="radio-pill-label"><input type="radio" name="pricingType" value="sqm"> Giá theo m²</label>
-              </div>
-            </div>
-
-            <div class="form-field-item">
-              <label class="field-label" for="propPrice">Mức giá <span class="required">*</span></label>
-              <div style="display: flex; gap: 8px;">
-                <input type="number" id="propPrice" class="input-text" placeholder="Ví dụ: 3.45" step="0.01" required>
-                <select class="select-control" style="width: 110px;">
-                  <option value="billion">Tỷ VNĐ</option>
-                  <option value="million">Triệu</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <div class="form-grid-3">
-            <div class="form-field-item">
-              <label class="field-label" for="propArea">Diện tích (m²) <span class="required">*</span></label>
-              <input type="number" id="propArea" class="input-text" placeholder="Ví dụ: 100" required>
-            </div>
-            <div class="form-field-item">
-              <label class="field-label" for="propWidth">Mặt tiền (m)</label>
-              <input type="number" id="propWidth" class="input-text" placeholder="Ví dụ: 5.0" step="0.1">
-            </div>
-            <div class="form-field-item">
-              <label class="field-label" for="propDirection">Hướng bất động sản</label>
-              <select id="propDirection" class="select-control">
-                <option value="">Chọn hướng</option>
-                <option value="east">Đông</option>
-                <option value="west">Tây</option>
-                <option value="south">Nam</option>
-                <option value="north">Bắc</option>
-                <option value="southeast">Đông Nam</option>
-                <option value="northeast">Đông Bắc</option>
-                <option value="southwest">Tây Nam</option>
-                <option value="northwest">Tây Bắc</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <!-- Section 2: Location -->
-        <div class="form-section-block">
-          <div class="section-head-title">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-            Vị trí bất động sản
-          </div>
-
-          <div class="form-grid-3">
-            <div class="form-field-item">
-              <label class="field-label" for="propCity">Tỉnh / Thành phố <span class="required">*</span></label>
-              <select id="propCity" class="select-control" required>
-                <option value="danang" selected>Đà Nẵng</option>
-              </select>
-            </div>
-            <div class="form-field-item">
-              <label class="field-label" for="propDistrict">Quận / Huyện <span class="required">*</span></label>
-              <select id="propDistrict" class="select-control" required>
-                <option value="camle" selected>Quận Cẩm Lệ</option>
-              </select>
-            </div>
-            <div class="form-field-item">
-              <label class="field-label" for="propWard">Phường / Xã <span class="required">*</span></label>
-              <select id="propWard" class="select-control" required>
-                <option value="Phường Hòa Xuân" selected>Phường Hòa Xuân</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-field-item">
-            <label class="field-label" for="propStreet">Địa chỉ cụ thể / Tên đường <span class="required">*</span></label>
-            <input type="text" id="propStreet" class="input-text" placeholder="Ví dụ: Đường Nguyễn Phước Lan, Block B2-15" required>
-          </div>
-        </div>
-
-        <!-- Section 3: Media & Description -->
-        <div class="form-section-block">
-          <div class="section-head-title">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-            Hình ảnh & Mô tả
-          </div>
-
-          <div class="form-field-item">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-              <label class="field-label" style="margin-bottom: 0;">Tải lên hình ảnh bất động sản (Tối đa 8 ảnh) <span class="required">*</span></label>
-              <span id="photoCounterText" class="upload-counter-badge" style="display: none;">0/8 ảnh đã chọn</span>
-            </div>
-
-            <!-- Hidden input file for real file selection -->
-            <input type="file" id="propImageInput" accept="image/png, image/jpeg, image/jpg, image/webp" multiple style="display: none;">
-
-            <!-- Clickable & Droppable area -->
-            <div id="photoDropzone" class="photo-uploader-box" role="button" tabindex="0" title="Bấm hoặc kéo thả để tải ảnh lên">
-              <div class="upload-icon">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-              </div>
-              <div class="upload-title">Kéo thả ảnh vào đây, hoặc bấm để duyệt tệp từ thiết bị</div>
-              <div class="upload-sub">Hỗ trợ JPG, PNG, WEBP. Dung lượng tối đa 10MB mỗi ảnh (Tối đa 8 ảnh).</div>
-            </div>
-
-            <!-- Dynamic Preview Thumbnails Grid -->
-            <div id="imagePreviewGrid" class="image-preview-grid"></div>
-          </div>
-
-          <div class="form-field-item">
-            <label class="field-label" for="propDescription">Mô tả chi tiết <span class="required">*</span></label>
-            <textarea id="propDescription" class="textarea-control" placeholder="Mô tả chi tiết về bất động sản, tiện ích xung quanh, hạ tầng, pháp lý sổ đỏ, đường trước nhà..." required></textarea>
-          </div>
-        </div>
-
-        <div class="form-section-block">
-          <div class="section-head-title">Giấy tờ &amp; chứng từ đính kèm</div>
-          <p class="upload-sub">Tài liệu sẽ hiển thị trong bài đăng để người xem mở hoặc tải về. Hãy che thông tin cá nhân không cần công khai trước khi tải lên.</p>
-          <div class="form-field-item">
-            <label class="field-label" for="propDocumentInput">Tài liệu pháp lý (không bắt buộc)</label>
-            <span id="documentCounterText" class="upload-counter-badge">0/8 tài liệu</span>
-            <input type="file" id="propDocumentInput" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden>
-            <div id="documentDropzone" class="photo-uploader-box" role="button" tabindex="0" aria-label="Tải lên tài liệu đính kèm">
-              <div class="upload-title">Kéo thả tài liệu vào đây, hoặc bấm để chọn tệp</div>
-              <div class="upload-sub">PDF, JPG, PNG, WEBP · Tối đa 8 tệp, mỗi tệp 10 MB.</div>
-            </div>
-            <div id="documentPreviewList" class="upload-document-list"></div>
-          </div>
-        </div>
-        <p id="mediaUploadStatus" class="media-upload-status" role="alert" hidden></p>
-
-        <!-- Buttons -->
-        <div class="post-form-actions">
-          <a href="index.html" class="btn-form-cancel">Hủy bỏ</a>
-          <button type="submit" class="btn-form-submit">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            Đăng bài bán ngay
-          </button>
-        </div>
-      </form>
-    </div>
-  </main>
+  <main class="post-page-main"><p class="sale-page-label">Đăng bài bán đất</p><div class="post-card-box"><div class="post-card-header"><div><span class="post-card-brand-badge">LandVista</span><h1 class="post-card-title">Đăng bài bán đất</h1><p class="post-card-sub">Kết nối bất động sản của bạn với người mua. Các trường có dấu <span class="required">*</span> là bắt buộc.</p><p class="post-card-sub">Các trường có dấu <span class="required">#</span> là thông tin không thể sửa đổi.</p></div><a href="index.html" class="post-card-close-btn" aria-label="Đóng">×</a></div>
+<form id="postPropertyForm" class="post-card-body">
+<section class="form-section-block"><h2 class="section-head-title"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 2H6v20h12V6zM14 2v5h5M9 12h6M9 16h6"/></svg> Thông tin tin đăng</h2>
+<div class="form-field-item"><label class="field-label" for="propTitle">Tiêu đề tin đăng <span class="required">*</span></label><div class="sale-input-unit"><input id="propTitle" class="input-text" placeholder="Ví dụ: Bán đất nền thổ cư mặt tiền đường nhựa…" type="text" maxlength="255" required></div></div>
+<div class="form-field-item"><label class="field-label">Loại bất động sản / Phân loại đất <span class="required">* #</span></label><p class="sale-help">Thông tin không thể sửa đổi, vui lòng kiểm tra kỹ trước khi đăng bài.</p><div class="post-types-grid"><div class="post-type-radio"><label><input type="radio" name="propertyType" value="dat-tho-cu" checked required><span>Đất thổ cư</span></label></div><div class="post-type-radio"><label><input type="radio" name="propertyType" value="dat-nen-du-an"  required><span>Đất nền dự án</span></label></div><div class="post-type-radio"><label><input type="radio" name="propertyType" value="dat-nong-nghiep"  required><span>Đất nông nghiệp/rừng</span></label></div><div class="post-type-radio"><label><input type="radio" name="propertyType" value="villa"  required><span>Villa</span></label></div><div class="post-type-radio"><label><input type="radio" name="propertyType" value="chung-cu"  required><span>Chung cư</span></label></div><div class="post-type-radio"><label><input type="radio" name="propertyType" value="nha"  required><span>Nhà</span></label></div></div></div></section>
+<section class="form-section-block"><h2 class="section-head-title"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 2H6v20h12V6zM14 2v5h5M9 12h6M9 16h6"/></svg> Mức giá &amp; Diện tích</h2><div class="form-grid-2 sale-price-layout"><div class="sale-column"><div class="form-field-item"><span class="field-label">Cách nhập giá <span class="required">*</span></span><div class="sale-pills"><label><input type="radio" name="pricingType" value="total" checked><span>Tổng giá</span></label><label><input type="radio" name="pricingType" value="sqm"><span>Giá / m²</span></label></div></div><div class="form-field-item"><label class="field-label" for="propPrice">Mức giá <span class="required">*</span></label><div class="sale-input-unit"><input id="propPrice" class="input-text" placeholder="Nhập tổng giá bán" type="number" min="1" step="1" required><span>VNĐ</span></div></div></div><div class="sale-column"><div class="form-grid-2"><div class="form-field-item"><label class="field-label" for="propWidth">Chiều rộng mặt tiền <span class="required">*</span></label><div class="sale-input-unit"><input id="propWidth" class="input-text" placeholder="Ví dụ: 5" type="number" min="0" step="any" required><span>m</span></div></div><div class="form-field-item"><label class="field-label" for="propArea">Tổng diện tích <span class="required">*</span></label><div class="sale-input-unit"><input id="propArea" class="input-text" placeholder="Ví dụ: 100" type="number" min="0.01" step="any" required><span>m²</span></div></div></div><div class="form-field-item"><span class="field-label">Hình thức giá <span class="required">*</span></span><div class="sale-pills"><label><input type="radio" name="priceType" value="FIXED" checked required><span>Giá cố định</span></label><label><input type="radio" name="priceType" value="NEGOTIABLE" required><span>Thương lượng</span></label></div></div></div></div><p id="salePricePreview" class="sale-help" aria-live="polite"></p></section>
+<section class="form-section-block"><h2 class="section-head-title"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 2H6v20h12V6zM14 2v5h5M9 12h6M9 16h6"/></svg> Phòng dự tính</h2><div class="form-grid-2"><div class="form-field-item"><label class="field-label" for="propBedrooms">Phòng ngủ <span class="required">*</span></label><div class="sale-input-unit"><input id="propBedrooms" class="input-text" placeholder="Ví dụ: 3" type="number" min="0" max="1000" step="1" required><span>phòng</span></div></div><div class="form-field-item"><label class="field-label" for="propBathrooms">Phòng tắm <span class="required">*</span></label><div class="sale-input-unit"><input id="propBathrooms" class="input-text" placeholder="Ví dụ: 2" type="number" min="0" max="1000" step="1" required><span>phòng</span></div></div></div><p class="sale-help">Nhập 0 nếu là đất trống hoặc chưa dự tính số phòng.</p></section>
+<section class="form-section-block"><h2 class="section-head-title"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 2H6v20h12V6zM14 2v5h5M9 12h6M9 16h6"/></svg> Vị trí / Địa chỉ</h2><div class="form-grid-3"><div class="form-field-item"><label class="field-label" for="propCity">Tỉnh/Thành phố <span class="required">* #</span></label><select id="propCity" class="select-control" required><option value="">Chọn tỉnh/thành phố</option></select></div><div class="form-field-item"><label class="field-label" for="propDistrict">Quận/Huyện <span class="required">* #</span></label><select id="propDistrict" class="select-control" required><option value="">Chọn quận/huyện</option></select></div><div class="form-field-item"><label class="field-label" for="propWard">Phường/Xã <span class="required">* #</span></label><select id="propWard" class="select-control" required><option value="">Chọn phường/xã</option></select></div></div><div class="form-field-item"><label class="field-label" for="propStreet">Địa chỉ cụ thể <span class="required">*</span></label><div class="sale-input-unit"><input id="propStreet" class="input-text" placeholder="Số nhà, tên đường, thôn/ấp…" type="text" maxlength="255" required></div></div><p class="sale-help">Địa chỉ đầy đủ được dùng để hiển thị vị trí bất động sản trên bản đồ. Kiểm tra và xác nhận ghim trước khi đăng.</p></section>
+<section class="form-section-block sale-media-section"><div class="form-grid-2"><div class="form-field-item"><label class="field-label" for="propImageInput">Hình ảnh / Giấy tờ thực tế <span class="optional">Tùy chọn</span></label><input type="file" id="propImageInput" accept="image/png,image/jpeg,image/webp" multiple hidden><div id="photoDropzone" class="photo-uploader-box" role="button" tabindex="0" aria-label="Chọn ảnh hoặc kéo thả ảnh"><div class="upload-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 2H6v20h12V6zM14 2v5h5M9 12h6M9 16h6"/></svg></div><div class="upload-title">Chọn ảnh hoặc kéo thả vào đây</div><div class="upload-sub">JPG, PNG, WEBP · Tối đa 8 ảnh, 10 MB/ảnh</div></div><span id="photoCounterText" class="upload-counter-badge" style="display:none"></span><div id="imagePreviewGrid" class="image-preview-grid"></div><p class="sale-help">Ảnh đầu tiên sẽ được chọn làm ảnh bìa cho bài đăng của bạn.</p></div><div class="form-field-item"><label class="field-label" for="propDescription">Mô tả chi tiết <span class="optional">Tùy chọn</span></label><textarea id="propDescription" class="textarea-control" maxlength="20000" placeholder="Chia sẻ về hướng đất, tiện ích xung quanh, tình trạng pháp lý và những điểm nổi bật…"></textarea><p class="sale-help">Thông tin rõ ràng giúp người mua hiểu về bất động sản của bạn.</p></div></div>
+<details class="sale-documents"><summary>Đính kèm giấy tờ PDF / ảnh và thông tin bổ sung (tùy chọn)</summary><div class="form-field-item"><label for="propDocumentInput" class="field-label">Giấy tờ pháp lý</label><span id="documentCounterText" class="upload-counter-badge">0/8 tài liệu</span><input type="file" id="propDocumentInput" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden><div id="documentDropzone" class="photo-uploader-box" role="button" tabindex="0"><div class="upload-title">Chọn tài liệu hoặc kéo thả vào đây</div><div class="upload-sub">PDF, JPG, PNG, WEBP · Tối đa 8 tệp, 10 MB/tệp</div></div><div id="documentPreviewList" class="upload-document-list"></div></div><div class="form-field-item"><label for="propDirection" class="field-label">Hướng bất động sản</label><select id="propDirection" class="select-control"><option value="">Chưa xác định</option><option value="east">Đông</option><option value="west">Tây</option><option value="south">Nam</option><option value="north">Bắc</option><option value="southeast">Đông Nam</option><option value="northeast">Đông Bắc</option><option value="southwest">Tây Nam</option><option value="northwest">Tây Bắc</option></select></div></details></section>
+<p id="mediaUploadStatus" class="media-upload-status" role="alert" hidden></p><footer class="post-form-actions"><span class="sale-help">◇ Kiểm tra thông tin trước khi đăng bài.</span><div><a href="index.html" class="btn-form-cancel">Hủy</a><button type="submit" class="btn-form-submit">Đăng bài →</button></div></footer></form></div></main>
 
   <!-- ================= FOOTER ================= -->
   <footer class="main-footer">
@@ -292,14 +104,14 @@
   </dialog>
   <div id="modalContainer"></div>
   <script src="js/config.js?v=20261202-v2"></script>
-<script src="js/api.js?v=20261202-v2"></script>
+<script src="js/api.js?v=20261205-sale-form"></script>
   <script src="js/locations.js?v=20261111-demand-8"></script>
   <script src="js/property-media.js?v=20261111-upload"></script>
-  <script src="js/post-property.js?v=20261202-v2"></script>
+  <script src="js/post-property.js?v=20261205-sale-form"></script>
   <script src="js/auth.js?v=20261203-final-polish"></script>
   <script src="js/modals.js?v=20261203-final-polish"></script>
 <script src="js/account-notifications.js?v=20261202-v2"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="js/lv-maps.js?v=2"></script>
+  <script src="js/lv-maps.js?v=20261205-sale-form"></script>
 </body>
 </html>
