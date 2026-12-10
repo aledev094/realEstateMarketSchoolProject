@@ -23,7 +23,7 @@ Nền tảng kết nối, kiểm duyệt pháp lý sổ đỏ và giao dịch b�
 ## Hướng Dẫn Chạy Local
 
 ### 1. Yêu cầu hệ thống
-- **Java:** JDK 21 (khuyên dùng)
+- **Java:** JDK 25 LTS (khuyên dùng)
 - **Maven:** 3.9+
 - **Database:** Docker Desktop (chạy MySQL 8.0 ở cổng `3307`)
 

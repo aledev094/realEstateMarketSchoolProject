@@ -5,7 +5,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.2.5</version>
+        <version>4.1.1</version>
         <relativePath/>
     </parent>
     <groupId>realEstateMarket</groupId>
@@ -14,15 +14,14 @@
     <name>api-gateway</name>
     <description>API Gateway for Real Estate Microservices</description>
     <properties>
-        <java.version>21</java.version>
-        <!-- Spring Cloud version tương thích với Spring Boot 3.3.x -->
-        <spring-cloud.version>2023.0.1</spring-cloud.version>
+        <java.version>25</java.version>
+        <spring-cloud.version>2025.1.3</spring-cloud.version>
     </properties>
     <dependencies>
         <!-- Đổi sang chuẩn Reactive Gateway -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-gateway</artifactId>
+            <artifactId>spring-cloud-starter-gateway-server-webflux</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.cloud</groupId>

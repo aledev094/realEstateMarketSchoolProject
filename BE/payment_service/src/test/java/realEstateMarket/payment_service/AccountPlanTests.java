@@ -26,12 +26,14 @@ class AccountPlanTests {
             var response=service.purchasePlan(account,request);
             assertEquals("SUCCESS",response.status());assertEquals(0,response.amount().compareTo(plan.price()));
             assertEquals(0,wallet.getBalance().compareTo(new BigDecimal("1000000").subtract(plan.price())));
+            var transactionCapture=org.mockito.ArgumentCaptor.forClass(Transaction.class);
+            verify(transactions,atLeastOnce()).save(transactionCapture.capture());
             var capture=org.mockito.ArgumentCaptor.forClass(VipMembership.class);verify(memberships,atLeastOnce()).save(capture.capture());
             var member=capture.getValue();assertEquals(plan.code(),member.getPlanCode());
             assertEquals(member.getStartedAt().plusMonths(plan.durationMonths()),member.getExpiresAt());
             assertEquals(member.getStartedAt().plusDays(plan.priorityDays()),member.getPriorityUntil());
-            var saved=Transaction.builder().id(account).accountId(account).planCode(plan.code()).amount(plan.price()).status("SUCCESS").build();
-            when(transactions.findByTransactionReference("PLAN-"+request.requestId())).thenReturn(Optional.of(saved));
+            var saved=transactionCapture.getValue();
+            when(transactions.findByTransactionReference(saved.getTransactionReference())).thenReturn(Optional.of(saved));
             service.purchasePlan(account,request);verify(wallets,times(1)).save(wallet);
         }
     }
