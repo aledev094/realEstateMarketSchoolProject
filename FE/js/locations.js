@@ -482,6 +482,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Cho trang Tìm kiếm nâng cao (#filterCity, #filterDistrict)
   if (document.getElementById('filterCity') && document.getElementById('filterDistrict')) {
-    setupLocationCascader('filterCity', 'filterDistrict', null, 'danang', 'camle', '', true);
+    setupLocationCascader('filterCity', 'filterDistrict', null, '', '', '', true);
   }
 });

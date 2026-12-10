@@ -482,13 +482,11 @@ async function loadPropertyDetailFromBackend() {
       descEl.textContent = data.description;
     }
 
-    // 7. Cập nhật bảng thông số chi tiết (Specs table)
+    // 7. Cập nhật bảng thông số chi tiết (6 trường)
     const specsVals = document.querySelectorAll('.specs-table td.val');
-    if (specsVals.length >= 4) {
+    if (specsVals.length >= 2) {
       if (specsVals[0]) specsVals[0].textContent = data.propertyType || 'Đất thổ cư';
-      if (specsVals[1]) specsVals[1].textContent = data.legalStatus || 'Chưa cung cấp';
-      if (specsVals[2]) specsVals[2].textContent = `${data.frontageWidth || 0} m × ${data.area ? (data.area / (data.frontageWidth || 1)).toFixed(1) : 0} m`;
-      if (specsVals[3]) specsVals[3].textContent = data.direction || 'Chưa cung cấp';
+      if (specsVals[1]) specsVals[1].textContent = `${data.frontageWidth || 0} m`;
     }
 
     // 8. Tải bất động sản tương tự trong cùng khu vực
@@ -753,9 +751,9 @@ function lvRefreshActualListingDetails(data) {
   set(all('.key-metrics-grid .metric-label')[1], 'Lo\u1ea1i B\u0110S');
   const pricing = data.priceType === 'NEGOTIABLE' ? 'C\u00f3 th\u01b0\u01a1ng l\u01b0\u1ee3ng' : data.priceType === 'FIXED' ? 'Gi\u00e1 c\u1ed1 \u0111\u1ecbnh' : missing;
   const labels = all('.specs-table td.label'), values = all('.specs-table td.val');
-  const pairs = [['Lo\u1ea1i B\u0110S',shown(data.propertyType)],['Ph\u00e1p l\u00fd',shown(data.legalStatus)],['M\u1eb7t ti\u1ec1n',unit(data.frontageWidth,'m')],['H\u01b0\u1edbng',shown(data.direction)],['Di\u1ec7n t\u00edch',unit(data.area,'m\u00b2')],['H\u00ecnh th\u1ee9c gi\u00e1',pricing],['Ph\u00f2ng ng\u1ee7',shown(data.bedrooms)],['Ph\u00f2ng t\u1eafm',shown(data.bathrooms)]];
+  const pairs = [['Lo\u1ea1i B\u0110S',shown(data.propertyType)],['M\u1eb7t ti\u1ec1n',unit(data.frontageWidth,'m')],['Di\u1ec7n t\u00edch',unit(data.area,'m\u00b2')],['H\u00ecnh th\u1ee9c gi\u00e1',pricing],['Ph\u00f2ng ng\u1ee7',shown(data.bedrooms)],['Ph\u00f2ng t\u1eafm',shown(data.bathrooms)]];
   pairs.forEach(([label,value],i)=>{set(labels[i],label);set(values[i],value);});
-  const lastRow = values[6] && values[6].closest('tr');
+  const lastRow = values[4] && values[4].closest('tr');
   if(lastRow) lastRow.style.display = data.bedrooms == null && data.bathrooms == null ? 'none' : '';
   const desc = all('#sectionDescription .description-text');
   set(desc[0], shown(data.description)); desc.slice(1).forEach(el=>{el.style.display='none';});

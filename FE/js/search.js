@@ -201,7 +201,41 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   const initialTypes = (paramType && paramType !== 'all') ? [normalizePropertyTypeKey(paramType)] : [];
-  applySearchFilters({ keyword: paramKeyword, city: paramLocation, minPrice: minP, maxPrice: maxP, types: initialTypes });
+  document.querySelectorAll('input[name="propType"]').forEach(el => {
+    el.checked = initialTypes.includes(el.value);
+  });
+
+  const minPriceEl = document.getElementById('minPrice');
+  const maxPriceEl = document.getElementById('maxPrice');
+  if (minPriceEl) minPriceEl.value = minP > 0 ? String(minP) : '';
+  if (maxPriceEl) maxPriceEl.value = Number.isFinite(maxP) ? String(maxP) : '';
+
+  const citySelect = document.getElementById('filterCity');
+  const districtSelect = document.getElementById('filterDistrict');
+  let matchedCityVal = '';
+  let effectiveKeyword = paramKeyword;
+  if (paramLocation && citySelect) {
+    const normLoc = normalizeSearchText(paramLocation).replace(/^(thanhpho|tinh|tp)/, '');
+    const matchedOpt = Array.from(citySelect.options).find(o => {
+      if (!o.value) return false;
+      const optVal = normalizeSearchText(o.value);
+      const optText = normalizeSearchText(o.textContent).replace(/^(thanhpho|tinh|tp)/, '');
+      return optVal === normLoc || optText === normLoc || (normLoc.length >= 2 && optText.includes(normLoc));
+    });
+    if (matchedOpt) {
+      matchedCityVal = matchedOpt.value;
+      citySelect.value = matchedCityVal;
+      citySelect.dispatchEvent(new Event('change'));
+    } else if (!effectiveKeyword) {
+      effectiveKeyword = paramLocation;
+      if (keywordInput) keywordInput.value = effectiveKeyword;
+    }
+  } else if (citySelect) {
+    citySelect.value = '';
+    if (districtSelect) districtSelect.value = '';
+  }
+
+  applySearchFilters({ keyword: effectiveKeyword, city: matchedCityVal, minPrice: minP, maxPrice: maxP, types: initialTypes });
 
   const form = document.getElementById('advancedSearchForm');
   if (form) {
@@ -211,8 +245,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     form.addEventListener('reset', () => {
       setTimeout(() => {
-        currentFilteredListings = [...allSearchListings];
-        renderSearchResults(currentFilteredListings);
+        document.querySelectorAll('input[name="propType"]').forEach(el => {
+          el.checked = false;
+        });
+        if (citySelect) {
+          citySelect.value = '';
+          citySelect.dispatchEvent(new Event('change'));
+        }
+        applySearchFilters();
       }, 50);
     });
   }
