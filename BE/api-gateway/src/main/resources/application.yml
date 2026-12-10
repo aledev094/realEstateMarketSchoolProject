@@ -40,6 +40,8 @@ spring:
               uri: lb://IDENTITY-SERVICE
               predicates:
                 - Path=/api/auth/**, /oauth2/**, /login/oauth2/**
+              filters:
+                - PreserveHostHeader
 
             - id: profile-service
               uri: lb://PROFILE-SERVICE
