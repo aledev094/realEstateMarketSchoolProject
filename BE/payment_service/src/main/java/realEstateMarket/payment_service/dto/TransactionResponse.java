@@ -13,6 +13,6 @@ public record TransactionResponse(String id, String reference, String transactio
         return new TransactionResponse(transaction.getId(), transaction.getTransactionReference(),
             transaction.getTransactionType(), transaction.getPaymentMethod(), transaction.getStatus(),
             transaction.getAmount(), transaction.getDescription(), transaction.getCreatedAt(),
-            transaction.getCompletedAt(), transaction.getExpiresAt(), transaction.getQrPayload());
+            transaction.getCompletedAt(), transaction.getExpiresAt(), "VNPAY_SANDBOX".equals(transaction.getPaymentMethod()) ? null : transaction.getQrPayload());
     }
 }

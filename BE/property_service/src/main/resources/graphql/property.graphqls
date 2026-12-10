@@ -1,0 +1,56 @@
+type Query {
+    properties(page: Int! = 0, size: Int! = 10): PropertyPage!
+    property(id: ID!): PropertyListing
+    propertyCount: Int!
+}
+
+type PropertyPage {
+    content: [PropertyCard!]!
+    totalElements: Int!
+    totalPages: Int!
+}
+
+type PropertyCard {
+    id: ID!
+    profileId: String
+    title: String
+    propertyType: String
+    pricingMethod: String
+    price: String
+    area: Float
+    frontageWidth: Float
+    city: String
+    district: String
+    ward: String
+    street: String
+    status: String
+    priorityUntil: String
+    thumbnailUrl: String
+}
+
+type PropertyListing {
+    id: ID!
+    profileId: String
+    title: String
+    propertyType: String
+    pricingMethod: String
+    price: String
+    priceType: String
+    area: Float
+    frontageWidth: Float
+    city: String
+    district: String
+    ward: String
+    street: String
+    status: String
+    priorityUntil: String
+    latitude: Float
+    longitude: Float
+    description: String
+    images: [PropertyImage!]!
+}
+
+type PropertyImage {
+    id: ID
+    imageUrl: String
+}

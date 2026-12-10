@@ -137,15 +137,37 @@ function initMarketplacePagination() {
   });
 }
 
+// Read public sale listings through Spring for GraphQL; keep the existing UI and paging.
+async function getMarketplaceSalePage(page, size) {
+  const query = `query MarketplaceProperties($page: Int!, $size: Int!) {
+    properties(page: $page, size: $size) {
+      totalElements
+      content {
+        id profileId title propertyType pricingMethod price
+        area frontageWidth city district ward street status priorityUntil
+        thumbnailUrl
+      }
+    }
+  }`;
+  const result = await workflowRequest('property', 'properties/graphql', {
+    method: 'POST',
+    body: JSON.stringify({query, variables: {page, size}})
+  });
+  if (result?.errors?.length || !result?.data?.properties) {
+    throw new Error('GraphQL property query failed');
+  }
+  return result.data.properties;
+}
+
 async function getMarketplaceSourcePage(kind, page) {
   const source = marketplacePagination.sources[kind];
   const size = marketplacePagination.pageSize;
   if (source.items) return source.items.slice(page * size, (page + 1) * size);
   if (!source.pages.has(page)) {
-    const endpoint = kind === 'sale'
-      ? `properties/filter?status=AVAILABLE&page=${page}&size=${size}`
-      : `demands?status=ACTIVE&page=${page}&size=${size}`;
-    const pending = workflowRequest(kind === 'sale' ? 'property' : 'demand', endpoint).then(data => {
+    const request = kind === 'sale'
+      ? getMarketplaceSalePage(page, size)
+      : workflowRequest('demand', `demands?status=ACTIVE&page=${page}&size=${size}`);
+    const pending = request.then(data => {
       if (Array.isArray(data)) {
         source.items = data;
         source.total = data.length;
@@ -285,18 +307,36 @@ function wireMarketplaceFavorites(grid) {
 // ========================================================
 // 10. Load Real Marketplace Statistics for Hero Section
 // ========================================================
+async function getMarketplacePropertyCount() {
+  const source = marketplacePagination.sources.sale;
+  // Reuse the list request when the homepage is already loading sale cards.
+  if (source.total !== null) return source.total;
+  if (source.pages.has(0)) {
+    await source.pages.get(0);
+    return source.total;
+  }
+  const result = await workflowRequest('property', 'properties/graphql', {
+    method: 'POST',
+    body: JSON.stringify({query: 'query MarketplacePropertyCount { propertyCount }'})
+  });
+  if (result?.errors?.length || !Number.isInteger(result?.data?.propertyCount) || result.data.propertyCount < 0) {
+    throw new Error('GraphQL property count failed');
+  }
+  return result.data.propertyCount;
+}
+
 async function loadMarketplaceStatistics() {
   const statListings = document.getElementById('statActiveListings');
   const statAgents = document.getElementById('statTrustedAgents');
 
   try {
     const [propsRes, statsRes] = await Promise.allSettled([
-      workflowRequest('property', 'properties?page=0&size=1'),
+      getMarketplacePropertyCount(),
       workflowRequest('profile', 'profiles/stats')
     ]);
 
     if (statListings && propsRes.status === 'fulfilled') {
-      const totalProps = propsRes.value?.totalElements || (Array.isArray(propsRes.value) ? propsRes.value.length : 0);
+      const totalProps = propsRes.value;
       statListings.textContent = `${totalProps} tin`;
     }
 
@@ -323,7 +363,7 @@ function formatPropertyTypeBadge(type) {
 
 function renderSaleCardHtml(p) {
   const esc = typeof window.lvEscapeHtml === 'function' ? window.lvEscapeHtml : (v => String(v ?? ''));
-  const thumb = esc((p.images && p.images.length > 0) ? p.images[0].imageUrl : 'pictures/properties/property-1.png');
+  const thumb = esc(p.thumbnailUrl || 'pictures/properties/property-1.png');
   const totalPrice = Number(p.price || 0) * (p.pricingMethod === 'PER_SQM' ? Number(p.area || 0) : 1);
   const formattedPrice = esc(typeof formatPriceVND === 'function' ? formatPriceVND(totalPrice) : totalPrice);
   const locationStr = esc([p.street, p.ward, p.district, p.city].filter(Boolean).join(', '));

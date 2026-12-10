@@ -27,6 +27,16 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
                 || path.startsWith("/login/oauth2")) {
             return true;
         }
+        // Only the read-only public GraphQL schema is accessible without a JWT.
+        if ("POST".equalsIgnoreCase(method) && "/api/properties/graphql".equals(path)) {
+            return true;
+        }
+        // VNPAY server-to-server IPN and informational browser return.
+        // Both endpoints verify the provider signature in Payment Service.
+        if ("GET".equalsIgnoreCase(method) &&
+                ("/api/payments/vnpay/ipn".equals(path) || "/api/payments/vnpay/return".equals(path))) {
+            return true;
+        }
         if (!"GET".equalsIgnoreCase(method)) {
             return false;
         }

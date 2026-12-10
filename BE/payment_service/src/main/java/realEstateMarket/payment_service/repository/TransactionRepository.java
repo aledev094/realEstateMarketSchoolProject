@@ -20,4 +20,7 @@ public interface TransactionRepository extends JpaRepository<Transaction,String>
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from Transaction t where t.id = :id")
     Optional<Transaction> lockById(@Param("id") String id);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Transaction t where t.transactionReference = :reference")
+    Optional<Transaction> lockByTransactionReference(@Param("reference") String reference);
 }

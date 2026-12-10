@@ -74,9 +74,9 @@ function renderTransactionsTable(items) {
     if (tx.status === 'PENDING' && tx.transactionType === 'DEPOSIT') {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = 'Xem QR';
+      btn.textContent = tx.paymentMethod === 'VNPAY_SANDBOX' ? 'Kiểm tra' : 'Xem QR';
       btn.style.cssText = 'border:1px solid #10b981;background:#ecfdf5;color:#047857;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px;font-weight:600;';
-      btn.onclick = () => openTopupQrDialog(tx);
+      btn.onclick = () => tx.paymentMethod === 'VNPAY_SANDBOX' ? openVnpayDialog(tx) : openTopupQrDialog(tx);
       tdAction.append(btn);
     } else {
       tdAction.textContent = '—';
@@ -96,12 +96,12 @@ function lvSetQrExpiry(tx){const label=document.getElementById('lvQrCountdown');
 async function lvFinishTopup(res,generation){
  if(generation!==lvTopupGeneration)return;
  lvStopTopupWatch();const dialog=document.getElementById('topupDialog');if(dialog.open)dialog.close();await loadWalletAndHistory();
- const state=res.status;const messages={SUCCESS:['Nạp thành công '+upgradeMoney(res.amount)+' vào ví LandVista!','success','Nạp tiền thành công'],CANCELLED:['Giao dịch đã hủy. Số dư ví không thay đổi.','info','Đã hủy giao dịch'],EXPIRED:['Mã QR đã hết hạn. Vui lòng tạo mã mới. Số dư ví không thay đổi.','warning','Mã QR hết hạn']};
+ const state=res.status;const messages={FAILED:['Thanh toán thất bại. Số dư ví không thay đổi.','warning','Giao dịch thất bại'],SUCCESS:['Nạp thành công '+upgradeMoney(res.amount)+' vào ví LandVista!','success','Nạp tiền thành công'],CANCELLED:['Giao dịch đã hủy. Số dư ví không thay đổi.','info','Đã hủy giao dịch'],EXPIRED:['Mã QR đã hết hạn. Vui lòng tạo mã mới. Số dư ví không thay đổi.','warning','Mã QR hết hạn']};
  const m=messages[state]||['Giao dịch không còn khả dụng. Kiểm tra lịch sử.','warning','Trạng thái giao dịch'];document.getElementById('upgradeStatus').textContent=m[0];await lvTopupNotice(...m);
 }
 async function lvWatchTopup(tx,generation){const dialog=document.getElementById('topupDialog'),status=document.getElementById('topupQrLoading');if(!dialog.open||generation!==lvTopupGeneration)return;
  if(lvTopupChecking){lvTopupTimer=setTimeout(()=>lvWatchTopup(tx,generation),1500);return;}lvTopupChecking=true;
- try{let res=await workflowRequest('payment','payments/transactions/'+encodeURIComponent(tx.id));if(!dialog.open||generation!==lvTopupGeneration)return;if(res?.status&&res.status!=='PENDING'){await lvFinishTopup(res,generation);return;}status.textContent='Quét QR bằng camera điện thoại. Đang chờ thanh toán…';}
+ try{let res=await workflowRequest('payment','payments/transactions/'+encodeURIComponent(tx.id));if(!dialog.open||generation!==lvTopupGeneration)return;if(res?.status&&res.status!=='PENDING'){await lvFinishTopup(res,generation);return;}status.textContent=tx.paymentMethod === 'VNPAY_SANDBOX' ? 'Đang chờ VNPay xác nhận qua máy chủ. Nếu đã thanh toán, không nạp lại khi giao dịch còn chờ.' : 'Quét QR bằng camera điện thoại. Đang chờ thanh toán…';}
  catch(e){if(dialog.open&&generation===lvTopupGeneration)status.textContent='Mất kết nối. Chưa xác định kết quả; đang kiểm tra lại…';}
  finally{lvTopupChecking=false;}
  if(dialog.open&&generation===lvTopupGeneration)lvTopupTimer=setTimeout(()=>lvWatchTopup(tx,generation),1800);
@@ -115,6 +115,81 @@ async function openTopupQrDialog(tx){
  try{const status=await workflowRequest('payment','payments/transactions/'+encodeURIComponent(tx.id));if(!dialog.open||generation!==lvTopupGeneration)return;if(status?.status!=='PENDING'){await lvFinishTopup(status,generation);return;}const res=await workflowRequest('payment','payments/topups/'+encodeURIComponent(tx.id)+'/checkout');if(!dialog.open||generation!==lvTopupGeneration)return;if(!res?.qrDataUrl?.startsWith('data:image/png;base64,')||!/^https?:\/\//i.test(res?.checkoutUrl||''))throw Error('Không nhận được QR hợp lệ.');img.src=res.qrDataUrl;img.style.display='inline-block';const link=document.createElement('a');link.id='lvCheckoutLink';link.href=res.checkoutUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Mở cổng thanh toán thử nghiệm trên máy này';link.style.cssText='display:block;text-align:center;margin:12px 0;color:#047857;font-weight:650;font-size:13px;';controls.before(link);loading.textContent='Quét QR bằng camera điện thoại. Đang chờ thanh toán…';}
  catch(e){if(!dialog.open||generation!==lvTopupGeneration)return;loading.textContent='Chưa mở được mã QR. Có thể đóng và mở lại từ lịch sử.';errEl.textContent=e.message;}
  if(dialog.open&&generation===lvTopupGeneration)lvTopupTimer=setTimeout(()=>lvWatchTopup(tx,generation),1800);
+}
+
+// Only accept the exact hosted VNPAY Sandbox payment URL returned by the backend.
+function lvSandboxCheckoutUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.hostname !== 'sandbox.vnpayment.vn' || url.port ||
+        url.username || url.password || url.hash || url.pathname !== '/paymentv2/vpcpay.html') return null;
+    return url.href;
+  } catch (_) { return null; }
+}
+
+async function lvReadTopupMode() {
+  const res = await workflowRequest('payment', 'payments/vnpay/mode');
+  if (!['DEMO','VNPAY','UNAVAILABLE'].includes(res?.mode)) throw new Error('Cấu hình thanh toán không hợp lệ.');
+  return res.mode;
+}
+
+function openVnpayDialog(tx, checkoutUrl) {
+  lvStopTopupWatch();
+  const generation = lvTopupGeneration;
+  upgradeState.activeTopupTx = tx;
+  const dialog = document.getElementById('topupDialog');
+  const img = document.getElementById('topupQrImg');
+  const loading = document.getElementById('topupQrLoading');
+  document.getElementById('lvCheckoutLink')?.remove();
+  document.getElementById('lvQrControls')?.remove();
+  document.getElementById('topupTitle').textContent = 'Thanh toán VNPay Sandbox';
+  document.getElementById('topupInfo').textContent = 'Số tiền nạp: ' + upgradeMoney(tx.amount) + ' · Môi trường thử nghiệm';
+  document.getElementById('topupRefCode').textContent = 'Mã giao dịch: ' + (tx.reference || tx.id);
+  document.getElementById('topupError').textContent = '';
+  document.getElementById('btnConfirmTopupDemo').style.display = 'none';
+  img.removeAttribute('src'); img.style.display = 'none';
+  loading.style.display = 'block';
+  loading.textContent = 'Đang chờ VNPay xác nhận qua máy chủ.';
+  const controls = document.createElement('div');
+  controls.id = 'lvQrControls';
+  controls.style.cssText = 'display:grid;gap:9px;margin-top:12px;';
+  const url = lvSandboxCheckoutUrl(checkoutUrl);
+  if (url) {
+    const link = document.createElement('a');
+    link.id = 'lvCheckoutLink'; link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    link.textContent = 'Mở cổng VNPay Sandbox';
+    link.style.cssText = 'display:block;text-align:center;margin:12px 0;color:#047857;font-weight:650;';
+    controls.append(link);
+  }
+  const check = document.createElement('button');
+  check.type = 'button'; check.textContent = 'Tra cứu kết quả từ VNPay';
+  check.style.cssText = 'border:1px solid #10b981;background:#ecfdf5;color:#047857;padding:10px;border-radius:8px;cursor:pointer;font-weight:650;';
+  check.onclick = async () => {
+    if (check.disabled || generation !== lvTopupGeneration) return;
+    check.disabled = true;
+    const err = document.getElementById('topupError'); err.textContent = '';
+    try {
+      const result = await workflowRequest('payment', 'payments/vnpay/topups/' + encodeURIComponent(tx.id) + '/reconcile', {method:'POST'});
+      if (!dialog.open || generation !== lvTopupGeneration) return;
+      if (result?.id !== tx.id || !result.status) throw new Error('Chưa xác định được giao dịch.');
+      if (result.status !== 'PENDING') await lvFinishTopup(result,generation);
+      else err.textContent = 'VNPay chưa xác nhận kết quả cuối cùng. Vui lòng kiểm tra lại sau, không nạp lại nếu đã thanh toán.';
+    } catch (_) {
+      if (dialog.open && generation === lvTopupGeneration) err.textContent = 'Chưa tra cứu được VNPay. Vui lòng thử lại sau ít nhất 30 giây.';
+    } finally {
+      check.disabled = false;
+    }
+  };
+  controls.append(check);
+  const close = document.createElement('button');
+  close.type = 'button'; close.textContent = 'Đóng · kiểm tra lại sau';
+  close.style.cssText = 'border:1px solid #cbd5e1;background:#f8fafc;color:#334155;padding:10px;border-radius:8px;cursor:pointer';
+  close.onclick = () => dialog.close(); controls.append(close);
+  const note = document.createElement('small');
+  note.textContent = url ? 'Thanh toán trên trang VNPay. Quay lại đây để kiểm tra số dư. Đóng cửa sổ không hủy giao dịch.' : 'Kiểm tra trạng thái giao dịch đã tạo. Không tạo giao dịch mới nếu chưa rõ kết quả thanh toán.';
+  controls.append(note); dialog.append(controls);
+  if (!dialog.open) dialog.showModal();
+  lvTopupTimer = setTimeout(() => lvWatchTopup(tx,generation), 0);
 }
 
 async function startTopupFlow() {
@@ -131,18 +206,33 @@ async function startTopupFlow() {
   const btn = document.getElementById('btnStartTopup');
   btn.disabled = true;
   btn.textContent = 'Đang tạo mã QR...';
+  let mode = 'DEMO';
   try {
-    const tx = await workflowRequest('payment', 'payments/topups', {
-      method: 'POST',
-      body: JSON.stringify({ amount, paymentMethod: 'DEMO_QR' })
-    });
-    await openTopupQrDialog(tx);
+    mode = await lvReadTopupMode();
+    if (mode === 'VNPAY') {
+      const result = await workflowRequest('payment', 'payments/vnpay/topups', {
+        method: 'POST', body: JSON.stringify({amount})
+      });
+      const tx = result?.transaction;
+      const url = lvSandboxCheckoutUrl(result?.checkoutUrl);
+      if (!tx?.id || tx.paymentMethod !== 'VNPAY_SANDBOX' || tx.status !== 'PENDING' || !url) {
+        throw new Error('Chưa xác định được yêu cầu VNPay. Kiểm tra lịch sử giao dịch trước khi thử lại.');
+      }
+      openVnpayDialog(tx, url);
+    } else if (mode === 'DEMO') {
+      const tx = await workflowRequest('payment', 'payments/topups', {
+        method: 'POST', body: JSON.stringify({ amount, paymentMethod: 'DEMO_QR' })
+      });
+      await openTopupQrDialog(tx);
+    } else {
+      throw new Error('Cổng thanh toán chưa được cấu hình.');
+    }
     await loadWalletAndHistory();
   } catch (e) {
     LVFeedback.notify('Không tạo được yêu cầu nạp tiền: ' + e.message, 'error');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Nạp tiền qua QR';
+    btn.textContent = mode === 'VNPAY' ? 'Nạp qua VNPay' : 'Nạp tiền qua QR';
   }
 }
 
@@ -290,5 +380,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('confirmPlanPurchase')?.addEventListener('click', confirmUpgradePlan);
   document.getElementById('planCheckout')?.addEventListener('cancel', event => { if (upgradeState.busy) event.preventDefault(); });
   loadUpgradePage();
+  if (localStorage.getItem('landvista_token')) {
+    lvReadTopupMode().then(mode => {
+      const btn = document.getElementById('btnStartTopup');
+      if (btn && !btn.disabled && mode === 'VNPAY') btn.textContent = 'Nạp qua VNPay';
+    }).catch(() => { /* actual top-up checks configuration and fails closed */ });
+  }
   window.addEventListener('focus', () => { if (!document.getElementById('topupDialog')?.open) loadWalletAndHistory(); });
 });

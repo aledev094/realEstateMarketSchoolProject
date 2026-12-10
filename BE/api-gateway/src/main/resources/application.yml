@@ -46,11 +46,6 @@ spring:
               predicates:
                 - Path=/api/profiles/**, /api/verifications/**, /api/reviews/**, /api/uploads/**, /api/reports/**, /api/saved-properties/**
 
-            - id: ai-service
-              uri: lb://AI-SERVICE
-              predicates:
-                - Path=/api/properties/assistant/**
-
             - id: property-service
               uri: lb://PROPERTY-SERVICE
               predicates:
