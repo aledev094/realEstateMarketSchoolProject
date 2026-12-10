@@ -12,7 +12,7 @@ import javax.crypto.spec.SecretKeySpec;
 
 /** VNPAY PAY v2.1.0 canonical encoding and HMAC-SHA512. No network I/O. */
 public final class VnpayProtocol {
-    public static final String SANDBOX_PAY_URL = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
+    public static final String SANDBOX_PAY_URL = "https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html";
     private VnpayProtocol() {}
 
     public static String canonical(Map<String, String> params) {

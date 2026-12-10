@@ -121,7 +121,7 @@ async function openTopupQrDialog(tx){
 function lvSandboxCheckoutUrl(value) {
   try {
     const url = new URL(value);
-    if (url.protocol !== 'https:' || url.hostname !== 'sandbox.vnpayment.vn' || url.port ||
+    if (url.protocol !== 'https:' || url.hostname !== 'sandbox.vnpaytest.vn' || url.port ||
         url.username || url.password || url.hash || url.pathname !== '/paymentv2/vpcpay.html') return null;
     return url.href;
   } catch (_) { return null; }
