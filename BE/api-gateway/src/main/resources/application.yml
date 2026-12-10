@@ -11,68 +11,70 @@ spring:
     name: api-gateway
   cloud:
     gateway:
-      default-filters:
-        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials RETAIN_UNIQUE
-      globalcors:
-        cors-configurations:
-          '[/**]':
-            allowedOrigins:
-              - "http://localhost:3000"
-              - "http://localhost:5173"
-              - "http://localhost:5500"
-              - "http://127.0.0.1:5500"
-              - "http://localhost:8080"
-              - "${CORS_ALLOWED_ORIGIN:https://landvista.vercel.app}"
-            allowedMethods:
-              - GET
-              - POST
-              - PUT
-              - PATCH
-              - DELETE
-              - OPTIONS
-            allowedHeaders: "*"
-            allowCredentials: true
+      server:
+        webflux:
+          default-filters:
+            - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials RETAIN_UNIQUE
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins:
+                  - "http://localhost:3000"
+                  - "http://localhost:5173"
+                  - "http://localhost:5500"
+                  - "http://127.0.0.1:5500"
+                  - "http://localhost:8080"
+                  - "${CORS_ALLOWED_ORIGIN:https://landvista.vercel.app}"
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - PATCH
+                  - DELETE
+                  - OPTIONS
+                allowedHeaders: "*"
+                allowCredentials: true
 
-      routes:
-        - id: identity-service
-          uri: lb://IDENTITY-SERVICE
-          predicates:
-            - Path=/api/auth/**, /oauth2/**, /login/oauth2/**
+          routes:
+            - id: identity-service
+              uri: lb://IDENTITY-SERVICE
+              predicates:
+                - Path=/api/auth/**, /oauth2/**, /login/oauth2/**
 
-        - id: profile-service
-          uri: lb://PROFILE-SERVICE
-          predicates:
-            - Path=/api/profiles/**, /api/verifications/**, /api/reviews/**, /api/uploads/**, /api/reports/**, /api/saved-properties/**
+            - id: profile-service
+              uri: lb://PROFILE-SERVICE
+              predicates:
+                - Path=/api/profiles/**, /api/verifications/**, /api/reviews/**, /api/uploads/**, /api/reports/**, /api/saved-properties/**
 
-        - id: ai-service
-          uri: lb://AI-SERVICE
-          predicates:
-            - Path=/api/properties/assistant/**
+            - id: ai-service
+              uri: lb://AI-SERVICE
+              predicates:
+                - Path=/api/properties/assistant/**
 
-        - id: property-service
-          uri: lb://PROPERTY-SERVICE
-          predicates:
-            - Path=/api/properties/**
+            - id: property-service
+              uri: lb://PROPERTY-SERVICE
+              predicates:
+                - Path=/api/properties/**
 
-        - id: demand-service
-          uri: lb://DEMAND-SERVICE
-          predicates:
-            - Path=/api/demands/**
+            - id: demand-service
+              uri: lb://DEMAND-SERVICE
+              predicates:
+                - Path=/api/demands/**
 
-        - id: booking-service
-          uri: lb://BOOKING-SERVICE
-          predicates:
-            - Path=/api/bookings/**, /api/booking-notifications/**
+            - id: booking-service
+              uri: lb://BOOKING-SERVICE
+              predicates:
+                - Path=/api/bookings/**, /api/booking-notifications/**
 
-        - id: notification-service
-          uri: lb://NOTIFICATION-SERVICE
-          predicates:
-            - Path=/api/notifications/**
+            - id: notification-service
+              uri: lb://NOTIFICATION-SERVICE
+              predicates:
+                - Path=/api/notifications/**
 
-        - id: payment-service
-          uri: lb://PAYMENT-SERVICE
-          predicates:
-            - Path=/api/payments/**
+            - id: payment-service
+              uri: lb://PAYMENT-SERVICE
+              predicates:
+                - Path=/api/payments/**
 
 app:
   jwt-secret: ${JWT_SECRET:DayLaMotKhoaBiMatRatDaiVaAnToanChoDuAnBatDongSan}

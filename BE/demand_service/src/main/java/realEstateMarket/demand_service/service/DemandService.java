@@ -321,6 +321,23 @@ public class DemandService {
     }
 
     /**
+     * Lấy danh sách bình luận / đề xuất công khai của một bài tìm mua (ẩn SĐT người bán).
+     */
+    @Transactional(readOnly = true)
+    public List<DemandProposalResponse> getPublicProposalsByDemandId(String demandId) {
+        Demand demand = demandRepository.findById(demandId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy bài đăng tìm mua với ID: " + demandId));
+        String status = demand.getStatus() == null ? "" : demand.getStatus().toUpperCase();
+        if (!java.util.Set.of("ACTIVE", "CLOSED", "MATCHED").contains(status)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Bài đăng không khả dụng công khai.");
+        }
+        return demandProposalRepository.findByDemandIdOrderByCreatedAtDesc(demandId).stream()
+                .map(this::mapToProposalResponse)
+                .collect(Collectors.toList());
+    }
+
+    /**
      * Chủ bài đăng chấp nhận hoặc từ chối đề xuất
      */
     @Transactional

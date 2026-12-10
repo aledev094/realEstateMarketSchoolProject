@@ -6,7 +6,7 @@
 $ErrorActionPreference = 'Stop'
 $taskRoot = $PSScriptRoot
 
-# Tự động dùng JDK 25 nếu máy đang mặc định JDK < 25 (không ảnh hưởng máy đã cài sẵn JDK 25+)
+# Tự động dùng JDK 21+ nếu máy đang mặc định JDK < 21 (không ảnh hưởng máy đã cài sẵn JDK 21/25)
 $currentJavaExe = if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\java.exe'))) {
   Join-Path $env:JAVA_HOME 'bin\java.exe'
 } else {
@@ -14,18 +14,24 @@ $currentJavaExe = if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME '
 }
 $javaMajor = 0
 if ($currentJavaExe) {
-  $verLine = (& $currentJavaExe -version 2>&1 | Select-Object -First 1) -as [string]
-  if ($verLine -match 'version "(\d+)') { $javaMajor = [int]$Matches[1] }
-}
-if ($javaMajor -lt 25) {
-  $jdk25 = @(
-    Get-ChildItem 'C:\Program Files\Java\jdk-25*','C:\Program Files\Eclipse Adoptium\jdk-25*',(Join-Path $env:USERPROFILE '.jdk\jdk-25*'),'C:\Program Files\JetBrains\IntelliJ IDEA*\jbr' -Directory -ErrorAction SilentlyContinue
-  ) | Where-Object { Test-Path (Join-Path $_.FullName 'bin\javac.exe') } | Select-Object -First 1
-  if (-not $jdk25) {
-    throw 'JDK 25 or newer is required. Install JDK 25 and set JAVA_HOME before starting a service.'
+  $prevPref = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    $verLine = (cmd /c "`"$currentJavaExe`" -version 2>&1" | Select-Object -First 1) -as [string]
+    if ($verLine -match 'version "(\d+)') { $javaMajor = [int]$Matches[1] }
+  } finally {
+    $ErrorActionPreference = $prevPref
   }
-  $env:JAVA_HOME = $jdk25.FullName
-  $env:Path = (Join-Path $jdk25.FullName 'bin') + ';' + $env:Path
+}
+if ($javaMajor -lt 21) {
+  $jdk21 = @(
+    Get-ChildItem 'C:\Program Files\Java\jdk-21*','C:\Program Files\Eclipse Adoptium\jdk-21*',"$env:LOCALAPPDATA\Programs\Eclipse Adoptium\jdk-21*",(Join-Path $env:USERPROFILE '.jdk\jdk-21*'),'C:\Program Files\JetBrains\IntelliJ IDEA*\jbr' -Directory -ErrorAction SilentlyContinue
+  ) | Where-Object { Test-Path (Join-Path $_.FullName 'bin\javac.exe') } | Select-Object -First 1
+  if (-not $jdk21) {
+    throw 'JDK 21 or newer is required. Install JDK 21+ and set JAVA_HOME before starting a service.'
+  }
+  $env:JAVA_HOME = $jdk21.FullName
+  $env:Path = (Join-Path $jdk21.FullName 'bin') + ';' + $env:Path
 }
 
 $mvnCmd = Get-Command mvn -ErrorAction SilentlyContinue

@@ -156,7 +156,7 @@ public class DemandController {
         try {
             var demand = demandService.getDemandById(id);
             String status = demand.getStatus() == null ? "" : demand.getStatus().toUpperCase();
-            if (!Set.of("ACTIVE", "CLOSED").contains(status)) {
+            if (!Set.of("ACTIVE", "CLOSED", "MATCHED").contains(status)) {
                 Map<?, ?> actor = authenticatedSession(token);
                 String actorId = String.valueOf(actor.get("id"));
                 boolean isAdmin = "ADMIN".equals(actor.get("role"));
@@ -242,6 +242,17 @@ public class DemandController {
         String accountId = authenticatedAccount(token);
         try {
             return ResponseEntity.ok(demandService.closeDemand(id, accountId, null));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
+    @GetMapping("/{id}/proposals/public")
+    public ResponseEntity<?> getPublicProposals(@PathVariable("id") String demandId) {
+        try {
+            return ResponseEntity.ok(demandService.getPublicProposalsByDemandId(demandId));
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
