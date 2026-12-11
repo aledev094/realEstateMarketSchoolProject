@@ -1,5 +1,6 @@
 server:
   port: 8080
+  forward-headers-strategy: framework
 
 spring:
   config:
@@ -13,6 +14,7 @@ spring:
     gateway:
       server:
         webflux:
+          trusted-proxies: ".*"
           default-filters:
             - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials RETAIN_UNIQUE
           globalcors:
